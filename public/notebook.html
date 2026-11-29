@@ -861,6 +861,113 @@
       display: flex;
     }
 
+    /* ── Flowchart Connector SVG Overlay & Shape Ports ── */
+    .nb-connector-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+      z-index: 12;
+    }
+    .nb-connector-hit {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 16px;
+      pointer-events: stroke;
+      cursor: move;
+    }
+    .nb-connector-path {
+      fill: none;
+      pointer-events: none;
+      transition: filter 0.12s ease;
+    }
+    .nb-connector-group.selected .nb-connector-path {
+      filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.55));
+    }
+    .nb-connector-handle {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2.5px solid #2563eb;
+      transform: translate(-50%, -50%);
+      cursor: crosshair;
+      z-index: 35;
+      pointer-events: auto;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.28);
+      display: none;
+    }
+    .nb-connector-handle.is-connected {
+      background: #10b981;
+      border-color: #ffffff;
+    }
+    .nb-connector-handle.visible {
+      display: block;
+    }
+    .nb-connector-delete-btn {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ef4444;
+      color: #ffffff;
+      border: 1px solid #ffffff;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: bold;
+      z-index: 36;
+      pointer-events: auto;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+    }
+    .nb-connector-delete-btn.visible {
+      display: flex;
+    }
+    .shape-port {
+      position: absolute;
+      width: 11px;
+      height: 11px;
+      margin-left: -5.5px;
+      margin-top: -5.5px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #2563eb;
+      cursor: crosshair;
+      z-index: 32;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s ease, transform 0.12s ease, background 0.12s ease;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+    .shape-port.top { top: 0; left: 50%; }
+    .shape-port.right { top: 50%; left: 100%; }
+    .shape-port.bottom { top: 100%; left: 50%; }
+    .shape-port.left { top: 50%; left: 0; }
+    .interactive-shape:hover .shape-port,
+    .interactive-shape.selected .shape-port,
+    #nbShapesLayer.show-all-ports .shape-port {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .shape-port:hover,
+    .shape-port.snap-active {
+      background: #2563eb;
+      border-color: #ffffff;
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1.3);
+    }
+    .shape-port.snap-active {
+      background: #10b981;
+      transform: scale(1.45);
+    }
+
     /* ── Floating Draggable & Rotatable TextBox ── */
     .interactive-textbox-inner {
       width: 100%;
@@ -2450,6 +2557,13 @@
                 <option value="dashed">Dashed</option>
                 <option value="dotted">Dotted</option>
               </select>
+              <span id="nbSfRoutingWrap" style="display:none; align-items:center; gap:4px;">
+                <label for="nbSfRouting" style="font-size:11px;">Route:</label>
+                <select id="nbSfRouting" class="nb-edit-ctrl" onchange="updateSelectedShapeFromPanel()" title="Connector Routing" style="width:88px;">
+                  <option value="straight" selected>Straight</option>
+                  <option value="elbow">Elbow (90°)</option>
+                </select>
+              </span>
             </div>
           </div>
           <div class="nb-ribbon-group-footer">Shape Styles &#8600;</div>
@@ -4701,7 +4815,29 @@ function insertShape(type) {
   if (type === 'circle') { w = 115; h = 115; }
   else if (type === 'diamond') { w = 150; h = 110; }
   else if (type === 'oval') { w = 165; h = 75; }
-  else if (isLineType(type)) { w = 180; h = 36; }
+  else if (isLineType(type)) {
+    const x1 = Math.max(40, Math.min(canvasW - 220, 60 + (currentShapes.length * 22) % 220));
+    const y1 = 80 + (currentShapes.length * 28) % 240;
+    const newConn = {
+      id,
+      type,
+      x1,
+      y1,
+      x2: x1 + 180,
+      y2: y1,
+      routing: 'straight',
+      startConn: null,
+      endConn: null,
+      strokeWidth,
+      fillColor,
+      strokeColor
+    };
+    currentShapes.push(newConn);
+    renderAllShapes();
+    selectShapeById(id);
+    scheduleAutoSave();
+    return;
+  }
   else if (type === 'callout') { w = 175; h = 90; }
 
   const x = Math.max(30, Math.min(canvasW - w - 40, 50 + (currentShapes.length * 22) % 240));
@@ -4793,14 +4929,414 @@ function updateSelectedShapeStyle() {
   scheduleAutoSave();
 }
 
+function ensureConnectorProps(c) {
+  if (!isLineType(c.type)) return c;
+  if (c.x1 == null || c.y1 == null || c.x2 == null || c.y2 == null) {
+    const cx = (Number(c.x) || 50) + (Number(c.w) || 180) / 2;
+    const cy = (Number(c.y) || 50) + (Number(c.h) || 36) / 2;
+    const halfW = (Number(c.w) || 180) / 2;
+    const rad = ((Number(c.rot) || 0) * Math.PI) / 180;
+    c.x1 = Math.round(cx - halfW * Math.cos(rad));
+    c.y1 = Math.round(cy - halfW * Math.sin(rad));
+    c.x2 = Math.round(cx + halfW * Math.cos(rad));
+    c.y2 = Math.round(cy + halfW * Math.sin(rad));
+  }
+  if (!c.routing) c.routing = 'straight';
+  if (c.startConn === undefined) c.startConn = null;
+  if (c.endConn === undefined) c.endConn = null;
+  return c;
+}
+
+function getShapePortCoords(shape, port) {
+  const x = Number(shape.x) || 0;
+  const y = Number(shape.y) || 0;
+  const w = Number(shape.w) || 160;
+  const h = Number(shape.h) || 95;
+  let px = x + w / 2;
+  let py = y + h / 2;
+  if (port === 'top') { px = x + w / 2; py = y; }
+  else if (port === 'right') { px = x + w; py = y + h / 2; }
+  else if (port === 'bottom') { px = x + w / 2; py = y + h; }
+  else if (port === 'left') { px = x; py = y + h / 2; }
+
+  const rot = Number(shape.rot) || 0;
+  if (rot !== 0) {
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const rad = (rot * Math.PI) / 180;
+    const dx = px - cx;
+    const dy = py - cy;
+    px = cx + dx * Math.cos(rad) - dy * Math.sin(rad);
+    py = cy + dx * Math.sin(rad) + dy * Math.cos(rad);
+  }
+  return { x: Math.round(px), y: Math.round(py) };
+}
+
+function findNearestShapePort(px, py, maxDist = 22) {
+  let best = null;
+  let bestDist = maxDist;
+  const ports = ['top', 'right', 'bottom', 'left'];
+  currentShapes.forEach(s => {
+    if (isLineType(s.type)) return;
+    ports.forEach(port => {
+      const coords = getShapePortCoords(s, port);
+      const d = Math.hypot(coords.x - px, coords.y - py);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = { shapeId: s.id, port, x: coords.x, y: coords.y };
+      }
+    });
+  });
+  return best;
+}
+
+function highlightActiveSnapPort(match) {
+  document.querySelectorAll('.shape-port.snap-active').forEach(p => p.classList.remove('snap-active'));
+  if (!match) return;
+  const shapeEl = document.getElementById(match.shapeId);
+  const portEl = shapeEl ? shapeEl.querySelector(`.shape-port.${match.port}`) : null;
+  if (portEl) portEl.classList.add('snap-active');
+}
+
+function syncConnectedConnectors() {
+  currentShapes.forEach(c => {
+    if (!isLineType(c.type)) return;
+    ensureConnectorProps(c);
+    if (c.startConn && c.startConn.shapeId) {
+      const target = currentShapes.find(s => s.id === c.startConn.shapeId && !isLineType(s.type));
+      if (target) {
+        const pt = getShapePortCoords(target, c.startConn.port || 'right');
+        c.x1 = pt.x;
+        c.y1 = pt.y;
+      } else {
+        c.startConn = null;
+      }
+    }
+    if (c.endConn && c.endConn.shapeId) {
+      const target = currentShapes.find(s => s.id === c.endConn.shapeId && !isLineType(s.type));
+      if (target) {
+        const pt = getShapePortCoords(target, c.endConn.port || 'left');
+        c.x2 = pt.x;
+        c.y2 = pt.y;
+      } else {
+        c.endConn = null;
+      }
+    }
+  });
+}
+
+function buildConnectorPath(c) {
+  const x1 = Number(c.x1) || 0;
+  const y1 = Number(c.y1) || 0;
+  const x2 = Number(c.x2) || 0;
+  const y2 = Number(c.y2) || 0;
+  if (c.routing !== 'elbow') {
+    return `M ${x1} ${y1} L ${x2} ${y2}`;
+  }
+  const startPort = c.startConn ? c.startConn.port : null;
+  const endPort = c.endConn ? c.endConn.port : null;
+  const horizStart = startPort ? (startPort === 'left' || startPort === 'right') : Math.abs(x2 - x1) >= Math.abs(y2 - y1);
+  const horizEnd = endPort ? (endPort === 'left' || endPort === 'right') : horizStart;
+
+  if (horizStart && horizEnd) {
+    const mx = Math.round((x1 + x2) / 2);
+    return `M ${x1} ${y1} L ${mx} ${y1} L ${mx} ${y2} L ${x2} ${y2}`;
+  }
+  if (!horizStart && !horizEnd) {
+    const my = Math.round((y1 + y2) / 2);
+    return `M ${x1} ${y1} L ${x1} ${my} L ${x2} ${my} L ${x2} ${y2}`;
+  }
+  if (horizStart && !horizEnd) {
+    return `M ${x1} ${y1} L ${x2} ${y1} L ${x2} ${y2}`;
+  }
+  return `M ${x1} ${y1} L ${x1} ${y2} L ${x2} ${y2}`;
+}
+
+function updateLiveConnectorDOM(c) {
+  const group = document.getElementById(c.id);
+  if (!group) return;
+  const d = buildConnectorPath(c);
+  const hit = group.querySelector('.nb-connector-hit');
+  const vis = group.querySelector('.nb-connector-path');
+  if (hit) hit.setAttribute('d', d);
+  if (vis) vis.setAttribute('d', d);
+
+  if (c.id === activeSelectedShapeId) {
+    const hStart = document.getElementById('nbConnHandleStart');
+    const hEnd = document.getElementById('nbConnHandleEnd');
+    const delBtn = document.getElementById('nbConnDeleteBtn');
+    if (hStart) {
+      hStart.style.left = c.x1 + 'px';
+      hStart.style.top = c.y1 + 'px';
+      hStart.classList.toggle('is-connected', !!c.startConn);
+    }
+    if (hEnd) {
+      hEnd.style.left = c.x2 + 'px';
+      hEnd.style.top = c.y2 + 'px';
+      hEnd.classList.toggle('is-connected', !!c.endConn);
+    }
+    if (delBtn) {
+      delBtn.style.left = Math.round((c.x1 + c.x2) / 2) + 'px';
+      delBtn.style.top = Math.round((c.y1 + c.y2) / 2 - 16) + 'px';
+    }
+  }
+}
+
+function updateAllConnectedConnectorsLive() {
+  syncConnectedConnectors();
+  currentShapes.forEach(c => {
+    if (isLineType(c.type)) updateLiveConnectorDOM(c);
+  });
+}
+
 function renderAllShapes() {
   const layer = document.getElementById('nbShapesLayer');
   if (!layer) return;
   layer.innerHTML = '';
+  syncConnectedConnectors();
+
+  // 1. Render non-line shapes first
   currentShapes.forEach(shapeData => {
+    if (isLineType(shapeData.type)) return;
     const el = createShapeElement(shapeData);
     layer.appendChild(el);
   });
+
+  // 2. Render SVG connector overlay for all lines & arrows
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('class', 'nb-connector-svg');
+  const defs = document.createElementNS(svgNS, 'defs');
+  svg.appendChild(defs);
+
+  currentShapes.forEach(c => {
+    if (!isLineType(c.type)) return;
+    ensureConnectorProps(c);
+    const sw = Number(c.strokeWidth != null ? c.strokeWidth : 2);
+    const isNoOutline = c.noOutline === true || c.strokeColor === 'none' || sw === 0;
+    const stroke = isNoOutline ? 'none' : (c.strokeColor || '#2563eb');
+    const isDashed = c.type === 'dashed_line' || c.type === 'dashed_arrow_line' || c.type === 'broken_arrow_line' || c.borderStyle === 'dashed';
+    const isDotted = c.borderStyle === 'dotted';
+    const hasArrow = ['arrow', 'arrow_line', 'straight_arrow_line', 'dashed_arrow_line', 'broken_arrow_line'].includes(c.type);
+
+    const markerId = 'conn_ah_' + c.id;
+    if (hasArrow && !isNoOutline) {
+      const marker = document.createElementNS(svgNS, 'marker');
+      marker.setAttribute('id', markerId);
+      marker.setAttribute('markerWidth', '10');
+      marker.setAttribute('markerHeight', '8');
+      marker.setAttribute('refX', '8.5');
+      marker.setAttribute('refY', '4');
+      marker.setAttribute('orient', 'auto');
+      marker.setAttribute('markerUnits', 'strokeWidth');
+      const poly = document.createElementNS(svgNS, 'polygon');
+      poly.setAttribute('points', '0 0.8, 9 4, 0 7.2');
+      poly.setAttribute('fill', stroke);
+      marker.appendChild(poly);
+      defs.appendChild(marker);
+    }
+
+    const g = document.createElementNS(svgNS, 'g');
+    g.setAttribute('id', c.id);
+    g.setAttribute('class', 'nb-connector-group' + (c.id === activeSelectedShapeId ? ' selected' : ''));
+    if (c.opacity != null) g.style.opacity = c.opacity;
+
+    const d = buildConnectorPath(c);
+    const hit = document.createElementNS(svgNS, 'path');
+    hit.setAttribute('class', 'nb-connector-hit');
+    hit.setAttribute('d', d);
+
+    const vis = document.createElementNS(svgNS, 'path');
+    vis.setAttribute('class', 'nb-connector-path');
+    vis.setAttribute('d', d);
+    vis.setAttribute('stroke', stroke);
+    vis.setAttribute('stroke-width', String(isNoOutline ? 0 : sw));
+    vis.setAttribute('stroke-linecap', 'round');
+    vis.setAttribute('stroke-linejoin', 'round');
+    if (isDashed) vis.setAttribute('stroke-dasharray', '8,6');
+    else if (isDotted) vis.setAttribute('stroke-dasharray', '2,5');
+    if (hasArrow && !isNoOutline) vis.setAttribute('marker-end', `url(#${markerId})`);
+
+    g.appendChild(hit);
+    g.appendChild(vis);
+    svg.appendChild(g);
+
+    bindConnectorBodyInteraction(hit, c);
+  });
+
+  layer.appendChild(svg);
+
+  // 3. Render draggable endpoint handles & delete button for the selected connector
+  const selectedConn = currentShapes.find(s => s.id === activeSelectedShapeId && isLineType(s.type));
+  if (selectedConn) {
+    const hStart = document.createElement('div');
+    hStart.id = 'nbConnHandleStart';
+    hStart.className = 'nb-connector-handle visible' + (selectedConn.startConn ? ' is-connected' : '');
+    hStart.title = 'Drag start point (snaps to shape ports)';
+    hStart.style.left = selectedConn.x1 + 'px';
+    hStart.style.top = selectedConn.y1 + 'px';
+    hStart.addEventListener('pointerdown', (e) => startConnectorEndpointDrag(selectedConn, 'start', e));
+
+    const hEnd = document.createElement('div');
+    hEnd.id = 'nbConnHandleEnd';
+    hEnd.className = 'nb-connector-handle visible' + (selectedConn.endConn ? ' is-connected' : '');
+    hEnd.title = 'Drag end point (snaps to shape ports)';
+    hEnd.style.left = selectedConn.x2 + 'px';
+    hEnd.style.top = selectedConn.y2 + 'px';
+    hEnd.addEventListener('pointerdown', (e) => startConnectorEndpointDrag(selectedConn, 'end', e));
+
+    const delBtn = document.createElement('div');
+    delBtn.id = 'nbConnDeleteBtn';
+    delBtn.className = 'nb-connector-delete-btn visible';
+    delBtn.title = 'Delete connector';
+    delBtn.textContent = '✕';
+    delBtn.style.left = Math.round((selectedConn.x1 + selectedConn.x2) / 2) + 'px';
+    delBtn.style.top = Math.round((selectedConn.y1 + selectedConn.y2) / 2 - 16) + 'px';
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteShape(selectedConn.id);
+    });
+
+    layer.appendChild(hStart);
+    layer.appendChild(hEnd);
+    layer.appendChild(delBtn);
+  }
+}
+
+function bindConnectorBodyInteraction(hitEl, connData) {
+  hitEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+    if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    selectShapeById(connData.id);
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const initX1 = connData.x1;
+    const initY1 = connData.y1;
+    const initX2 = connData.x2;
+    const initY2 = connData.y2;
+    const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+    let moved = false;
+
+    function onMove(ev) {
+      const dx = (ev.clientX - startX) / zoomFactor;
+      const dy = (ev.clientY - startY) / zoomFactor;
+      if (!moved && Math.hypot(dx, dy) > 3) {
+        moved = true;
+        connData.startConn = null;
+        connData.endConn = null;
+      }
+      if (!moved) return;
+      const sheet = document.getElementById('nbCanvas');
+      const maxX = sheet ? sheet.clientWidth : 900;
+      const maxY = sheet ? sheet.clientHeight : 900;
+      connData.x1 = Math.round(Math.max(0, Math.min(maxX, initX1 + dx)));
+      connData.y1 = Math.round(Math.max(0, Math.min(maxY, initY1 + dy)));
+      connData.x2 = Math.round(Math.max(0, Math.min(maxX, initX2 + dx)));
+      connData.y2 = Math.round(Math.max(0, Math.min(maxY, initY2 + dy)));
+      updateLiveConnectorDOM(connData);
+    }
+
+    function onUp() {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+      if (moved) scheduleAutoSave();
+    }
+
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
+  });
+}
+
+function startConnectorEndpointDrag(connData, whichEnd, e) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  e.preventDefault();
+  e.stopPropagation();
+
+  const layer = document.getElementById('nbShapesLayer');
+  if (layer) layer.classList.add('show-all-ports');
+
+  const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+
+  function onMove(ev) {
+    const sheet = document.getElementById('nbCanvas');
+    const rect = sheet ? sheet.getBoundingClientRect() : { left: 0, top: 0, width: 900, height: 900 };
+    const px = Math.max(0, Math.min(sheet ? sheet.clientWidth : 900, (ev.clientX - rect.left) / zoomFactor));
+    const py = Math.max(0, Math.min(sheet ? sheet.clientHeight : 900, (ev.clientY - rect.top) / zoomFactor));
+
+    const match = findNearestShapePort(px, py, 22);
+    highlightActiveSnapPort(match);
+
+    const finalX = match ? match.x : Math.round(px);
+    const finalY = match ? match.y : Math.round(py);
+    const connObj = match ? { shapeId: match.shapeId, port: match.port } : null;
+
+    if (whichEnd === 'start') {
+      connData.x1 = finalX;
+      connData.y1 = finalY;
+      connData.startConn = connObj;
+    } else {
+      connData.x2 = finalX;
+      connData.y2 = finalY;
+      connData.endConn = connObj;
+    }
+    updateLiveConnectorDOM(connData);
+  }
+
+  function onUp() {
+    window.removeEventListener('pointermove', onMove, true);
+    window.removeEventListener('pointerup', onUp, true);
+    window.removeEventListener('pointercancel', onUp, true);
+    if (layer) layer.classList.remove('show-all-ports');
+    highlightActiveSnapPort(null);
+    renderAllShapes();
+    selectShapeById(connData.id);
+    scheduleAutoSave();
+  }
+
+  window.addEventListener('pointermove', onMove, true);
+  window.addEventListener('pointerup', onUp, true);
+  window.addEventListener('pointercancel', onUp, true);
+}
+
+function startPortConnectorDrag(sourceShape, port, e) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  e.preventDefault();
+  e.stopPropagation();
+
+  const pt = getShapePortCoords(sourceShape, port);
+  const strokeWidth = Number(document.getElementById('nbStrokeWidth')?.value || 2);
+  const strokeColor = document.getElementById('nbShapeStrokeColor')?.value || '#2563eb';
+  const id = 'shape_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+  const newConn = {
+    id,
+    type: 'arrow_line',
+    x1: pt.x,
+    y1: pt.y,
+    x2: pt.x,
+    y2: pt.y,
+    routing: 'straight',
+    startConn: { shapeId: sourceShape.id, port },
+    endConn: null,
+    strokeWidth,
+    fillColor: '#dbeafe',
+    strokeColor
+  };
+
+  currentShapes.push(newConn);
+  activeSelectedShapeId = id;
+  renderAllShapes();
+  startConnectorEndpointDrag(newConn, 'end', e);
 }
 
 function createShapeElement(shapeData) {
@@ -4911,10 +5447,20 @@ function createShapeElement(shapeData) {
 
   el.innerHTML = `
     ${innerVisual}
+    <div class="shape-port top" data-port="top" title="Drag to connect arrow"></div>
+    <div class="shape-port right" data-port="right" title="Drag to connect arrow"></div>
+    <div class="shape-port bottom" data-port="bottom" title="Drag to connect arrow"></div>
+    <div class="shape-port left" data-port="left" title="Drag to connect arrow"></div>
     <div class="shape-rot-handle" title="Drag to rotate">⟳</div>
     ${lineHandles}
     <div class="shape-delete-btn" title="Delete" onclick="deleteShape('${shapeData.id}')">✕</div>
   `;
+
+  el.querySelectorAll('.shape-port').forEach(portEl => {
+    portEl.addEventListener('pointerdown', (e) => {
+      startPortConnectorDrag(shapeData, portEl.getAttribute('data-port'), e);
+    });
+  });
 
   // Save editable text changes inside textbox or callout
   const editableEl = el.querySelector('.textbox-editable');
@@ -4940,7 +5486,8 @@ function bindShapeInteractions(shapeEl, shapeData) {
     if (
       e.target.closest('.shape-rot-handle') ||
       e.target.closest('.shape-resize-handle') ||
-      e.target.closest('.shape-delete-btn')
+      e.target.closest('.shape-delete-btn') ||
+      e.target.closest('.shape-port')
     ) {
       return;
     }
@@ -4997,6 +5544,7 @@ function bindShapeInteractions(shapeEl, shapeData) {
 
         shapeEl.style.left = shapeData.x + 'px';
         shapeEl.style.top = shapeData.y + 'px';
+        updateAllConnectedConnectorsLive();
       }
     }
 
@@ -5048,6 +5596,7 @@ function bindShapeInteractions(shapeEl, shapeData) {
 
         shapeData.rot = deg;
         shapeEl.style.transform = `rotate(${deg}deg)`;
+        updateAllConnectedConnectorsLive();
         scheduleAutoSave();
       }
 
@@ -5125,6 +5674,7 @@ function bindShapeInteractions(shapeEl, shapeData) {
         shapeEl.style.height = shapeData.h + 'px';
         shapeEl.style.left = shapeData.x + 'px';
         shapeEl.style.top = shapeData.y + 'px';
+        updateAllConnectedConnectorsLive();
         scheduleAutoSave();
       }
 
@@ -5145,6 +5695,18 @@ function selectShapeById(id) {
     if (el.id === id) el.classList.add('selected');
     else el.classList.remove('selected');
   });
+  document.querySelectorAll('.nb-connector-group').forEach(g => {
+    if (g.id === id) g.classList.add('selected');
+    else g.classList.remove('selected');
+  });
+
+  const selectedIsLine = isLineType((currentShapes.find(s => s.id === id) || {}).type);
+  const existingHandles = document.getElementById('nbConnHandleStart');
+  if (selectedIsLine && !existingHandles) {
+    renderAllShapes();
+  } else if (!selectedIsLine && existingHandles) {
+    renderAllShapes();
+  }
 
   // Reveal contextual Shape Format ribbon tab and switch to it
   const sfTab = document.getElementById('nbTabShapeFormat');
@@ -5167,6 +5729,13 @@ function selectShapeById(id) {
 function deselectAllShapes() {
   activeSelectedShapeId = null;
   document.querySelectorAll('.interactive-shape').forEach(el => el.classList.remove('selected'));
+  document.querySelectorAll('.nb-connector-group').forEach(g => g.classList.remove('selected'));
+  const hStart = document.getElementById('nbConnHandleStart');
+  const hEnd = document.getElementById('nbConnHandleEnd');
+  const delBtn = document.getElementById('nbConnDeleteBtn');
+  if (hStart) hStart.remove();
+  if (hEnd) hEnd.remove();
+  if (delBtn) delBtn.remove();
   const sfTab = document.getElementById('nbTabShapeFormat');
   if (sfTab) sfTab.style.display = 'none';
   if (document.querySelector('.nb-ribbon-tab.active[data-ribbon-tab="shape-format"]')) {
@@ -5184,6 +5753,8 @@ function syncShapeFormatPanel(shape) {
   const sfHeight = document.getElementById('nbSfHeight');
   const sfStrokeWidth = document.getElementById('nbSfStrokeWidth');
   const sfBorderStyle = document.getElementById('nbSfBorderStyle');
+  const sfRoutingWrap = document.getElementById('nbSfRoutingWrap');
+  const sfRouting = document.getElementById('nbSfRouting');
   const sfOpacity = document.getElementById('nbSfOpacity');
 
   if (sfNoFill) sfNoFill.checked = (shape.fillColor === 'transparent' || shape.noFill === true);
@@ -5194,6 +5765,8 @@ function syncShapeFormatPanel(shape) {
   if (sfHeight && shape.h) sfHeight.value = Math.round(shape.h);
   if (sfStrokeWidth && shape.strokeWidth != null) sfStrokeWidth.value = String(shape.strokeWidth);
   if (sfBorderStyle) sfBorderStyle.value = shape.borderStyle || 'solid';
+  if (sfRoutingWrap) sfRoutingWrap.style.display = isLineType(shape.type) ? 'inline-flex' : 'none';
+  if (sfRouting) sfRouting.value = shape.routing || 'straight';
   if (sfOpacity) sfOpacity.value = String(shape.opacity != null ? shape.opacity : 1);
 }
 
@@ -5210,6 +5783,7 @@ function updateSelectedShapeFromPanel() {
   const sfHeight = document.getElementById('nbSfHeight');
   const sfStrokeWidth = document.getElementById('nbSfStrokeWidth');
   const sfBorderStyle = document.getElementById('nbSfBorderStyle');
+  const sfRouting = document.getElementById('nbSfRouting');
   const sfOpacity = document.getElementById('nbSfOpacity');
 
   if (sfNoFill && sfNoFill.checked) {
@@ -5224,6 +5798,7 @@ function updateSelectedShapeFromPanel() {
   if (sfStroke) shape.strokeColor = sfStroke.value;
   if (sfStrokeWidth) shape.strokeWidth = Number(sfStrokeWidth.value);
   if (sfBorderStyle) shape.borderStyle = sfBorderStyle.value;
+  if (sfRouting && isLineType(shape.type)) shape.routing = sfRouting.value;
   if (sfOpacity) shape.opacity = parseFloat(sfOpacity.value) || 1;
   if (sfWidth && Number(sfWidth.value) >= 20) shape.w = Number(sfWidth.value);
   if (sfHeight && Number(sfHeight.value) >= 20) shape.h = Number(sfHeight.value);
@@ -5259,6 +5834,10 @@ function deleteShape(id) {
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
   currentShapes = currentShapes.filter(s => s.id !== id);
+  currentShapes.forEach(s => {
+    if (s.startConn && s.startConn.shapeId === id) s.startConn = null;
+    if (s.endConn && s.endConn.shapeId === id) s.endConn = null;
+  });
   if (activeSelectedShapeId === id) activeSelectedShapeId = null;
   renderAllShapes();
   scheduleAutoSave();
@@ -5266,7 +5845,12 @@ function deleteShape(id) {
 }
 
 function handleCanvasContainerClick(event) {
-  if (!event.target.closest('.interactive-shape')) {
+  if (
+    !event.target.closest('.interactive-shape') &&
+    !event.target.closest('.nb-connector-hit') &&
+    !event.target.closest('.nb-connector-handle') &&
+    !event.target.closest('.nb-connector-delete-btn')
+  ) {
     deselectAllShapes();
   }
 }
