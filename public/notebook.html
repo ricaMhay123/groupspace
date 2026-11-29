@@ -6218,15 +6218,42 @@ function startPortConnectorDrag(sourceShape, port, e) {
   startConnectorEndpointDrag(newConn, 'end', e);
 }
 
+function getNormalizedCrop(shapeData) {
+  const c = (shapeData && shapeData.crop) ? shapeData.crop : {};
+  const top = Math.max(0, Math.min(85, Number(c.top) || 0));
+  const left = Math.max(0, Math.min(85, Number(c.left) || 0));
+  const right = Math.max(0, Math.min(85 - left, Number(c.right) || 0));
+  const bottom = Math.max(0, Math.min(85 - top, Number(c.bottom) || 0));
+  return { top, right, bottom, left };
+}
+
+function getCroppedImgInlineStyle(crop) {
+  const visW = Math.max(10, 100 - crop.left - crop.right);
+  const visH = Math.max(10, 100 - crop.top - crop.bottom);
+  const wPct = (10000 / visW).toFixed(4);
+  const hPct = (10000 / visH).toFixed(4);
+  const leftPct = (-crop.left * 100 / visW).toFixed(4);
+  const topPct = (-crop.top * 100 / visH).toFixed(4);
+  return `width:${wPct}%; height:${hPct}%; left:${leftPct}%; top:${topPct}%;`;
+}
+
 function createShapeElement(shapeData) {
+  const t = shapeData.type;
+  const isCropping = (t === 'picture' && activeCroppingPictureId === shapeData.id);
   const el = document.createElement('div');
-  el.className = 'interactive-shape' + (shapeData.id === activeSelectedShapeId ? ' selected' : '');
+  el.className = 'interactive-shape'
+    + (shapeData.id === activeSelectedShapeId ? ' selected' : '')
+    + (isCropping ? ' is-cropping' : '');
   el.id = shapeData.id;
   el.style.left = shapeData.x + 'px';
   el.style.top = shapeData.y + 'px';
   el.style.width = shapeData.w + 'px';
   el.style.height = shapeData.h + 'px';
-  el.style.transform = `rotate(${shapeData.rot || 0}deg)`;
+  el.style.transform = `rotate(${shapeData.rot || 0}deg)${shapeData.flipped ? ' scaleX(-1)' : ''}`;
+  const wrapMode = shapeData.wrapMode || (t === 'picture' ? 'front' : 'inline');
+  el.setAttribute('data-wrap', wrapMode);
+  const zVal = shapeData.zIndex != null ? Number(shapeData.zIndex) : getWrapZIndex(wrapMode);
+  el.style.zIndex = String(zVal);
 
   const sw = Number(shapeData.strokeWidth != null ? shapeData.strokeWidth : 2);
   const stroke = shapeData.strokeColor || '#2563eb';
@@ -6241,9 +6268,36 @@ function createShapeElement(shapeData) {
   const canEdit = canCurrentUserEditPage(pages.find(p => Number(p.id) === Number(currentPageId)));
 
   let innerVisual = '';
-  const t = shapeData.type;
 
-  if (t === 'rectangle') {
+  if (t === 'picture') {
+    const crop = getNormalizedCrop(shapeData);
+    const safeSrc = escapeHtml(shapeData.src || '');
+    const safeAlt = escapeHtml(shapeData.alt || 'Picture');
+    if (isCropping) {
+      innerVisual = `
+        <div class="nb-crop-stage" style="border:${borderCss};">
+          <img src="${safeSrc}" alt="${safeAlt}" class="nb-crop-backdrop-img" draggable="false" />
+          <div class="nb-crop-window" style="top:${crop.top}%; right:${crop.right}%; bottom:${crop.bottom}%; left:${crop.left}%;">
+            <img src="${safeSrc}" alt="${safeAlt}" style="${getCroppedImgInlineStyle(crop)}" draggable="false" />
+          </div>
+          <div class="nb-crop-handle tl" data-crop-corner="tl" style="top:calc(${crop.top}% - 6px); left:calc(${crop.left}% - 6px);" title="Drag to crop top-left"></div>
+          <div class="nb-crop-handle tr" data-crop-corner="tr" style="top:calc(${crop.top}% - 6px); right:calc(${crop.right}% - 6px);" title="Drag to crop top-right"></div>
+          <div class="nb-crop-handle bl" data-crop-corner="bl" style="bottom:calc(${crop.bottom}% - 6px); left:calc(${crop.left}% - 6px);" title="Drag to crop bottom-left"></div>
+          <div class="nb-crop-handle br" data-crop-corner="br" style="bottom:calc(${crop.bottom}% - 6px); right:calc(${crop.right}% - 6px);" title="Drag to crop bottom-right"></div>
+          <div class="nb-crop-handle tc" data-crop-corner="tc" style="top:calc(${crop.top}% - 4px); left:calc(${(crop.left + (100 - crop.right)) / 2}% - 6px);" title="Drag to crop top edge"></div>
+          <div class="nb-crop-handle bc" data-crop-corner="bc" style="bottom:calc(${crop.bottom}% - 4px); left:calc(${(crop.left + (100 - crop.right)) / 2}% - 6px);" title="Drag to crop bottom edge"></div>
+          <div class="nb-crop-handle ml" data-crop-corner="ml" style="left:calc(${crop.left}% - 4px); top:calc(${(crop.top + (100 - crop.bottom)) / 2}% - 6px);" title="Drag to crop left edge"></div>
+          <div class="nb-crop-handle mr" data-crop-corner="mr" style="right:calc(${crop.right}% - 4px); top:calc(${(crop.top + (100 - crop.bottom)) / 2}% - 6px);" title="Drag to crop right edge"></div>
+        </div>
+      `;
+    } else {
+      innerVisual = `
+        <div class="nb-picture-frame" style="border:${borderCss};">
+          <img src="${safeSrc}" alt="${safeAlt}" style="${getCroppedImgInlineStyle(crop)}" draggable="false" />
+        </div>
+      `;
+    }
+  } else if (t === 'rectangle') {
     innerVisual = `<div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:6px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:6px;"><div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${stroke}; width:100%;">${shapeData.text || ''}</div></div>`;
   } else if (t === 'circle') {
     innerVisual = `<div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:50%; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:10px;"><div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${stroke}; width:100%;">${shapeData.text || ''}</div></div>`;
@@ -6324,12 +6378,16 @@ function createShapeElement(shapeData) {
        <div class="shape-resize-handle ml" data-corner="ml"></div>
        <div class="shape-resize-handle mr" data-corner="mr"></div>`;
 
+  const portsHtml = t === 'picture'
+    ? ''
+    : `<div class="shape-port top" data-port="top" title="Drag to connect arrow"></div>
+       <div class="shape-port right" data-port="right" title="Drag to connect arrow"></div>
+       <div class="shape-port bottom" data-port="bottom" title="Drag to connect arrow"></div>
+       <div class="shape-port left" data-port="left" title="Drag to connect arrow"></div>`;
+
   el.innerHTML = `
     ${innerVisual}
-    <div class="shape-port top" data-port="top" title="Drag to connect arrow"></div>
-    <div class="shape-port right" data-port="right" title="Drag to connect arrow"></div>
-    <div class="shape-port bottom" data-port="bottom" title="Drag to connect arrow"></div>
-    <div class="shape-port left" data-port="left" title="Drag to connect arrow"></div>
+    ${portsHtml}
     <div class="shape-rot-handle" title="Drag to rotate">⟳</div>
     ${lineHandles}
     <div class="shape-delete-btn" title="Delete" onclick="deleteShape('${shapeData.id}')">✕</div>
@@ -6340,6 +6398,10 @@ function createShapeElement(shapeData) {
       startPortConnectorDrag(shapeData, portEl.getAttribute('data-port'), e);
     });
   });
+
+  if (isCropping) {
+    bindCropHandles(el, shapeData);
+  }
 
   // Save editable text changes inside textbox or callout
   const editableEl = el.querySelector('.textbox-editable');
@@ -6361,10 +6423,11 @@ function bindShapeInteractions(shapeEl, shapeData) {
     const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
     if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
-    // Do not initiate drag if clicking rotate handle, resize handle, or delete button
+    // Do not initiate drag if clicking rotate handle, resize handle, crop handle, or delete button
     if (
       e.target.closest('.shape-rot-handle') ||
       e.target.closest('.shape-resize-handle') ||
+      e.target.closest('.nb-crop-handle') ||
       e.target.closest('.shape-delete-btn') ||
       e.target.closest('.shape-port')
     ) {
@@ -6506,10 +6569,15 @@ function bindShapeInteractions(shapeEl, shapeData) {
       const initH = shapeData.h;
       const initX = shapeData.x;
       const initY = shapeData.y;
+      const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+      const aspect = initH > 0 ? (initW / initH) : 1;
+      const keepAspect = shapeData.type === 'picture'
+        && shapeData.lockAspect !== false
+        && ['tl', 'tr', 'bl', 'br'].includes(corner);
 
       function onResizeMove(moveEvent) {
-        const dx = moveEvent.clientX - startX;
-        const dy = moveEvent.clientY - startY;
+        const dx = (moveEvent.clientX - startX) / zoomFactor;
+        const dy = (moveEvent.clientY - startY) / zoomFactor;
 
         let newW = initW;
         let newH = initH;
@@ -6528,21 +6596,29 @@ function bindShapeInteractions(shapeEl, shapeData) {
           newH = Math.max(24, initH + dy);
         } else if (corner === 'br') {
           newW = Math.max(40, initW + dx);
-          newH = Math.max(24, initH + dy);
+          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(24, newW / aspect) : Math.max(24, initH + dy);
         } else if (corner === 'bl') {
           newW = Math.max(40, initW - dx);
-          newH = Math.max(24, initH + dy);
+          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(24, newW / aspect) : Math.max(24, initH + dy);
           newX = initX + (initW - newW);
         } else if (corner === 'tr') {
           newW = Math.max(40, initW + dx);
-          newH = Math.max(24, initH - dy);
+          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(24, newW / aspect) : Math.max(24, initH - dy);
           newY = initY + (initH - newH);
         } else if (corner === 'tl') {
           newW = Math.max(40, initW - dx);
-          newH = Math.max(24, initH - dy);
+          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(24, newW / aspect) : Math.max(24, initH - dy);
           newX = initX + (initW - newW);
           newY = initY + (initH - newH);
         }
+
+        const sheet = shapeEl.closest('.nb-canvas') || document.getElementById('nbCanvas');
+        const sheetW = sheet ? sheet.clientWidth : 900;
+        const sheetH = sheet ? sheet.clientHeight : 900;
+        newX = Math.max(0, newX);
+        newY = Math.max(0, newY);
+        newW = Math.min(newW, Math.max(40, sheetW - newX));
+        newH = Math.min(newH, Math.max(24, sheetH - newY));
 
         shapeData.w = Math.round(newW);
         shapeData.h = Math.round(newH);
@@ -6553,6 +6629,12 @@ function bindShapeInteractions(shapeEl, shapeData) {
         shapeEl.style.height = shapeData.h + 'px';
         shapeEl.style.left = shapeData.x + 'px';
         shapeEl.style.top = shapeData.y + 'px';
+        const pfW = document.getElementById('nbPfWidth');
+        const pfH = document.getElementById('nbPfHeight');
+        if (shapeData.type === 'picture') {
+          if (pfW) pfW.value = shapeData.w;
+          if (pfH) pfH.value = shapeData.h;
+        }
         updateAllConnectedConnectorsLive();
         scheduleAutoSave();
       }
@@ -6568,7 +6650,116 @@ function bindShapeInteractions(shapeEl, shapeData) {
   });
 }
 
+function bindCropHandles(shapeEl, shapeData) {
+  shapeEl.querySelectorAll('.nb-crop-handle').forEach(handle => {
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const corner = handle.getAttribute('data-crop-corner');
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const initCrop = getNormalizedCrop(shapeData);
+      const boxW = Math.max(40, shapeEl.offsetWidth || shapeData.w || 200);
+      const boxH = Math.max(40, shapeEl.offsetHeight || shapeData.h || 150);
+      const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+
+      function onCropMove(ev) {
+        const dxPct = ((ev.clientX - startX) / zoomFactor / boxW) * 100;
+        const dyPct = ((ev.clientY - startY) / zoomFactor / boxH) * 100;
+
+        let top = initCrop.top;
+        let right = initCrop.right;
+        let bottom = initCrop.bottom;
+        let left = initCrop.left;
+
+        if (corner.includes('l')) left = Math.max(0, Math.min(90 - right, initCrop.left + dxPct));
+        if (corner.includes('r')) right = Math.max(0, Math.min(90 - left, initCrop.right - dxPct));
+        if (corner.includes('t')) top = Math.max(0, Math.min(90 - bottom, initCrop.top + dyPct));
+        if (corner.includes('b')) bottom = Math.max(0, Math.min(90 - top, initCrop.bottom - dyPct));
+
+        shapeData.crop = {
+          top: Math.round(top * 10) / 10,
+          right: Math.round(right * 10) / 10,
+          bottom: Math.round(bottom * 10) / 10,
+          left: Math.round(left * 10) / 10
+        };
+
+        const win = shapeEl.querySelector('.nb-crop-window');
+        if (win) {
+          win.style.top = shapeData.crop.top + '%';
+          win.style.right = shapeData.crop.right + '%';
+          win.style.bottom = shapeData.crop.bottom + '%';
+          win.style.left = shapeData.crop.left + '%';
+          const innerImg = win.querySelector('img');
+          if (innerImg) innerImg.style.cssText = getCroppedImgInlineStyle(shapeData.crop);
+        }
+
+        const c = shapeData.crop;
+        const setPos = (sel, styles) => {
+          const h = shapeEl.querySelector(sel);
+          if (h) Object.assign(h.style, styles);
+        };
+        setPos('.nb-crop-handle.tl', { top: `calc(${c.top}% - 6px)`, left: `calc(${c.left}% - 6px)` });
+        setPos('.nb-crop-handle.tr', { top: `calc(${c.top}% - 6px)`, right: `calc(${c.right}% - 6px)` });
+        setPos('.nb-crop-handle.bl', { bottom: `calc(${c.bottom}% - 6px)`, left: `calc(${c.left}% - 6px)` });
+        setPos('.nb-crop-handle.br', { bottom: `calc(${c.bottom}% - 6px)`, right: `calc(${c.right}% - 6px)` });
+        setPos('.nb-crop-handle.tc', { top: `calc(${c.top}% - 4px)`, left: `calc(${(c.left + (100 - c.right)) / 2}% - 6px)` });
+        setPos('.nb-crop-handle.bc', { bottom: `calc(${c.bottom}% - 4px)`, left: `calc(${(c.left + (100 - c.right)) / 2}% - 6px)` });
+        setPos('.nb-crop-handle.ml', { left: `calc(${c.left}% - 4px)`, top: `calc(${(c.top + (100 - c.bottom)) / 2}% - 6px)` });
+        setPos('.nb-crop-handle.mr', { right: `calc(${c.right}% - 4px)`, top: `calc(${(c.top + (100 - c.bottom)) / 2}% - 6px)` });
+      }
+
+      function onCropUp() {
+        window.removeEventListener('pointermove', onCropMove, true);
+        window.removeEventListener('pointerup', onCropUp, true);
+        window.removeEventListener('pointercancel', onCropUp, true);
+        scheduleAutoSave();
+      }
+
+      window.addEventListener('pointermove', onCropMove, true);
+      window.addEventListener('pointerup', onCropUp, true);
+      window.addEventListener('pointercancel', onCropUp, true);
+    });
+  });
+}
+
+function togglePictureCropMode(forceState) {
+  if (!activeSelectedShapeId) return;
+  const shape = currentShapes.find(s => s.id === activeSelectedShapeId && s.type === 'picture');
+  if (!shape) return;
+  const shouldCrop = typeof forceState === 'boolean'
+    ? forceState
+    : activeCroppingPictureId !== shape.id;
+  activeCroppingPictureId = shouldCrop ? shape.id : null;
+  renderAllShapes();
+  selectShapeById(shape.id);
+  if (!shouldCrop) {
+    scheduleAutoSave();
+    showToast('Crop applied.', 'info');
+  } else {
+    showToast('Drag dark edge/corner handles to crop, then click Apply Crop.', 'info');
+  }
+}
+
+function resetPictureCrop() {
+  if (!activeSelectedShapeId) return;
+  const shape = currentShapes.find(s => s.id === activeSelectedShapeId && s.type === 'picture');
+  if (!shape) return;
+  shape.crop = { top: 0, right: 0, bottom: 0, left: 0 };
+  activeCroppingPictureId = null;
+  renderAllShapes();
+  selectShapeById(shape.id);
+  scheduleAutoSave();
+  showToast('Picture crop reset.', 'info');
+}
+
 function selectShapeById(id) {
+  if (activeCroppingPictureId && activeCroppingPictureId !== id) {
+    activeCroppingPictureId = null;
+    renderAllShapes();
+  }
   activeSelectedShapeId = id;
   document.querySelectorAll('.interactive-shape').forEach(el => {
     if (el.id === id) el.classList.add('selected');
@@ -6579,7 +6770,8 @@ function selectShapeById(id) {
     else g.classList.remove('selected');
   });
 
-  const selectedIsLine = isLineType((currentShapes.find(s => s.id === id) || {}).type);
+  const shape = currentShapes.find(s => s.id === id);
+  const selectedIsLine = isLineType((shape || {}).type);
   const existingHandles = document.getElementById('nbConnHandleStart');
   if (selectedIsLine && !existingHandles) {
     renderAllShapes();
@@ -6587,26 +6779,41 @@ function selectShapeById(id) {
     renderAllShapes();
   }
 
-  // Reveal contextual Shape Format ribbon tab and switch to it
   const sfTab = document.getElementById('nbTabShapeFormat');
+  const pfTab = document.getElementById('nbTabPictureFormat');
+
+  if (shape && shape.type === 'picture') {
+    if (sfTab) sfTab.style.display = 'none';
+    if (pfTab) pfTab.style.display = 'inline-flex';
+    switchNotebookRibbonTab('picture-format');
+    syncPictureFormatPanel(shape);
+    return;
+  }
+
+  // Reveal contextual Shape Format ribbon tab and switch to it
+  if (pfTab) pfTab.style.display = 'none';
   if (sfTab) sfTab.style.display = 'inline-flex';
   switchNotebookRibbonTab('shape-format');
 
   // Sync toolbar controls and Shape Format panel with the selected shape's properties
-  const shape = currentShapes.find(s => s.id === id);
   if (shape) {
     const swEl = document.getElementById('nbStrokeWidth');
     const fillEl = document.getElementById('nbShapeFillColor');
     const strokeEl = document.getElementById('nbShapeStrokeColor');
+    const wrapEl = document.getElementById('nbTextWrapSelect');
     if (swEl && shape.strokeWidth != null) swEl.value = String(shape.strokeWidth);
     if (fillEl && shape.fillColor && shape.fillColor.startsWith('#')) fillEl.value = shape.fillColor;
     if (strokeEl && shape.strokeColor && shape.strokeColor.startsWith('#')) strokeEl.value = shape.strokeColor;
+    if (wrapEl) wrapEl.value = shape.wrapMode || 'inline';
     syncShapeFormatPanel(shape);
   }
 }
 
 function deselectAllShapes() {
+  const wasCropping = !!activeCroppingPictureId;
+  activeCroppingPictureId = null;
   activeSelectedShapeId = null;
+  if (wasCropping) renderAllShapes();
   document.querySelectorAll('.interactive-shape').forEach(el => el.classList.remove('selected'));
   document.querySelectorAll('.nb-connector-group').forEach(g => g.classList.remove('selected'));
   const hStart = document.getElementById('nbConnHandleStart');
@@ -6616,10 +6823,86 @@ function deselectAllShapes() {
   if (hEnd) hEnd.remove();
   if (delBtn) delBtn.remove();
   const sfTab = document.getElementById('nbTabShapeFormat');
+  const pfTab = document.getElementById('nbTabPictureFormat');
   if (sfTab) sfTab.style.display = 'none';
-  if (document.querySelector('.nb-ribbon-tab.active[data-ribbon-tab="shape-format"]')) {
+  if (pfTab) pfTab.style.display = 'none';
+  if (document.querySelector('.nb-ribbon-tab.active[data-ribbon-tab="shape-format"], .nb-ribbon-tab.active[data-ribbon-tab="picture-format"]')) {
     switchNotebookRibbonTab('home');
   }
+}
+
+function syncPictureFormatPanel(shape) {
+  if (!shape) return;
+  const cropBtn = document.getElementById('nbPfCropToggleBtn');
+  const pfStroke = document.getElementById('nbPfStrokeColor');
+  const pfNoOutline = document.getElementById('nbPfNoOutline');
+  const pfStrokeWidth = document.getElementById('nbPfStrokeWidth');
+  const pfOpacity = document.getElementById('nbPfOpacity');
+  const pfWidth = document.getElementById('nbPfWidth');
+  const pfHeight = document.getElementById('nbPfHeight');
+  const pfLockAspect = document.getElementById('nbPfLockAspect');
+  const pfWrap = document.getElementById('nbPfWrapSelect');
+
+  const isCropping = activeCroppingPictureId === shape.id;
+  if (cropBtn) {
+    cropBtn.textContent = isCropping ? 'Apply Crop' : 'Crop';
+    cropBtn.classList.toggle('active', isCropping);
+  }
+  if (pfNoOutline) pfNoOutline.checked = (shape.noOutline === true || shape.strokeColor === 'none' || Number(shape.strokeWidth) === 0);
+  if (pfStroke && shape.strokeColor && shape.strokeColor.startsWith('#')) pfStroke.value = shape.strokeColor;
+  if (pfStrokeWidth && shape.strokeWidth != null) pfStrokeWidth.value = String(shape.strokeWidth);
+  if (pfOpacity) pfOpacity.value = String(shape.opacity != null ? shape.opacity : 1);
+  if (pfWidth && shape.w) pfWidth.value = Math.round(shape.w);
+  if (pfHeight && shape.h) pfHeight.value = Math.round(shape.h);
+  if (pfLockAspect) pfLockAspect.checked = shape.lockAspect !== false;
+  if (pfWrap) pfWrap.value = shape.wrapMode || 'front';
+}
+
+function updateSelectedPictureFromPanel() {
+  if (!activeSelectedShapeId) return;
+  const shape = currentShapes.find(s => s.id === activeSelectedShapeId && s.type === 'picture');
+  if (!shape) return;
+
+  const pfStroke = document.getElementById('nbPfStrokeColor');
+  const pfNoOutline = document.getElementById('nbPfNoOutline');
+  const pfStrokeWidth = document.getElementById('nbPfStrokeWidth');
+  const pfOpacity = document.getElementById('nbPfOpacity');
+  const pfWidth = document.getElementById('nbPfWidth');
+  const pfHeight = document.getElementById('nbPfHeight');
+  const pfLockAspect = document.getElementById('nbPfLockAspect');
+
+  shape.noOutline = !!(pfNoOutline && pfNoOutline.checked);
+  if (pfStroke) shape.strokeColor = pfStroke.value;
+  if (pfStrokeWidth) {
+    const nextW = Number(pfStrokeWidth.value);
+    shape.strokeWidth = nextW;
+    if (nextW > 0 && pfNoOutline && pfNoOutline.checked && document.activeElement === pfStrokeWidth) {
+      shape.noOutline = false;
+      pfNoOutline.checked = false;
+    }
+  }
+  if (pfOpacity) shape.opacity = parseFloat(pfOpacity.value) || 1;
+  if (pfLockAspect) shape.lockAspect = pfLockAspect.checked;
+
+  const prevW = shape.w || 200;
+  const prevH = shape.h || 150;
+  const ratio = prevH > 0 ? (prevW / prevH) : 1;
+  const nextWidth = pfWidth && Number(pfWidth.value) >= 20 ? Number(pfWidth.value) : prevW;
+  const nextHeight = pfHeight && Number(pfHeight.value) >= 20 ? Number(pfHeight.value) : prevH;
+  if (shape.lockAspect && document.activeElement === pfWidth) {
+    shape.w = Math.round(nextWidth);
+    shape.h = Math.max(24, Math.round(nextWidth / ratio));
+  } else if (shape.lockAspect && document.activeElement === pfHeight) {
+    shape.h = Math.round(nextHeight);
+    shape.w = Math.max(40, Math.round(nextHeight * ratio));
+  } else {
+    shape.w = Math.round(nextWidth);
+    shape.h = Math.round(nextHeight);
+  }
+
+  renderAllShapes();
+  selectShapeById(shape.id);
+  scheduleAutoSave();
 }
 
 function syncShapeFormatPanel(shape) {
@@ -6691,7 +6974,16 @@ function resetSelectedShapeSize() {
   if (!activeSelectedShapeId) return;
   const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
   if (!shape) return;
-  if (shape.type === 'textbox') {
+  if (shape.type === 'picture') {
+    const canvas = document.getElementById('nbCanvas');
+    const canvasW = canvas ? canvas.offsetWidth : 800;
+    const natW = shape.naturalW || 320;
+    const natH = shape.naturalH || 220;
+    const maxW = Math.min(340, Math.max(180, canvasW - 90));
+    const scale = natW > maxW ? (maxW / natW) : 1;
+    shape.w = Math.max(80, Math.round(natW * scale));
+    shape.h = Math.max(60, Math.round(natH * scale));
+  } else if (shape.type === 'textbox') {
     shape.w = 220; shape.h = 110;
   } else {
     shape.w = 160; shape.h = 90;
@@ -6724,15 +7016,33 @@ function deleteShape(id) {
 }
 
 function handleCanvasContainerClick(event) {
+  const editor = document.getElementById('nbPageContent');
   if (
     !event.target.closest('.interactive-shape') &&
     !event.target.closest('.nb-connector-hit') &&
     !event.target.closest('.nb-connector-handle') &&
     !event.target.closest('.nb-connector-delete-btn')
   ) {
+    // Allow re-selecting a "Behind Text" picture/shape via Alt+Click or clicking blank canvas area
+    if (event.altKey || event.target === editor) {
+      const stack = document.elementsFromPoint ? document.elementsFromPoint(event.clientX, event.clientY) : [];
+      const behindShapeEl = stack.find(n => n && n.classList && n.classList.contains('interactive-shape'));
+      if (behindShapeEl && behindShapeEl.id) {
+        selectShapeById(behindShapeEl.id);
+        return;
+      }
+    }
     deselectAllShapes();
   }
 }
+
+document.addEventListener('keydown', (e) => {
+  if (!activeCroppingPictureId) return;
+  if (e.key === 'Escape' || e.key === 'Enter') {
+    e.preventDefault();
+    togglePictureCropMode(false);
+  }
+});
 
 /* ── 7. DOCUMENT IMPORT & EXPORT SYSTEM ── */
 function triggerImportDocument(folderId = null) {
