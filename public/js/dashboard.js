@@ -2626,13 +2626,13 @@ async function loadExpenses() {
     if (myBalance) {
       const myNet = roundCurrency(myBalance.net);
       if (myNet > 0) {
-        netEl.textContent = `+₱${myNet.toFixed(2)} (Owed to you)`;
+        netEl.innerHTML = `+₱${myNet.toFixed(2)} <span class="stat-sub-pill positive">Owed to you</span>`;
         netEl.style.color = '#047857';
       } else if (myNet < 0) {
-        netEl.textContent = `-₱${Math.abs(myNet).toFixed(2)} (You owe)`;
+        netEl.innerHTML = `-₱${Math.abs(myNet).toFixed(2)} <span class="stat-sub-pill negative">You owe</span>`;
         netEl.style.color = '#dc2626';
       } else {
-        netEl.textContent = '₱0.00 (Settled)';
+        netEl.innerHTML = `₱0.00 <span class="stat-sub-pill neutral">Settled</span>`;
         netEl.style.color = 'var(--foreground)';
       }
     } else {
@@ -2705,10 +2705,27 @@ async function loadExpenses() {
       const categoryBadgeHtml = isSettlement
         ? '<span class="expense-cat-badge ledger-badge-settlement">Settlement</span>'
         : `<span class="expense-cat-badge ledger-badge-expense">${escapeHtml(e.category || 'Expense')}</span>`;
+      let parsedReceipt = null;
+      if (e.receipt_attachment) {
+        try {
+          parsedReceipt = typeof e.receipt_attachment === 'string'
+            ? JSON.parse(e.receipt_attachment)
+            : e.receipt_attachment;
+        } catch (_) {}
+      }
+      const receiptPillHtml = (parsedReceipt && parsedReceipt.dataUrl)
+        ? `<button type="button" class="ledger-receipt-btn" onclick="openReceiptPreview(${e.id}, event)" title="View attached receipt / e-invoice">
+             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+             <span>Receipt</span>
+           </button>`
+        : '';
       return `
       <tr class="${isSettlement ? 'ledger-row-settlement' : 'ledger-row-expense'}">
         <td>${escapeHtml(e.date || '')}</td>
-        <td><strong>${escapeHtml(e.title)}</strong></td>
+        <td>
+          <strong>${escapeHtml(e.title)}</strong>
+          ${receiptPillHtml ? `<div style="margin-top:4px;">${receiptPillHtml}</div>` : ''}
+        </td>
         <td>${categoryBadgeHtml}</td>
         <td>${escapeHtml(e.payer_name)}</td>
         <td>
@@ -3045,11 +3062,13 @@ async function handleCreateExpense(e) {
         paidByUserId,
         splitType,
         participantUserIds,
-        customSplits
+        customSplits,
+        receiptAttachment: pendingReceiptAttachments.expense || null
       })
     });
     closeModal('createExpenseModal');
     document.getElementById('createExpenseForm').reset();
+    clearReceiptAttachment('expense');
     showToast('Expense added to ledger!', 'success');
     loadExpenses();
   } catch (err) {
@@ -3127,6 +3146,7 @@ function openSettleUpModal(fromUserId, fromName, toUserId, toName, fullAmount, e
   if (debtDisplay) debtDisplay.textContent = `₱${activeSettlementTarget.fullAmount.toFixed(2)}`;
   if (amtInput) amtInput.value = activeSettlementTarget.fullAmount.toFixed(2);
   if (notesInput) notesInput.value = '';
+  clearReceiptAttachment('settle');
 
   // Reset active chip to Full Balance
   document.querySelectorAll('.settle-fraction-chips .settle-chip').forEach(btn => {
@@ -3200,6 +3220,7 @@ async function handleConfirmSettlePayment(event) {
   }
 
   const notes = document.getElementById('settleNotesInput')?.value.trim() || '';
+  const receiptAttachment = pendingReceiptAttachments.settle || null;
   closeModal('settleUpModal');
 
   await recordDirectSettlement(
@@ -3209,16 +3230,117 @@ async function handleConfirmSettlePayment(event) {
     activeSettlementTarget.toName,
     amt,
     null,
-    notes
+    notes,
+    receiptAttachment
   );
 }
 
+const pendingReceiptAttachments = { expense: null, settle: null };
+
+async function handleReceiptFileChange(inputEl, targetKey) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) {
+    clearReceiptAttachment(targetKey);
+    return;
+  }
+  if (!file.type.startsWith('image/')) {
+    showToast('Please select an image file (PNG, JPG, WebP) for the receipt.', 'error');
+    inputEl.value = '';
+    return;
+  }
+  if (file.size > 8 * 1024 * 1024) {
+    showToast('Receipt image must be smaller than 8 MB.', 'error');
+    inputEl.value = '';
+    return;
+  }
+
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1200;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = reject;
+        img.src = reader.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+    pendingReceiptAttachments[targetKey] = {
+      fileName: file.name,
+      fileType: 'image/jpeg',
+      dataUrl
+    };
+
+    const chipId = targetKey === 'settle' ? 'settleReceiptChip' : 'expReceiptChip';
+    const chipEl = document.getElementById(chipId);
+    if (chipEl) {
+      chipEl.style.display = 'inline-flex';
+      chipEl.innerHTML = `<span>📎 ${escapeHtml(file.name)}</span><button type="button" onclick="clearReceiptAttachment('${targetKey}')" aria-label="Remove receipt">&times;</button>`;
+    }
+  } catch (_) {
+    showToast('Could not read the selected image.', 'error');
+  }
+}
+
+function clearReceiptAttachment(targetKey) {
+  pendingReceiptAttachments[targetKey] = null;
+  const inputId = targetKey === 'settle' ? 'settleReceiptInput' : 'expReceiptInput';
+  const chipId = targetKey === 'settle' ? 'settleReceiptChip' : 'expReceiptChip';
+  const inputEl = document.getElementById(inputId);
+  const chipEl = document.getElementById(chipId);
+  if (inputEl) inputEl.value = '';
+  if (chipEl) {
+    chipEl.style.display = 'none';
+    chipEl.innerHTML = '';
+  }
+}
+
+function openReceiptPreview(expenseId, event) {
+  if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+  const exp = (window.currentExpenses || []).find(item => Number(item.id) === Number(expenseId));
+  if (!exp || !exp.receipt_attachment) return;
+  let parsed = null;
+  try {
+    parsed = typeof exp.receipt_attachment === 'string'
+      ? JSON.parse(exp.receipt_attachment)
+      : exp.receipt_attachment;
+  } catch (_) {}
+  if (!parsed || !parsed.dataUrl) return;
+
+  const titleEl = document.getElementById('receiptPreviewTitle');
+  const metaEl = document.getElementById('receiptPreviewMeta');
+  const imgEl = document.getElementById('receiptPreviewImg');
+  if (titleEl) titleEl.textContent = exp.title || 'Receipt / E-Invoice';
+  if (metaEl) metaEl.textContent = `${parsed.fileName || 'Attachment'} · ₱${Number(exp.amount || 0).toFixed(2)}`;
+  if (imgEl) imgEl.src = parsed.dataUrl;
+  openModal('receiptPreviewModal');
+}
+
+window.handleReceiptFileChange = handleReceiptFileChange;
+window.clearReceiptAttachment = clearReceiptAttachment;
+window.openReceiptPreview = openReceiptPreview;
 window.openSettleUpModal = openSettleUpModal;
 window.applySettleFraction = applySettleFraction;
 window.handleSettleAmountInput = handleSettleAmountInput;
 window.handleConfirmSettlePayment = handleConfirmSettlePayment;
 
-async function recordDirectSettlement(fromUserId, fromName, toUserId, toName, amount, event, notes = '') {
+async function recordDirectSettlement(fromUserId, fromName, toUserId, toName, amount, event, notes = '', receiptAttachment = null) {
   if (event && typeof event.preventDefault === 'function') event.preventDefault();
   if (Number(fromUserId) === Number(toUserId)) {
     showToast('Cannot record a settlement payment to yourself.', 'error');
@@ -3247,7 +3369,8 @@ async function recordDirectSettlement(fromUserId, fromName, toUserId, toName, am
         fromUserId,
         toUserId,
         amount: cleanAmount,
-        notes: notes || undefined
+        notes: notes || undefined,
+        receiptAttachment: receiptAttachment || undefined
       })
     });
 

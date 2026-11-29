@@ -9,7 +9,7 @@ const { isValidAmount, sanitizeText } = require('../../utils/validation.util');
 const { ROLES, EXPENSE_SPLIT_TYPE } = require('../../config/constants');
 const { isAdminRole } = require('../../config/constants');
 
-async function addExpense({ groupId, title, amount, category, paidByUserId, splitType = 'EQUAL', participantUserIds = [], customSplits = [], date, notes, actorName }) {
+async function addExpense({ groupId, title, amount, category, paidByUserId, splitType = 'EQUAL', participantUserIds = [], customSplits = [], date, notes, receiptAttachment = null, actorName }) {
   const cleanTitle = sanitizeText(title);
   if (!cleanTitle) {
     throw new Error('Expense description/title is required.');
@@ -62,6 +62,7 @@ async function addExpense({ groupId, title, amount, category, paidByUserId, spli
     splitType,
     date,
     notes: sanitizeText(notes),
+    receiptAttachment: receiptAttachment || null,
     splits
   });
 
@@ -99,7 +100,7 @@ async function deleteExpense({ expenseId, groupId, userId, userRole }) {
   return { success: true };
 }
 
-async function recordSettlement({ groupId, fromUserId, toUserId, amount, notes, actorName }) {
+async function recordSettlement({ groupId, fromUserId, toUserId, amount, notes, receiptAttachment = null, actorName }) {
   if (!fromUserId || !toUserId) {
     throw new Error('Both payer and recipient are required for a settlement.');
   }
@@ -128,6 +129,7 @@ async function recordSettlement({ groupId, fromUserId, toUserId, amount, notes, 
     customSplits: [{ userId: toUserId, amount: numAmount }],
     date: new Date().toISOString().split('T')[0],
     notes: notes || 'Settlement payment recorded in GroupSpace',
+    receiptAttachment: receiptAttachment || null,
     actorName: actorName || fromName
   });
 }

@@ -1306,25 +1306,40 @@ body.dashboard-page {
 .summary-stat-box h3,
 .summary-stat-box h4,
 .summary-stat-box .stat-label {
-  font-size: 0.75rem !important;
-  font-weight: 700 !important;
-  color: var(--text-muted) !important;
+  font-size: 0.7rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  margin: 0 0 6px 0;
+  color: var(--muted-foreground);
+  margin: 0;
 }
 
 .dashboard-card h2,
 .dashboard-card .stat-number,
 .summary-stat-box h2,
 .summary-stat-box .stat-number {
-  font-size: 1.65rem !important;
-  font-weight: 800 !important;
-  color: var(--text) !important;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--foreground);
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-  margin: 0;
 }
+
+.stat-sub-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+.stat-sub-pill.positive { background: #d1fae5; color: #065f46; }
+.stat-sub-pill.negative { background: #fee2e2; color: #991b1b; }
+.stat-sub-pill.neutral { background: var(--muted); color: var(--muted-foreground); }
+.dark .stat-sub-pill.positive { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+.dark .stat-sub-pill.negative { background: rgba(239, 68, 68, 0.2); color: #f87171; }
 
 .header-bell-btn {
   position: relative;
@@ -1735,20 +1750,21 @@ body.dashboard-page {
 .expense-summary-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 .summary-stat-box {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 20px;
+  padding: 14px 16px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 6px;
 }
 
 .summary-stat-box:hover {
@@ -1888,15 +1904,15 @@ body.dashboard-page {
 
 .btn-settle-action {
   padding: 6px 14px;
-  background: var(--foreground);
-  color: var(--background);
+  background: var(--primary, #2563eb);
+  color: #ffffff;
   border: 1px solid transparent;
   border-radius: 8px;
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
-  min-height: 38px;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1908,8 +1924,8 @@ body.dashboard-page {
 }
 
 .dark .btn-settle-action {
-  background: #ffffff;
-  color: #0f172a;
+  background: var(--primary, #3b82f6);
+  color: #ffffff;
 }
 
 .dark .settlement-card {
@@ -6300,4 +6316,52 @@ html.dark .ug-card-tag {
   .ug-cards-grid {
     grid-template-columns: 1fr;
   }
+}
+
+#settleUpModal .modal-card {
+  max-height: min(90vh, 680px);
+  overflow-y: auto;
+}
+#settleAmountInput {
+  padding-left: 34px !important;
+}
+.receipt-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.receipt-file-chip button {
+  background: none;
+  border: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.ledger-receipt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--primary, #2563eb);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.ledger-receipt-btn:hover {
+  border-color: var(--primary, #2563eb);
+  background: rgba(37, 99, 235, 0.08);
 }

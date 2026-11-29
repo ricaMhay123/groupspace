@@ -5,10 +5,11 @@
 const sql = require('../../config/db.config');
 
 const ExpenseModel = {
-  async create({ groupId, title, amount, category, paidByUserId, splitType, date, notes, splits = [] }) {
+  async create({ groupId, title, amount, category, paidByUserId, splitType, date, notes, receiptAttachment = null, splits = [] }) {
+    const serializedReceipt = receiptAttachment ? (typeof receiptAttachment === 'string' ? receiptAttachment : JSON.stringify(receiptAttachment)) : null;
     const [result] = await sql`
-      INSERT INTO expenses (group_id, title, amount, category, paid_by_user_id, split_type, date, notes)
-      VALUES (${groupId}, ${title}, ${amount}, ${category || 'General'}, ${paidByUserId}, ${splitType || 'EQUAL'}, ${date || new Date().toISOString().split('T')[0]}, ${notes || ''})
+      INSERT INTO expenses (group_id, title, amount, category, paid_by_user_id, split_type, date, notes, receipt_attachment)
+      VALUES (${groupId}, ${title}, ${amount}, ${category || 'General'}, ${paidByUserId}, ${splitType || 'EQUAL'}, ${date || new Date().toISOString().split('T')[0]}, ${notes || ''}, ${serializedReceipt})
       RETURNING id
     `;
     const expenseId = Number(result.id);

@@ -37,7 +37,7 @@ async function getSummary(req, res) {
 
 async function create(req, res) {
   try {
-    const { title, amount, category, paidByUserId, splitType, participantUserIds, customSplits, date, notes } = req.body;
+    const { title, amount, category, paidByUserId, splitType, participantUserIds, customSplits, date, notes, receiptAttachment } = req.body;
     const expense = await expenseService.addExpense({
       groupId: req.params.groupId,
       title,
@@ -49,6 +49,7 @@ async function create(req, res) {
       customSplits,
       date,
       notes,
+      receiptAttachment,
       actorName: req.user.full_name
     });
 
@@ -88,13 +89,14 @@ async function remove(req, res) {
 
 async function settleDebt(req, res) {
   try {
-    const { fromUserId, toUserId, amount, notes } = req.body;
+    const { fromUserId, toUserId, amount, notes, receiptAttachment } = req.body;
     const result = await expenseService.recordSettlement({
       groupId: req.params.groupId,
       fromUserId: Number(fromUserId),
       toUserId: Number(toUserId),
       amount: Number(amount),
       notes,
+      receiptAttachment,
       actorName: req.user.full_name
     });
 

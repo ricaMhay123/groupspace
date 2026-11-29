@@ -207,6 +207,7 @@ async function initDb() {
         split_type VARCHAR(20) DEFAULT 'EQUAL',
         date VARCHAR(30),
         notes TEXT,
+        receipt_attachment TEXT,
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
     `;
@@ -508,6 +509,9 @@ async function initDb() {
 
     // Task follow-up timestamp cooldown tracking
     try { await sql`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS last_followed_up_at TIMESTAMPTZ`; } catch (e) {}
+
+    // Expense & settlement receipt / e-invoice attachment
+    try { await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS receipt_attachment TEXT`; } catch (e) {}
 
     // Relax any legacy NOT NULL constraints
     try { await sql`ALTER TABLE groups ALTER COLUMN group_name DROP NOT NULL`; } catch (e) {}
