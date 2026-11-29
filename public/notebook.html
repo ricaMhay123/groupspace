@@ -1743,7 +1743,6 @@
       margin-bottom: 0.85rem;
     }
     @media (max-width: 640px) {
-      .nb-brand-title,
       .nb-brand-divider,
       .nb-autosave-pill {
         display: none !important;
@@ -1897,8 +1896,7 @@
   <div class="nb-header-left">
     <button type="button" id="nbMobileSidebarBtn" class="mobile-hamburger-btn" aria-label="Toggle folders and documents drawer" title="Toggle Folders &amp; Documents" onclick="toggleNbMobileSidebar()">☰</button>
     <button type="button" id="nbDesktopSidebarBtn" class="nb-sidebar-toggle-btn" title="Toggle Folders &amp; Documents Sidebar" onclick="toggleDesktopSidebar()">☰</button>
-    <a href="dashboard.html" id="backBtn" class="nb-back-btn" title="Back to Workspace">&#8592; Workspace</a>
-    <a href="index.html" class="nb-brand-title">
+    <a href="dashboard.html?tab=notebook" id="nbBrandBackLink" class="nb-brand-title" title="Back to Notebook">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
       <span>GroupSpace Notebook</span>
     </a>
@@ -2781,10 +2779,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   const inboundNoteId = params.get('noteId') || null;
 
   if (isPersonalMode) {
-    const backBtn = document.getElementById('backBtn');
-    if (backBtn) {
-      backBtn.href = currentGroupId ? ('dashboard.html?groupId=' + currentGroupId + '&tab=personal') : 'dashboard.html?tab=personal';
-      backBtn.innerHTML = '&#8592; Back to Personal Space';
+    const brandBackLink = document.getElementById('nbBrandBackLink');
+    if (brandBackLink) {
+      brandBackLink.href = currentGroupId ? ('dashboard.html?groupId=' + currentGroupId + '&tab=personal') : 'dashboard.html?tab=personal';
+      brandBackLink.title = 'Back to Personal Space';
     }
     const nbName = document.getElementById('notebookName');
     if (nbName) nbName.textContent = 'Personal Notebook (Strictly Private)';
@@ -2795,9 +2793,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const shareBtn = document.getElementById('sharePageBtn');
     if (shareBtn) shareBtn.style.display = 'none';
   } else if (currentGroupId) {
-    const backBtn = document.getElementById('backBtn');
-    if (backBtn) backBtn.href = 'dashboard.html?groupId=' + currentGroupId;
+    const brandBackLink = document.getElementById('nbBrandBackLink');
+    if (brandBackLink) {
+      brandBackLink.href = 'dashboard.html?groupId=' + currentGroupId + '&tab=notebook';
+      brandBackLink.title = 'Back to Notebook';
+    }
     await loadWorkspaceContext();
+  } else {
+    const brandBackLink = document.getElementById('nbBrandBackLink');
+    if (brandBackLink) brandBackLink.href = 'workspaces.html';
   }
 
   await loadNotebook();
