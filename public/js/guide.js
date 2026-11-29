@@ -279,7 +279,7 @@
       bodyHtml = visibleCategories.map(cat => {
         const actionBtnHtml = isDashboardContext && cat.dashboardAction
           ? `<button type="button" class="ug-try-btn" onclick="window.jumpFromUserGuide('${cat.dashboardAction.tab}')">${escapeGuideHtml(cat.dashboardAction.label)} &rarr;</button>`
-          : `<a href="/workspaces.html" class="ug-try-btn">Open Workspaces &rarr;</a>`;
+          : '';
 
         const cardsHtml = cat.cards.map(card => `
           <article class="ug-card">
@@ -340,7 +340,7 @@
       <div class="modal-card ug-modal-card">
         <div class="modal-header ug-modal-header">
           <div>
-            <h3 id="userGuideModalTitle" class="ug-modal-title">GroupSpace User Guide</h3>
+            <h3 id="userGuideModalTitle" class="ug-modal-title">User Guide</h3>
             <p class="ug-modal-subtitle">Workflows, role permissions, keyboard syntax, and step-by-step feature reference.</p>
           </div>
           <div class="ug-modal-header-actions">
