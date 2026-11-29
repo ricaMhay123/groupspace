@@ -52,11 +52,12 @@ async function sendViaBrevo({ to, subject, html }) {
 // --- Resend REST API (HTTPS) ---
 async function sendViaResend({ to, subject, html }) {
   const key = (process.env.RESEND_API_KEY || '').trim();
+  const from = (process.env.RESEND_FROM_EMAIL || 'GroupSpace <onboarding@resend.dev>').trim();
   if (!key) throw new Error('RESEND_API_KEY not set');
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: 'GroupSpace <onboarding@resend.dev>', to: [to], subject, html }),
+    body: JSON.stringify({ from, to: [to], subject, html }),
     signal: AbortSignal.timeout(8000)
   });
   const data = await res.json();
@@ -65,21 +66,21 @@ async function sendViaResend({ to, subject, html }) {
 }
 
 // =========================================================
-// Core send — tries Resend → Gmail SMTP → Brevo
-// =========================================================
-// Core send — Brevo REST API (HTTPS) → Resend REST (HTTPS)
-// =========================================================
 // Core send — Gmail SMTP → Brevo REST → Resend REST
-// Gmail first: sends FROM @gmail.com via Google's servers → DMARC passes → inbox ✅
+// On Render/Vercel with BREVO_API_KEY, try Brevo HTTPS first (SMTP ports are often blocked).
 // =========================================================
 async function sendEmail({ to, subject, html }) {
   const fromUser = process.env.SMTP_USER;
+  const preferHttps = Boolean((process.env.RENDER || process.env.VERCEL) && process.env.BREVO_API_KEY);
 
   const errors = [];
 
-  // 1. Gmail SMTP via Google's own servers (DMARC-compliant, delivers to inbox)
-  const gmail = getGmailTransporter();
-  if (gmail) {
+  async function tryGmail() {
+    const gmail = getGmailTransporter();
+    if (!gmail) {
+      errors.push('[Email] Gmail SMTP skipped (unconfigured or recently timed out)');
+      return null;
+    }
     try {
       const info = await gmail.sendMail({
         from: `"GroupSpace" <${fromUser}>`,
@@ -92,28 +93,32 @@ async function sendEmail({ to, subject, html }) {
         _smtpBlockedUntil = Date.now() + 5 * 60 * 1000;
       }
       errors.push(`[Gmail SMTP Error] ${err.message}`);
-      console.error(`⚠️ [Gmail SMTP Error] ${err.message} — trying Brevo...`);
+      console.error(`⚠️ [Gmail SMTP Error] ${err.message}`);
+      return null;
     }
-  } else {
-    errors.push('[Email] Gmail SMTP skipped (unconfigured or recently timed out)');
   }
 
-  // 2. Brevo REST API (HTTPS — but emails from @gmail.com may hit spam/be rejected)
-  if (process.env.BREVO_API_KEY) {
+  async function tryBrevo() {
+    if (!process.env.BREVO_API_KEY) {
+      errors.push('[Email] BREVO_API_KEY not configured');
+      return null;
+    }
     try {
       const data = await sendViaBrevo({ to, subject, html });
       console.log(`✅ [Brevo] Email queued to ${to}. MessageId: ${data.messageId}`);
       return { accepted: [to], provider: 'brevo', messageId: data.messageId };
     } catch (err) {
       errors.push(`[Brevo Error] ${err.message}`);
-      console.error(`⚠️ [Brevo Error] ${err.message} — trying Resend...`);
+      console.error(`⚠️ [Brevo Error] ${err.message}`);
+      return null;
     }
-  } else {
-    errors.push('[Email] BREVO_API_KEY not configured');
   }
 
-  // 3. Resend REST API (HTTPS)
-  if (process.env.RESEND_API_KEY) {
+  async function tryResend() {
+    if (!process.env.RESEND_API_KEY) {
+      errors.push('[Email] RESEND_API_KEY not configured');
+      return null;
+    }
     try {
       const data = await sendViaResend({ to, subject, html });
       console.log(`✅ [Resend] Email sent to ${to}. ID: ${data.id}`);
@@ -121,12 +126,17 @@ async function sendEmail({ to, subject, html }) {
     } catch (err) {
       errors.push(`[Resend Error] ${err.message}`);
       console.error(`⚠️ [Resend Error] ${err.message}`);
+      return null;
     }
-  } else {
-    errors.push('[Email] RESEND_API_KEY not configured');
   }
 
-  const finalError = new Error('All email providers failed or none are configured.');
+  const order = preferHttps ? [tryBrevo, tryGmail, tryResend] : [tryGmail, tryBrevo, tryResend];
+  for (const attempt of order) {
+    const sent = await attempt();
+    if (sent) return sent;
+  }
+
+  const finalError = new Error(`All email providers failed: ${errors.join(' | ')}`);
   finalError.trace = errors;
   throw finalError;
 }

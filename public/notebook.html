@@ -684,6 +684,24 @@
     .nb-table-wrap .nb-table-resizer th,
     .nb-table-wrap .nb-table-resizer td {
       word-break: break-word;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+    }
+    .nb-table-resizer.table-preset-borderless,
+    .nb-table-resizer.table-preset-borderless th,
+    .nb-table-resizer.table-preset-borderless td,
+    .nb-table-resizer.nb-table-no-border,
+    .nb-table-resizer.nb-table-no-border th,
+    .nb-table-resizer.nb-table-no-border td {
+      border: none !important;
+    }
+    .nb-table-wrap:hover .nb-table-resizer.nb-table-no-border th,
+    .nb-table-wrap:hover .nb-table-resizer.nb-table-no-border td,
+    .nb-table-wrap:focus-within .nb-table-resizer.nb-table-no-border th,
+    .nb-table-wrap:focus-within .nb-table-resizer.nb-table-no-border td {
+      outline: 1px dashed rgba(148, 163, 184, 0.38);
+      outline-offset: -1px;
     }
     .nb-table-move-handle {
       position: absolute;
@@ -723,12 +741,52 @@
       z-index: 26;
       box-shadow: 0 1px 4px rgba(0,0,0,0.25);
     }
+    .nb-table-resize-e {
+      position: absolute;
+      right: -5px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 10px;
+      height: 26px;
+      border-radius: 4px;
+      background: #2563eb;
+      border: 1.5px solid #ffffff;
+      cursor: ew-resize;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 26;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+    }
+    .nb-table-resize-s {
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      transform: translateX(-50%);
+      width: 26px;
+      height: 10px;
+      border-radius: 4px;
+      background: #2563eb;
+      border: 1.5px solid #ffffff;
+      cursor: ns-resize;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 26;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+    }
     .nb-table-wrap:hover .nb-table-move-handle,
     .nb-table-wrap:focus-within .nb-table-move-handle,
     .nb-table-wrap.is-table-active .nb-table-move-handle,
     .nb-table-wrap:hover .nb-table-resize-handle,
     .nb-table-wrap:focus-within .nb-table-resize-handle,
-    .nb-table-wrap.is-table-active .nb-table-resize-handle {
+    .nb-table-wrap.is-table-active .nb-table-resize-handle,
+    .nb-table-wrap:hover .nb-table-resize-e,
+    .nb-table-wrap:focus-within .nb-table-resize-e,
+    .nb-table-wrap.is-table-active .nb-table-resize-e,
+    .nb-table-wrap:hover .nb-table-resize-s,
+    .nb-table-wrap:focus-within .nb-table-resize-s,
+    .nb-table-wrap.is-table-active .nb-table-resize-s {
       opacity: 1;
       pointer-events: auto;
     }
@@ -839,7 +897,7 @@
       padding: 0;
       outline: none;
       position: relative;
-      z-index: 1;
+      z-index: 5;
       word-break: break-word;
     }
     .nb-canvas-editor:empty::before {
@@ -857,7 +915,7 @@
       width: 100%;
       height: 100%;
       pointer-events: none;
-      z-index: 10;
+      z-index: auto;
     }
     .interactive-shape {
       position: absolute;
@@ -955,6 +1013,79 @@
     }
     .interactive-shape.selected .shape-delete-btn {
       display: flex;
+    }
+
+    /* ── Interactive Picture Frame & Word-Style Crop Mode ── */
+    .nb-picture-frame {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+      box-sizing: border-box;
+      border-radius: 4px;
+    }
+    .nb-picture-frame img {
+      position: absolute;
+      max-width: none;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .nb-crop-stage {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: visible;
+      box-sizing: border-box;
+    }
+    .nb-crop-backdrop-img {
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      opacity: 0.32;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+    }
+    .nb-crop-window {
+      position: absolute;
+      overflow: hidden;
+      outline: 1.5px solid #0f172a;
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.25);
+      pointer-events: none;
+    }
+    .nb-crop-window img {
+      position: absolute;
+      max-width: none;
+      pointer-events: none;
+      user-select: none;
+    }
+    .nb-crop-handle {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      background: #0f172a;
+      border: 2px solid #ffffff;
+      border-radius: 2px;
+      z-index: 36;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      pointer-events: auto;
+    }
+    .nb-crop-handle.tl { top: -6px; left: -6px; cursor: nwse-resize; }
+    .nb-crop-handle.tr { top: -6px; right: -6px; cursor: nesw-resize; }
+    .nb-crop-handle.bl { bottom: -6px; left: -6px; cursor: nesw-resize; }
+    .nb-crop-handle.br { bottom: -6px; right: -6px; cursor: nwse-resize; }
+    .nb-crop-handle.ml { top: calc(50% - 6px); left: -6px; width: 8px; cursor: ew-resize; }
+    .nb-crop-handle.mr { top: calc(50% - 6px); right: -6px; width: 8px; cursor: ew-resize; }
+    .nb-crop-handle.tc { top: -6px; left: calc(50% - 6px); height: 8px; cursor: ns-resize; }
+    .nb-crop-handle.bc { bottom: -6px; left: calc(50% - 6px); height: 8px; cursor: ns-resize; }
+    .interactive-shape.is-cropping .shape-resize-handle,
+    .interactive-shape.is-cropping .shape-rot-handle,
+    .interactive-shape.is-cropping .shape-port {
+      display: none !important;
+    }
+    .interactive-shape.is-cropping .nb-crop-stage {
+      overflow: hidden;
     }
 
     /* ── Flowchart Connector SVG Overlay & Shape Ports ── */
@@ -1359,11 +1490,28 @@
     .nb-doc-header-title {
       font-size: 13.5px;
       font-weight: 600;
+      font-family: inherit;
       color: var(--nb-text) !important;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 3px 8px;
+      outline: none;
+      min-width: 140px;
+      width: clamp(140px, 24vw, 320px);
+      max-width: 340px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 320px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .nb-doc-header-title:hover:not(:disabled) {
+      border-color: var(--nb-border, #cbd5e1);
+      background: var(--nb-hover, rgba(15, 23, 42, 0.04));
+    }
+    .nb-doc-header-title:focus {
+      border-color: #2563eb;
+      background: var(--nb-surface, #ffffff);
     }
     .nb-autosave-pill {
       display: inline-flex;
@@ -2013,7 +2161,11 @@
       <span>GroupSpace Notebook</span>
     </a>
     <span class="nb-brand-divider">|</span>
-    <h1 id="notebookName" class="nb-doc-header-title">GroupSpace Project Documentation</h1>
+    <input type="text" id="nbPageTitle" name="manualTitleInput" data-alt-id="pageTitle"
+           class="nb-doc-header-title nb-edit-ctrl"
+           placeholder="Untitled Note..."
+           title="Click to edit note title"
+           autocomplete="off" />
     <span id="nbTopAutoSaveBadge" class="nb-autosave-pill">Auto-saved &#10003;</span>
     <p id="notebookMeta" style="display:none;">Auto-titled upon saving from first phrase</p>
   </div>
@@ -2072,6 +2224,7 @@
         <button type="button" class="nb-ribbon-tab" data-ribbon-tab="view" onclick="switchNotebookRibbonTab('view')">View</button>
         <button type="button" class="nb-ribbon-tab contextual-tab" id="nbTabTableDesign" data-ribbon-tab="table-design" style="display:none;" onclick="switchNotebookRibbonTab('table-design')">Table Design</button>
         <button type="button" class="nb-ribbon-tab contextual-tab" id="nbTabShapeFormat" data-ribbon-tab="shape-format" style="display:none;" onclick="switchNotebookRibbonTab('shape-format')">Shape Format</button>
+        <button type="button" class="nb-ribbon-tab contextual-tab" id="nbTabPictureFormat" data-ribbon-tab="picture-format" style="display:none;" onclick="switchNotebookRibbonTab('picture-format')">Picture Format</button>
         <span id="nbPrivacyIndicator" style="margin-left:auto; font-size:11px; color:var(--nb-text-subtle, #64748b); font-weight:500;"></span>
       </div>
 
@@ -2624,10 +2777,17 @@
                 <span>Border</span>
                 <input type="color" id="nbTableBorderColor" class="nb-edit-ctrl" value="#cbd5e1" onchange="applyTableBorderColor(this.value)">
               </div>
-              <div class="nb-color-picker-wrap" title="Cell Shading Color" style="height:26px;">
+              <button type="button" id="nbTableNoBorderBtn" class="btn-toolbar-fmt nb-edit-ctrl" onclick="toggleTableNoBorder()" title="Toggle No Border">No Border</button>
+              <div class="nb-color-picker-wrap" title="Table / Cell Shading Color" style="height:26px;">
                 <span>Shading</span>
                 <input type="color" id="nbTableCellShading" class="nb-edit-ctrl" value="#ffffff" onchange="applyTableCellShading(this.value)">
               </div>
+              <select id="nbTableShadingScope" class="nb-edit-ctrl" title="Shading Target" style="height:26px;">
+                <option value="cell" selected>Cell</option>
+                <option value="row">Row</option>
+                <option value="table">Whole Table</option>
+              </select>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" onclick="clearTableShading()" title="Remove Shading">No Shading</button>
             </div>
           </div>
           <div class="nb-ribbon-group-footer">Table Styles &#8600;</div>
@@ -2737,20 +2897,92 @@
           </div>
           <div class="nb-ribbon-group-footer">Arrange &amp; Manage &#8600;</div>
         </div>
+
+        <!-- ==================== [PICTURE FORMAT TAB (CONTEXTUAL)] ==================== -->
+        <div class="nb-toolbar-group" data-ribbon-group="picture-format" style="display:none;">
+          <div class="nb-ribbon-group-content">
+            <div class="nb-ribbon-row">
+              <button type="button" id="nbPfCropToggleBtn" class="btn-toolbar-fmt nb-edit-ctrl" onclick="togglePictureCropMode()" title="Crop picture interactively on canvas">Crop</button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" onclick="resetPictureCrop()" title="Restore full uncropped image">Reset Crop</button>
+              <div class="nb-color-picker-wrap" title="Picture Border Color" style="height:26px;">
+                <span>Border</span>
+                <input type="color" id="nbPfStrokeColor" class="nb-edit-ctrl" value="#2563eb" onchange="updateSelectedPictureFromPanel()">
+              </div>
+              <label style="display:inline-flex; align-items:center; gap:3px; font-size:11px; cursor:pointer;" title="Remove picture border">
+                <input type="checkbox" id="nbPfNoOutline" checked onchange="updateSelectedPictureFromPanel()"> No Border
+              </label>
+            </div>
+            <div class="nb-ribbon-row">
+              <label for="nbPfStrokeWidth" style="font-size:11px;">Weight:</label>
+              <select id="nbPfStrokeWidth" class="nb-edit-ctrl" onchange="updateSelectedPictureFromPanel()" title="Border Weight" style="width:68px;">
+                <option value="0" selected>0px</option>
+                <option value="1">1px</option>
+                <option value="2">2px</option>
+                <option value="3">3px</option>
+                <option value="4">4px</option>
+                <option value="6">6px</option>
+              </select>
+              <label for="nbPfOpacity" style="font-size:11px;">Opacity:</label>
+              <select id="nbPfOpacity" class="nb-edit-ctrl" onchange="updateSelectedPictureFromPanel()" title="Picture Opacity" style="width:72px;">
+                <option value="1" selected>100%</option>
+                <option value="0.9">90%</option>
+                <option value="0.75">75%</option>
+                <option value="0.5">50%</option>
+                <option value="0.25">25%</option>
+              </select>
+            </div>
+          </div>
+          <div class="nb-ribbon-group-footer">Crop &amp; Border &#8600;</div>
+        </div>
+
+        <div class="nb-toolbar-group" data-ribbon-group="picture-format" style="display:none;">
+          <div class="nb-ribbon-group-content">
+            <div class="nb-ribbon-row">
+              <label for="nbPfWidth" style="font-size:11px;">W:</label>
+              <input type="number" id="nbPfWidth" class="nb-edit-ctrl" min="20" max="1400" step="10" style="width:60px; height:24px; padding:0 4px; font-size:11px;" onchange="updateSelectedPictureFromPanel()">
+              <span style="font-size:11px;">px</span>
+              <label for="nbPfHeight" style="font-size:11px; margin-left:6px;">H:</label>
+              <input type="number" id="nbPfHeight" class="nb-edit-ctrl" min="20" max="1400" step="10" style="width:60px; height:24px; padding:0 4px; font-size:11px;" onchange="updateSelectedPictureFromPanel()">
+              <span style="font-size:11px;">px</span>
+            </div>
+            <div class="nb-ribbon-row">
+              <label style="display:inline-flex; align-items:center; gap:4px; font-size:11px; cursor:pointer;" title="Keep original proportions when resizing corners">
+                <input type="checkbox" id="nbPfLockAspect" checked onchange="updateSelectedPictureFromPanel()"> Lock Aspect
+              </label>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Reset Picture Size" onclick="resetSelectedShapeSize()">Reset</button>
+            </div>
+          </div>
+          <div class="nb-ribbon-group-footer">Size &amp; Aspect &#8600;</div>
+        </div>
+
+        <div class="nb-toolbar-group" data-ribbon-group="picture-format" style="display:none;">
+          <div class="nb-ribbon-group-content">
+            <div class="nb-ribbon-row">
+              <label for="nbPfWrapSelect" style="font-size:11px;">Wrap:</label>
+              <select id="nbPfWrapSelect" class="nb-edit-ctrl" onchange="applyTextWrap(this.value)" title="Text Wrap Mode">
+                <option value="inline">In Line</option>
+                <option value="square">Square</option>
+                <option value="behind">Behind Text</option>
+                <option value="front" selected>In Front</option>
+              </select>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Bring Forward" onclick="bringSelectedShapeForward()">Forward</button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Send Backward" onclick="sendSelectedShapeBackward()">Backward</button>
+            </div>
+            <div class="nb-ribbon-row">
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Align to Center" onclick="alignSelectedShapeCenter()">&#8697; Center</button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Rotate 90 deg" onclick="rotateSelectedShape90()">&#8635; 90&deg;</button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Flip Horizontal" onclick="flipSelectedShapeH()">&#8644; Flip</button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Delete Picture" onclick="deleteActiveSelectedShape()" style="color:var(--danger, #ef4444); font-weight:700;">&#10005; Delete</button>
+            </div>
+          </div>
+          <div class="nb-ribbon-group-footer">Wrap &amp; Arrange &#8600;</div>
+        </div>
       </div>
     </div>
 
     <!-- Canvas Container (Editable Page Title Bar + Hybrid Auto-Title System) -->
     <div class="nb-canvas-container" id="nbCanvasContainer" onclick="handleCanvasContainerClick(event)">
       <div class="nb-canvas" id="nbCanvas">
-        <!-- Dedicated Editable Page Title Input Field -->
-        <div class="nb-title-bar">
-          <input type="text" id="nbPageTitle" name="manualTitleInput" data-alt-id="pageTitle"
-                 class="nb-title-input nb-edit-ctrl"
-                 placeholder="Document Title (optional)..."
-                 autocomplete="off" />
-        </div>
-
         <!-- Interactive Shapes, Lines & Text Boxes Overlay -->
         <div id="nbShapesLayer" class="nb-shapes-layer"></div>
 
@@ -2862,6 +3094,7 @@ let autoSaveTimer = null;
  */
 let currentShapes = [];
 let activeSelectedShapeId = null;
+let activeCroppingPictureId = null;
 let manualTitleInput = null;
 
 function switchNotebookRibbonTab(tab) {
@@ -2957,7 +3190,8 @@ async function loadWorkspaceContext() {
 
 async function loadNotebook() {
   if (isPersonalMode) {
-    document.getElementById('notebookName').textContent = 'Personal Notebook (Strictly Private)';
+    const hdr = document.getElementById('notebookName');
+    if (hdr) hdr.textContent = 'Personal Notebook (Strictly Private)';
     await loadPages();
     return;
   }
@@ -2974,14 +3208,16 @@ async function loadNotebook() {
       }
       if (notebooks.length > 0) {
         currentNotebookId = notebooks[0].id;
-        document.getElementById('notebookName').textContent = (notebooks[0].title || 'Workspace Notebook');
+        const hdr = document.getElementById('notebookName');
+        if (hdr) hdr.textContent = (notebooks[0].title || 'Workspace Notebook');
       } else {
         const created = await apiFetch('/api/notebooks', {
           method: 'POST',
           body: JSON.stringify({ groupId: currentGroupId, title: 'Workspace Notebook', visibility: 'shared' })
         });
         currentNotebookId = created.data.id;
-        document.getElementById('notebookName').textContent = 'Workspace Notebook';
+        const hdr = document.getElementById('notebookName');
+        if (hdr) hdr.textContent = 'Workspace Notebook';
       }
     }
     await loadPages();
@@ -3304,6 +3540,10 @@ function applyPagePermissionsUI(page) {
 
   document.querySelectorAll('.textbox-editable').forEach(tb => {
     tb.setAttribute('contenteditable', canEdit ? 'true' : 'false');
+  });
+
+  document.querySelectorAll('#nbCanvasContainer .nb-canvas-editor table.nb-table-resizer th, #nbCanvasContainer .nb-canvas-editor table.nb-table-resizer td').forEach(cell => {
+    cell.setAttribute('contenteditable', canEdit ? 'true' : 'false');
   });
 
   document.querySelectorAll('.nb-edit-ctrl').forEach(ctrl => {
@@ -3894,6 +4134,14 @@ function setupEditorListeners() {
       syncActiveTitleToSidebar();
       scheduleAutoSave();
     });
+    titleEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        titleEl.blur();
+        const ed = document.getElementById('nbPageContent');
+        if (ed) ed.focus();
+      }
+    });
   }
 
   const editor = document.getElementById('nbPageContent');
@@ -4478,11 +4726,64 @@ function insertCoverPage() {
 }
 
 function handleInsertPicture(event) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) {
+    event.target.value = '';
+    return;
+  }
   const file = event.target.files && event.target.files[0];
   event.target.value = '';
   if (!file || !/^image\//.test(file.type)) return;
+
   const reader = new FileReader();
-  reader.onload = () => nbInsertHtml('<img src="' + reader.result + '" alt="' + String(file.name).replace(/[<>"]/g, '') + '" style="max-width:100%;height:auto;"><p><br></p>');
+  reader.onload = () => {
+    const dataUrl = reader.result;
+    const probe = new Image();
+    probe.onload = () => {
+      const canvas = document.getElementById('nbCanvas');
+      const canvasW = canvas ? canvas.offsetWidth : 800;
+      const natW = probe.naturalWidth || 320;
+      const natH = probe.naturalHeight || 220;
+      const maxW = Math.min(340, Math.max(180, canvasW - 90));
+      const scale = natW > maxW ? (maxW / natW) : 1;
+      const w = Math.max(80, Math.round(natW * scale));
+      const h = Math.max(60, Math.round(natH * scale));
+      const x = Math.max(30, Math.min(canvasW - w - 30, 50 + (currentShapes.length * 22) % 220));
+      const y = 60 + (currentShapes.length * 26) % 240;
+      const id = 'pic_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+
+      currentShapes.push({
+        id,
+        type: 'picture',
+        src: dataUrl,
+        alt: String(file.name || 'Picture').replace(/[<>"]/g, ''),
+        x,
+        y,
+        w,
+        h,
+        naturalW: natW,
+        naturalH: natH,
+        rot: 0,
+        flipped: false,
+        opacity: 1,
+        wrapMode: 'front',
+        zIndex: 50,
+        strokeWidth: 0,
+        strokeColor: '#2563eb',
+        borderStyle: 'solid',
+        noOutline: true,
+        lockAspect: true,
+        crop: { top: 0, right: 0, bottom: 0, left: 0 }
+      });
+
+      activeCroppingPictureId = null;
+      renderAllShapes();
+      selectShapeById(id);
+      scheduleAutoSave();
+      showToast('Picture inserted! Drag, resize, crop, or set wrap in Picture Format.', 'info');
+    };
+    probe.src = dataUrl;
+  };
   reader.readAsDataURL(file);
 }
 
@@ -4610,20 +4911,20 @@ function sendSelectedShapeBackward() {
 
 function rotateSelectedShape90() {
   if (!activeSelectedShapeId) {
-    showToast('Select a shape first', 'info');
+    showToast('Select a shape or picture first', 'info');
     return;
   }
   const el = document.getElementById(activeSelectedShapeId);
   const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
   if (!el || !shape) return;
   shape.rot = ((shape.rot || 0) + 90) % 360;
-  el.style.transform = `rotate(${shape.rot}deg)`;
+  el.style.transform = `rotate(${shape.rot}deg)${shape.flipped ? ' scaleX(-1)' : ''}`;
   scheduleAutoSave();
 }
 
 function flipSelectedShapeH() {
   if (!activeSelectedShapeId) {
-    showToast('Select a shape first', 'info');
+    showToast('Select a shape or picture first', 'info');
     return;
   }
   const el = document.getElementById(activeSelectedShapeId);
@@ -4637,7 +4938,7 @@ function flipSelectedShapeH() {
 
 function alignSelectedShapeCenter() {
   if (!activeSelectedShapeId) {
-    showToast('Select a shape first', 'info');
+    showToast('Select a shape or picture first', 'info');
     return;
   }
   const el = document.getElementById(activeSelectedShapeId);
@@ -4648,29 +4949,37 @@ function alignSelectedShapeCenter() {
   shape.x = Math.max(0, Math.round((canvasW - (shape.w || 120)) / 2));
   el.style.left = shape.x + 'px';
   scheduleAutoSave();
-  showToast('Aligned shape to center', 'info');
+  showToast('Aligned element to center', 'info');
+}
+
+function getWrapZIndex(mode) {
+  if (mode === 'behind') return 2;
+  if (mode === 'front') return 50;
+  if (mode === 'square') return 15;
+  return 10;
 }
 
 function applyTextWrap(mode) {
   if (!activeSelectedShapeId) {
-    showToast('Select a shape first to set text wrap', 'info');
+    showToast('Select a shape or picture first to set text wrap', 'info');
     return;
   }
   const el = document.getElementById(activeSelectedShapeId);
   const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
   if (!el || !shape) return;
   shape.wrapMode = mode;
-  if (mode === 'behind') {
-    el.style.zIndex = '1';
-  } else if (mode === 'front') {
-    el.style.zIndex = '50';
-  } else if (mode === 'square') {
-    el.style.zIndex = '15';
-  } else {
-    el.style.zIndex = '10';
-  }
+  shape.zIndex = getWrapZIndex(mode);
+  el.style.zIndex = String(shape.zIndex);
+  el.setAttribute('data-wrap', mode);
+
+  const pfWrap = document.getElementById('nbPfWrapSelect');
+  const sfWrap = document.getElementById('nbTextWrapSelect');
+  if (pfWrap) pfWrap.value = mode;
+  if (sfWrap) sfWrap.value = mode;
+
   scheduleAutoSave();
-  showToast(`Text wrap: ${mode}`, 'info');
+  const labelMap = { inline: 'In Line', square: 'Square', behind: 'Behind Text (Alt+Click to re-select)', front: 'In Front' };
+  showToast(`Wrap Text: ${labelMap[mode] || mode}`, 'info');
 }
 
 /* ── INSERT TAB: DYNAMIC EDITABLE HTML TABLE GENERATOR & TABLE DESIGN CONTROLS ── */
@@ -4724,6 +5033,7 @@ function applyTablePreset(preset) {
   );
   const validPresets = ['default-grid', 'striped', 'header-accent', 'borderless'];
   const chosen = validPresets.includes(preset) ? preset : 'default-grid';
+  activeTableElement.classList.remove('nb-table-no-border');
   activeTableElement.classList.add(`table-preset-${chosen}`);
   
   if (chosen === 'borderless') {
@@ -4732,6 +5042,7 @@ function applyTablePreset(preset) {
     activeTableElement.setAttribute('border', '1');
   }
 
+  syncTableNoBorderBtnState(activeTableElement);
   scheduleAutoSave();
   showToast(`Applied "${chosen}" table style`, 'success');
 }
@@ -4754,21 +5065,103 @@ function applyTableCellPadding(size) {
   scheduleAutoSave();
 }
 
+function syncTableNoBorderBtnState(tableEl) {
+  const btn = document.getElementById('nbTableNoBorderBtn');
+  if (!btn) return;
+  const isBorderless = !!(tableEl && (tableEl.classList.contains('nb-table-no-border') || tableEl.classList.contains('table-preset-borderless')));
+  btn.classList.toggle('is-active', isBorderless);
+  btn.style.background = isBorderless ? '#2563eb' : '';
+  btn.style.color = isBorderless ? '#ffffff' : '';
+}
+
+function toggleTableNoBorder() {
+  if (!activeTableElement) {
+    const editor = document.getElementById('nbPageContent');
+    if (editor) activeTableElement = editor.querySelector('table');
+  }
+  if (!activeTableElement) {
+    showToast('Click inside a table first', 'info');
+    return;
+  }
+  const willRemoveBorders = !(activeTableElement.classList.contains('nb-table-no-border') || activeTableElement.classList.contains('table-preset-borderless'));
+  if (willRemoveBorders) {
+    activeTableElement.classList.add('nb-table-no-border');
+    activeTableElement.setAttribute('border', '0');
+  } else {
+    activeTableElement.classList.remove('nb-table-no-border', 'table-preset-borderless');
+    if (!activeTableElement.classList.contains('table-preset-striped') && !activeTableElement.classList.contains('table-preset-header-accent')) {
+      activeTableElement.classList.add('table-preset-default-grid');
+    }
+    activeTableElement.setAttribute('border', '1');
+  }
+  syncTableNoBorderBtnState(activeTableElement);
+  scheduleAutoSave();
+  showToast(willRemoveBorders ? 'Table borders removed' : 'Table borders restored', 'info');
+}
+
 function applyTableBorderColor(color) {
+  if (!activeTableElement) {
+    const editor = document.getElementById('nbPageContent');
+    if (editor) activeTableElement = editor.querySelector('table');
+  }
   if (!activeTableElement) return;
+  activeTableElement.classList.remove('nb-table-no-border', 'table-preset-borderless');
+  activeTableElement.setAttribute('border', '1');
   activeTableElement.style.borderColor = color;
   const cells = activeTableElement.querySelectorAll('th, td');
   cells.forEach(c => { c.style.borderColor = color; });
+  syncTableNoBorderBtnState(activeTableElement);
   scheduleAutoSave();
 }
 
-function applyTableCellShading(color) {
-  if (activeTableCell) {
-    activeTableCell.style.backgroundColor = color;
-  } else if (activeTableElement) {
-    activeTableElement.style.backgroundColor = color;
+function getShadingTargets() {
+  const scopeEl = document.getElementById('nbTableShadingScope');
+  const scope = scopeEl ? scopeEl.value : 'cell';
+  if (!activeTableElement && activeTableCell) {
+    activeTableElement = activeTableCell.closest('table');
   }
+  if (!activeTableElement) {
+    const editor = document.getElementById('nbPageContent');
+    if (editor) activeTableElement = editor.querySelector('table');
+  }
+  if (!activeTableElement) return { scope, cells: [], table: null };
+
+  if (scope === 'table') {
+    return { scope, cells: Array.from(activeTableElement.querySelectorAll('th, td')), table: activeTableElement };
+  }
+  if (scope === 'row') {
+    const row = activeTableCell ? activeTableCell.closest('tr') : activeTableElement.rows[0];
+    return { scope, cells: row ? Array.from(row.querySelectorAll('th, td')) : [], table: null };
+  }
+  if (activeTableCell) {
+    return { scope, cells: [activeTableCell], table: null };
+  }
+  return { scope, cells: [], table: activeTableElement };
+}
+
+function applyTableCellShading(color) {
+  const { cells, table } = getShadingTargets();
+  if (!cells.length && !table) {
+    showToast('Click inside a table cell first', 'info');
+    return;
+  }
+  if (table) table.style.backgroundColor = color;
+  cells.forEach(c => { c.style.backgroundColor = color; });
   scheduleAutoSave();
+}
+
+function clearTableShading() {
+  const { cells, table } = getShadingTargets();
+  if (!cells.length && !table) {
+    showToast('Click inside a table cell first', 'info');
+    return;
+  }
+  if (table) table.style.backgroundColor = '';
+  cells.forEach(c => {
+    c.style.backgroundColor = c.tagName === 'TH' ? 'transparent' : '';
+  });
+  scheduleAutoSave();
+  showToast('Shading removed', 'info');
 }
 
 function insertTableRow(pos) {
@@ -4882,6 +5275,12 @@ function wrapTableElement(tableEl) {
       wrap.appendChild(tableEl);
     }
   }
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  const canEdit = currentPageObj ? canCurrentUserEditPage(currentPageObj) : true;
+  tableEl.querySelectorAll('th, td').forEach(cell => {
+    cell.setAttribute('contenteditable', canEdit ? 'true' : 'false');
+  });
+
   if (!wrap.querySelector('.nb-table-move-handle')) {
     const moveHandle = document.createElement('div');
     moveHandle.className = 'nb-table-move-handle';
@@ -4892,8 +5291,20 @@ function wrapTableElement(tableEl) {
   if (!wrap.querySelector('.nb-table-resize-handle')) {
     const resizeHandle = document.createElement('div');
     resizeHandle.className = 'nb-table-resize-handle';
-    resizeHandle.title = 'Drag to shrink or resize table';
+    resizeHandle.title = 'Drag corner to shrink or resize table';
     wrap.appendChild(resizeHandle);
+  }
+  if (!wrap.querySelector('.nb-table-resize-e')) {
+    const resizeE = document.createElement('div');
+    resizeE.className = 'nb-table-resize-e';
+    resizeE.title = 'Drag middle-right edge to shrink or widen table';
+    wrap.appendChild(resizeE);
+  }
+  if (!wrap.querySelector('.nb-table-resize-s')) {
+    const resizeS = document.createElement('div');
+    resizeS.className = 'nb-table-resize-s';
+    resizeS.title = 'Drag middle-bottom edge to shrink or heighten table';
+    wrap.appendChild(resizeS);
   }
   if (!wrap.dataset.tableBound) {
     wrap.dataset.tableBound = '1';
@@ -4905,6 +5316,100 @@ function wrapTableElement(tableEl) {
 function bindTableWrapInteractions(wrap, tableEl) {
   const moveHandle = wrap.querySelector('.nb-table-move-handle');
   const resizeHandle = wrap.querySelector('.nb-table-resize-handle');
+  const resizeE = wrap.querySelector('.nb-table-resize-e');
+  const resizeS = wrap.querySelector('.nb-table-resize-s');
+
+  tableEl.addEventListener('pointerdown', (e) => {
+    const cell = e.target.closest('th, td');
+    if (cell && tableEl.contains(cell)) {
+      activeTableElement = tableEl;
+      activeTableCell = cell;
+      if (typeof syncTableNoBorderBtnState === 'function') syncTableNoBorderBtnState(tableEl);
+    }
+  });
+
+  // Inner column divider detection & dragging (middle of the table)
+  function getHoveredInnerColDivider(ev) {
+    const cell = ev.target.closest('th, td');
+    if (!cell || !tableEl.contains(cell)) return null;
+    const row = cell.closest('tr');
+    if (!row || cell.cellIndex >= row.cells.length - 1) return null;
+    const rect = cell.getBoundingClientRect();
+    if (Math.abs(rect.right - ev.clientX) <= 6) {
+      return { cell, colIndex: cell.cellIndex, row };
+    }
+    return null;
+  }
+
+  tableEl.addEventListener('pointermove', (e) => {
+    const hit = getHoveredInnerColDivider(e);
+    if (hit) {
+      tableEl.style.cursor = 'col-resize';
+      hit.cell.style.cursor = 'col-resize';
+    } else {
+      tableEl.style.cursor = '';
+      const cell = e.target.closest('th, td');
+      if (cell && tableEl.contains(cell)) cell.style.cursor = 'text';
+    }
+  });
+
+  tableEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const hit = getHoveredInnerColDivider(e);
+    if (!hit) return;
+    const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+    if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    activeTableElement = tableEl;
+    wrap.classList.add('is-table-active');
+
+    const colIdx = hit.colIndex;
+    const refRow = tableEl.rows[0];
+    if (!refRow || !refRow.cells[colIdx] || !refRow.cells[colIdx + 1]) return;
+
+    const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+    const totalW = (tableEl.getBoundingClientRect().width / zoomFactor) || tableEl.offsetWidth || 400;
+    const colWidths = Array.from(refRow.cells).map(c => (c.getBoundingClientRect().width / zoomFactor) || 80);
+
+    // Lock all column widths in % so table-layout: fixed resizes smoothly
+    Array.from(tableEl.rows).forEach(r => {
+      for (let i = 0; i < r.cells.length && i < colWidths.length; i++) {
+        r.cells[i].style.width = ((colWidths[i] / totalW) * 100).toFixed(2) + '%';
+      }
+    });
+
+    const startX = e.clientX;
+    const initLeftColW = colWidths[colIdx];
+    const initRightColW = colWidths[colIdx + 1];
+    const combinedW = initLeftColW + initRightColW;
+    const minColPx = 40;
+
+    function onColMove(ev) {
+      const dx = (ev.clientX - startX) / zoomFactor;
+      const nextLeft = Math.max(minColPx, Math.min(combinedW - minColPx, initLeftColW + dx));
+      const nextRight = combinedW - nextLeft;
+      const leftPct = ((nextLeft / totalW) * 100).toFixed(2) + '%';
+      const rightPct = ((nextRight / totalW) * 100).toFixed(2) + '%';
+      Array.from(tableEl.rows).forEach(r => {
+        if (r.cells[colIdx]) r.cells[colIdx].style.width = leftPct;
+        if (r.cells[colIdx + 1]) r.cells[colIdx + 1].style.width = rightPct;
+      });
+    }
+
+    function onColUp() {
+      window.removeEventListener('pointermove', onColMove, true);
+      window.removeEventListener('pointerup', onColUp, true);
+      window.removeEventListener('pointercancel', onColUp, true);
+      wrap.classList.remove('is-table-active');
+      scheduleAutoSave();
+    }
+
+    window.addEventListener('pointermove', onColMove, true);
+    window.addEventListener('pointerup', onColUp, true);
+    window.addEventListener('pointercancel', onColUp, true);
+  });
 
   if (moveHandle) {
     moveHandle.addEventListener('pointerdown', (e) => {
@@ -4948,8 +5453,9 @@ function bindTableWrapInteractions(wrap, tableEl) {
     });
   }
 
-  if (resizeHandle) {
-    resizeHandle.addEventListener('pointerdown', (e) => {
+  function attachOuterResize(handleEl, mode) {
+    if (!handleEl) return;
+    handleEl.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
       if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
@@ -4960,15 +5466,24 @@ function bindTableWrapInteractions(wrap, tableEl) {
       wrap.classList.add('is-table-active');
 
       const startX = e.clientX;
+      const startY = e.clientY;
       const initW = wrap.offsetWidth || 400;
+      const initH = tableEl.offsetHeight || 120;
       const editor = wrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
       const maxW = editor ? editor.clientWidth : 800;
       const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
 
       function onResizeMove(ev) {
-        const dx = (ev.clientX - startX) / zoomFactor;
-        const nextW = Math.round(Math.max(180, Math.min(maxW, initW + dx)));
-        wrap.style.width = nextW + 'px';
+        if (mode === 'both' || mode === 'x') {
+          const dx = (ev.clientX - startX) / zoomFactor;
+          const nextW = Math.round(Math.max(180, Math.min(maxW, initW + dx)));
+          wrap.style.width = nextW + 'px';
+        }
+        if (mode === 'both' || mode === 'y') {
+          const dy = (ev.clientY - startY) / zoomFactor;
+          const nextH = Math.round(Math.max(72, initH + dy));
+          tableEl.style.height = nextH + 'px';
+        }
       }
 
       function onResizeUp() {
@@ -4984,6 +5499,10 @@ function bindTableWrapInteractions(wrap, tableEl) {
       window.addEventListener('pointercancel', onResizeUp, true);
     });
   }
+
+  attachOuterResize(resizeHandle, 'both');
+  attachOuterResize(resizeE, 'x');
+  attachOuterResize(resizeS, 'y');
 }
 
 function initAllTableWrappers() {
