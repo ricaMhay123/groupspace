@@ -1737,10 +1737,14 @@
     .nb-toolbar-group.ribbon-highlight {
       background: transparent !important;
     }
+    .nb-ribbon-collapse-btn {
+      display: none;
+    }
     @media (max-width: 768px) {
       .nb-sidebar-toggle-btn,
       .nb-sidebar-collapse-btn,
-      .nb-sidebar-resizer {
+      .nb-sidebar-resizer,
+      .nb-mobile-hide {
         display: none !important;
       }
       .nb-sidebar.sidebar-collapsed,
@@ -1755,57 +1759,72 @@
         padding: 8px 12px !important;
         flex-direction: column;
         align-items: stretch;
-        gap: 8px;
+        gap: 6px;
       }
       .nb-header-left {
         width: 100%;
-        min-height: 44px;
-        padding-right: 48px;
-        gap: 8px;
+        min-height: 40px;
+        padding-right: 44px;
+        gap: 0.5rem !important;
         flex-wrap: nowrap;
         overflow: hidden;
       }
       .nb-header .mobile-hamburger-btn {
         flex-shrink: 0;
-        min-width: 44px;
+        min-width: 38px;
+        min-height: 38px !important;
         padding: 6px 8px;
       }
       .nb-header .nb-back-btn {
         flex-shrink: 0;
         white-space: nowrap;
-        min-height: 44px;
+        min-height: 36px !important;
         padding: 6px 10px;
         display: inline-flex;
         align-items: center;
+      }
+      .nb-brand-title {
+        flex-shrink: 0;
+        margin-right: 0;
       }
       .nb-doc-header-title {
         flex: 1;
         min-width: 0;
         max-width: none;
+        min-height: 36px !important;
+        height: 36px;
+        padding: 0.3rem 0.6rem;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
       .nb-header-actions {
         width: 100%;
-        gap: 6px;
-        flex-wrap: nowrap;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+        align-items: center;
       }
       .nb-header-actions .btn-nb {
-        flex: 1 1 0;
+        flex: 0 1 auto;
         min-width: 0;
+        display: inline-flex;
+        align-items: center;
         justify-content: center;
         white-space: nowrap;
-        min-height: 44px;
-        padding: 6px 10px !important;
-        font-size: 12px !important;
+        min-height: 0 !important;
+        height: auto;
+        padding: 0.35rem 0.65rem !important;
+        font-size: 0.8125rem !important;
+        line-height: 1.25;
+        border-radius: 9999px;
       }
       .nb-header .btn-nb-theme {
         position: absolute;
         top: 8px;
         right: 12px;
-        width: 40px;
-        height: 44px;
+        width: 38px;
+        height: 38px;
+        min-height: 38px !important;
       }
       .nb-ribbon-tabs {
         flex-wrap: nowrap;
@@ -1813,15 +1832,23 @@
         -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
         height: auto;
-        min-height: 36px;
-        padding: 0 8px !important;
+        min-height: 38px;
+        padding: 2px 8px !important;
+        gap: 4px;
       }
       .nb-ribbon-tabs::-webkit-scrollbar {
         display: none;
       }
+      .nb-ribbon-tabs .nb-history-btn {
+        width: 32px;
+        height: 32px;
+        min-height: 32px !important;
+      }
       .nb-ribbon-tab {
         flex-shrink: 0;
         white-space: nowrap;
+        height: 34px;
+        min-height: 34px !important;
         padding: 4px 10px !important;
       }
       #nbPrivacyIndicator {
@@ -1832,23 +1859,89 @@
         border-radius: 999px;
         background: var(--nb-hover, #e2e8f0);
       }
-      .nb-ribbon-body {
+      .nb-ribbon-collapse-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        position: sticky;
+        right: 0;
+        margin-left: 4px;
+        width: 32px;
+        height: 32px;
+        min-height: 32px !important;
+        padding: 0;
+        border: 1px solid var(--nb-border, #cbd5e1);
+        border-radius: 6px;
+        background: var(--nb-surface, #ffffff);
+        color: var(--nb-text-muted, #475569);
+        cursor: pointer;
+        transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
+      }
+      .nb-ribbon-collapse-btn svg {
+        transition: transform 0.2s ease;
+      }
+      #nbMainToolbar.mobile-ribbon-collapsed .nb-ribbon-collapse-btn svg {
+        transform: rotate(180deg);
+      }
+      #nbMainToolbar.mobile-ribbon-collapsed .nb-ribbon-body {
+        display: none !important;
+      }
+      #nbMainToolbar .nb-ribbon-body {
         flex-wrap: wrap;
         overflow-x: visible;
         min-height: 0;
-        padding: 6px 8px;
-        gap: 4px 6px;
+        padding: 0.45rem 0.5rem;
+        gap: 0.4rem;
       }
-      .nb-toolbar-group {
+      #nbMainToolbar .nb-toolbar-group {
         flex-shrink: 1;
         flex-wrap: wrap;
-        padding: 2px 4px !important;
+        gap: 0.4rem !important;
+        padding: 0.2rem 0.35rem !important;
         border-right: none !important;
       }
-      .nb-toolbar .btn-toolbar-fmt,
-      .nb-toolbar select {
-        height: 30px;
-        min-height: 30px !important;
+      #nbMainToolbar .nb-ribbon-group-content,
+      #nbMainToolbar .nb-ribbon-row,
+      #nbMainToolbar .nb-tall-cards-row {
+        gap: 0.4rem !important;
+      }
+      #nbMainToolbar .nb-ribbon-body .btn-toolbar-fmt,
+      #nbMainToolbar .nb-ribbon-body .nb-tall-card-btn,
+      #nbMainToolbar .nb-ribbon-body .nb-edit-ctrl:not(input[type="checkbox"]):not(input[type="color"]),
+      #nbMainToolbar .nb-ribbon-body select,
+      #nbMainToolbar .nb-ribbon-body input[type="number"],
+      #nbMainToolbar .nb-ribbon-body input[type="text"],
+      #nbMainToolbar .nb-ribbon-body .nb-color-picker-wrap {
+        height: 34px !important;
+        min-height: 34px !important;
+        box-sizing: border-box;
+      }
+      #nbMainToolbar .nb-ribbon-body select,
+      #nbMainToolbar .nb-ribbon-body input[type="number"],
+      #nbMainToolbar .nb-ribbon-body input[type="text"] {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        font-size: 0.8125rem !important;
+      }
+      #nbMainToolbar .nb-ribbon-body .nb-color-picker-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem !important;
+        padding: 0 0.45rem !important;
+      }
+      #nbMainToolbar .nb-ribbon-body .nb-color-picker-wrap input[type="color"] {
+        width: 22px !important;
+        height: 22px !important;
+        min-height: 22px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: none;
+      }
+      #nbMainToolbar .nb-ribbon-body input[type="checkbox"] {
+        width: 16px !important;
+        height: 16px !important;
+        min-height: 16px !important;
       }
       .nb-title-input {
         font-size: 18px !important;
@@ -2226,6 +2319,9 @@
         <button type="button" class="nb-ribbon-tab contextual-tab" id="nbTabShapeFormat" data-ribbon-tab="shape-format" style="display:none;" onclick="switchNotebookRibbonTab('shape-format')">Shape Format</button>
         <button type="button" class="nb-ribbon-tab contextual-tab" id="nbTabPictureFormat" data-ribbon-tab="picture-format" style="display:none;" onclick="switchNotebookRibbonTab('picture-format')">Picture Format</button>
         <span id="nbPrivacyIndicator" style="margin-left:auto; font-size:11px; color:var(--nb-text-subtle, #64748b); font-weight:500;"></span>
+        <button type="button" id="nbRibbonCollapseBtn" class="nb-ribbon-collapse-btn" aria-expanded="true" aria-label="Collapse ribbon toolbar" title="Collapse / Expand Ribbon" onclick="toggleMobileRibbonDrawer()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
       </div>
 
       <div class="nb-ribbon-body">
@@ -2253,7 +2349,7 @@
         <div class="nb-toolbar-group" data-ribbon-group="file" style="display:none;">
           <div class="nb-ribbon-group-content">
             <div class="nb-tall-cards-row">
-              <button type="button" class="nb-tall-card-btn nb-edit-ctrl" onclick="newPage()" title="Create New Blank Document">
+              <button type="button" class="nb-tall-card-btn nb-edit-ctrl nb-mobile-hide" onclick="newPage()" title="Create New Blank Document">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 <span>New Document</span>
               </button>
@@ -3096,6 +3192,21 @@ let currentShapes = [];
 let activeSelectedShapeId = null;
 let activeCroppingPictureId = null;
 let manualTitleInput = null;
+
+function toggleMobileRibbonDrawer(forceExpand) {
+  const toolbar = document.getElementById('nbMainToolbar');
+  const btn = document.getElementById('nbRibbonCollapseBtn');
+  if (!toolbar) return;
+  const shouldCollapse = typeof forceExpand === 'boolean'
+    ? !forceExpand
+    : !toolbar.classList.contains('mobile-ribbon-collapsed');
+  toolbar.classList.toggle('mobile-ribbon-collapsed', shouldCollapse);
+  if (btn) {
+    btn.setAttribute('aria-expanded', String(!shouldCollapse));
+    btn.setAttribute('aria-label', shouldCollapse ? 'Expand ribbon toolbar' : 'Collapse ribbon toolbar');
+    btn.title = shouldCollapse ? 'Expand Ribbon' : 'Collapse Ribbon';
+  }
+}
 
 function switchNotebookRibbonTab(tab) {
   const activeTab = (tab || 'home').toLowerCase();
