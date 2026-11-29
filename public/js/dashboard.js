@@ -2721,16 +2721,13 @@ async function loadExpenses() {
         : '';
       return `
       <tr class="${isSettlement ? 'ledger-row-settlement' : 'ledger-row-expense'}">
-        <td>${escapeHtml(e.date || '')}</td>
-        <td>
-          <strong>${escapeHtml(e.title)}</strong>
-          ${receiptPillHtml ? `<div style="margin-top:4px;">${receiptPillHtml}</div>` : ''}
-        </td>
+        <td style="white-space:nowrap;">${escapeHtml(e.date || '')}</td>
+        <td><strong>${escapeHtml(e.title)}</strong></td>
         <td>${categoryBadgeHtml}</td>
         <td>${escapeHtml(e.payer_name)}</td>
         <td>
           ${isSettlement
-            ? '<span style="background:rgba(16,185,129,0.15); color:#047857; font-weight:700; font-size:11px; padding:2px 8px; border-radius:12px;">Settlement</span>'
+            ? '<span style="color:var(--muted-foreground); font-size:12px;">&mdash;</span>'
             : (e.split_type === 'SUBSET'
                 ? `<span style="font-size:11px; color:var(--muted-foreground); font-weight:600;">Selected (${e.splits ? e.splits.length : 0})</span>`
                 : (e.split_type === 'EXACT'
@@ -2741,12 +2738,15 @@ async function loadExpenses() {
                             ? '<span style="font-size:11px; color:var(--muted-foreground); font-weight:600;">Shares</span>'
                             : `<span style="font-size:11px; color:var(--muted-foreground); font-weight:600;">All (${e.splits ? e.splits.length : 'Equal'})</span>`))))}
         </td>
-        <td class="ledger-amount-cell ${isSettlement ? 'amount-settlement' : 'amount-expense'}" style="text-align:right; color:${isSettlement ? '#047857' : 'var(--foreground)'}; font-weight:700; font-variant-numeric:tabular-nums;">₱${formattedAmt}</td>
-        <td>
-          <button type="button" class="btn-table-action-delete" onclick="deleteExpense(${e.id}, event)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-            Delete
-          </button>
+        <td class="ledger-amount-cell ${isSettlement ? 'amount-settlement' : 'amount-expense'}" style="text-align:right; color:${isSettlement ? '#047857' : 'var(--foreground)'}; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap;">₱${formattedAmt}</td>
+        <td style="white-space:nowrap;">
+          <div style="display:inline-flex; align-items:center; gap:6px;">
+            ${receiptPillHtml}
+            <button type="button" class="btn-table-action-delete" onclick="deleteExpense(${e.id}, event)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+              Delete
+            </button>
+          </div>
         </td>
       </tr>
     `;

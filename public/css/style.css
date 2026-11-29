@@ -1903,11 +1903,11 @@ body.dashboard-page {
 }
 
 .btn-settle-action {
-  padding: 6px 14px;
-  background: var(--primary, #2563eb);
-  color: #ffffff;
-  border: 1px solid transparent;
-  border-radius: 8px;
+  padding: 6px 14px !important;
+  background: var(--primary, #2563eb) !important;
+  color: #ffffff !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
@@ -1915,7 +1915,9 @@ body.dashboard-page {
   min-height: 36px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .btn-settle-action:hover {
