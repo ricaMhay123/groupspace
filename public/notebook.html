@@ -8152,9 +8152,12 @@ async function parseUploadedDocument(file) {
 
     const arrayBuffer = await file.arrayBuffer();
     const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0), isEvalSupported: false }).promise;
+    const pdfPageCount = pdfDoc.numPages;
+    if (pdfDoc.destroy) pdfDoc.destroy();
 
+    // Only embed the raw PDF when small (Vercel request bodies cap near 4.5MB; base64 adds ~33%)
     let pdfDataUrl = '';
-    if (file.size <= 25 * 1024 * 1024) {
+    if (file.size <= 3 * 1024 * 1024) {
       try {
         pdfDataUrl = await new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -8167,7 +8170,7 @@ async function parseUploadedDocument(file) {
       }
     }
 
-    const canvasesHtml = Array.from({ length: pdfDoc.numPages }, (_, idx) =>
+    const canvasesHtml = Array.from({ length: pdfPageCount }, (_, idx) =>
       `<canvas class="nb-pdf-page-canvas" data-pdf-page="${idx + 1}"></canvas>`
     ).join('');
 
@@ -8175,7 +8178,7 @@ async function parseUploadedDocument(file) {
       html: `
         <div class="pdf-preview-wrapper" contenteditable="false" data-pdf-name="${escapeHtml(file.name)}"${pdfDataUrl ? ` data-pdf-src="${pdfDataUrl}"` : ''}>
           <p style="font-size: 13px; color: #64748b; margin-bottom: 8px;">
-            PDF Preview (${pdfDoc.numPages} page${pdfDoc.numPages === 1 ? '' : 's'}): <strong>${escapeHtml(file.name)}</strong>
+            PDF Preview (${pdfPageCount} page${pdfPageCount === 1 ? '' : 's'}): <strong>${escapeHtml(file.name)}</strong>
           </p>
           <div class="pdf-canvas-stack">
             ${canvasesHtml}
@@ -8259,14 +8262,23 @@ async function hydratePdfCanvases(editor, directArrayBuffer = null) {
         const canvas = canvases[i];
         const pageNum = Number(canvas.getAttribute('data-pdf-page')) || (i + 1);
         const page = await pdfDoc.getPage(pageNum);
-        const viewport = page.getViewport({ scale: 1.5 });
+        // Memory-safe render: cap total canvas pixels per page (phones have tight canvas limits)
+        const baseViewport = page.getViewport({ scale: 1 });
+        const isMobile = window.innerWidth <= 768;
+        const maxPixels = (isMobile ? 1.6 : 4) * 1000 * 1000;
+        const maxScale = isMobile ? 1.25 : 1.5;
+        const fitScale = Math.sqrt(maxPixels / (baseViewport.width * baseViewport.height));
+        const viewport = page.getViewport({ scale: Math.max(0.5, Math.min(maxScale, fitScale)) });
         const ctx = canvas.getContext('2d');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
         await page.render({ canvasContext: ctx, viewport }).promise;
+        page.cleanup();
       }
+      if (pdfDoc.destroy) pdfDoc.destroy();
     } catch (err) {
       console.warn('[PdfCanvasHydrate] Error rendering PDF pages:', err);
+      showToast('Some PDF pages could not be rendered (device ran low on memory). Try a smaller PDF.', 'error');
     }
   }
 }
