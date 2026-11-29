@@ -666,6 +666,102 @@
       width: 100%;
       margin: 12px 0;
     }
+    .nb-table-wrap {
+      position: relative;
+      display: inline-block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 180px;
+      margin: 14px 0;
+      vertical-align: top;
+      box-sizing: border-box;
+    }
+    .nb-table-wrap .nb-table-resizer {
+      width: 100%;
+      margin: 0;
+      table-layout: fixed;
+    }
+    .nb-table-wrap .nb-table-resizer th,
+    .nb-table-wrap .nb-table-resizer td {
+      word-break: break-word;
+    }
+    .nb-table-move-handle {
+      position: absolute;
+      top: -20px;
+      left: 0;
+      height: 20px;
+      padding: 0 8px;
+      border-radius: 5px 5px 0 0;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: move;
+      user-select: none;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 25;
+      white-space: nowrap;
+    }
+    .nb-table-resize-handle {
+      position: absolute;
+      right: -5px;
+      bottom: -5px;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: #2563eb;
+      border: 1.5px solid #ffffff;
+      cursor: nwse-resize;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 26;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+    }
+    .nb-table-wrap:hover .nb-table-move-handle,
+    .nb-table-wrap:focus-within .nb-table-move-handle,
+    .nb-table-wrap.is-table-active .nb-table-move-handle,
+    .nb-table-wrap:hover .nb-table-resize-handle,
+    .nb-table-wrap:focus-within .nb-table-resize-handle,
+    .nb-table-wrap.is-table-active .nb-table-resize-handle {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .nb-history-btns {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      margin-right: 6px;
+      padding-right: 8px;
+      border-right: 1px solid var(--nb-border, #e2e8f0);
+      flex-shrink: 0;
+    }
+    .nb-history-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--nb-text-muted, #475569);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .nb-history-btn:hover:not(:disabled) {
+      background: var(--nb-hover, #e2e8f0);
+      color: var(--nb-text, #0f172a);
+    }
+    .nb-history-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
     .nb-table-resizer th, .nb-table-resizer td {
       border: 1px solid var(--nb-border, #cbd5e1);
       padding: 8px 12px;
@@ -1960,6 +2056,14 @@
     <div class="nb-toolbar" id="nbMainToolbar">
       <!-- Microsoft Word Style Ribbon Tabs: File / Home / Insert / Draw / Layout / View -->
       <div class="nb-ribbon-tabs" role="tablist" aria-label="Notebook Ribbon Tabs">
+        <div class="nb-history-btns" aria-label="Undo and Redo">
+          <button type="button" id="nbUndoBtn" class="nb-history-btn nb-edit-ctrl" onclick="performEditorUndo()" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </button>
+          <button type="button" id="nbRedoBtn" class="nb-history-btn nb-edit-ctrl" onclick="performEditorRedo()" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+          </button>
+        </div>
         <button type="button" class="nb-ribbon-tab" data-ribbon-tab="file" onclick="switchNotebookRibbonTab('file')">File</button>
         <button type="button" class="nb-ribbon-tab active" data-ribbon-tab="home" onclick="switchNotebookRibbonTab('home')">Home</button>
         <button type="button" class="nb-ribbon-tab" data-ribbon-tab="insert" onclick="switchNotebookRibbonTab('insert')">Insert</button>
@@ -3340,6 +3444,7 @@ function openPage(page) {
   if (Array.isArray(extraSheets)) {
     extraSheets.forEach(sheetHtml => appendBlankSheet(sheetHtml, false));
   }
+  initAllTableWrappers();
   const container = document.getElementById('nbCanvasContainer');
   if (container) {
     hydratePdfCanvases(container);
@@ -3354,6 +3459,7 @@ function openPage(page) {
   document.getElementById('nbSaveStatus').textContent = canCurrentUserEditPage(page) ? 'Loaded' : 'Read-Only View';
   renderPagesList();
   updateWordCount();
+  resetUndoHistory();
 }
 
 function clearEditor(folderId = null) {
@@ -3372,6 +3478,7 @@ function clearEditor(folderId = null) {
   currentShapes = [];
   activeSelectedShapeId = null;
   renderAllShapes();
+  resetUndoHistory();
 
   applyPagePermissionsUI({ id: null, created_by: currentUser ? currentUser.id : null });
   const hdrTitle = document.getElementById('notebookName');
@@ -3670,12 +3777,99 @@ async function saveCurrentPage() {
   }
 }
 
+let nbUndoStack = [];
+let nbRedoStack = [];
+let isApplyingUndoRedo = false;
+let undoSnapshotTimer = null;
+
+function captureEditorState() {
+  const editor = document.getElementById('nbPageContent');
+  return {
+    html: editor ? editor.innerHTML : '',
+    shapes: JSON.stringify(currentShapes || [])
+  };
+}
+
+function updateUndoRedoButtons() {
+  const undoBtn = document.getElementById('nbUndoBtn');
+  const redoBtn = document.getElementById('nbRedoBtn');
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  const canEdit = !currentPageObj || canCurrentUserEditPage(currentPageObj);
+  if (undoBtn) undoBtn.disabled = !canEdit || nbUndoStack.length <= 1;
+  if (redoBtn) redoBtn.disabled = !canEdit || nbRedoStack.length === 0;
+}
+
+function resetUndoHistory() {
+  nbUndoStack = [captureEditorState()];
+  nbRedoStack = [];
+  updateUndoRedoButtons();
+}
+
+function recordUndoSnapshot() {
+  if (isApplyingUndoRedo) return;
+  const next = captureEditorState();
+  const top = nbUndoStack[nbUndoStack.length - 1];
+  if (top && top.html === next.html && top.shapes === next.shapes) return;
+  nbUndoStack.push(next);
+  if (nbUndoStack.length > 60) nbUndoStack.shift();
+  nbRedoStack = [];
+  updateUndoRedoButtons();
+}
+
+function applyEditorSnapshot(snap) {
+  if (!snap) return;
+  isApplyingUndoRedo = true;
+  try {
+    const editor = document.getElementById('nbPageContent');
+    if (editor) editor.innerHTML = snap.html || '';
+    try {
+      currentShapes = JSON.parse(snap.shapes || '[]');
+    } catch (_) {
+      currentShapes = [];
+    }
+    activeSelectedShapeId = null;
+    renderAllShapes();
+    initAllTableWrappers();
+    updateWordCount();
+    document.getElementById('nbSaveStatus').textContent = 'Unsaved changes...';
+    const topBadge = document.getElementById('nbTopAutoSaveBadge');
+    if (topBadge) topBadge.textContent = 'Unsaved changes...';
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(saveCurrentPage, 3500);
+  } finally {
+    isApplyingUndoRedo = false;
+    updateUndoRedoButtons();
+  }
+}
+
+function performEditorUndo() {
+  if (nbUndoStack.length <= 1) return;
+  const current = nbUndoStack.pop();
+  nbRedoStack.push(current);
+  const prev = nbUndoStack[nbUndoStack.length - 1];
+  applyEditorSnapshot(prev);
+}
+
+function performEditorRedo() {
+  if (nbRedoStack.length === 0) return;
+  const next = nbRedoStack.pop();
+  nbUndoStack.push(next);
+  applyEditorSnapshot(next);
+}
+
+window.performEditorUndo = performEditorUndo;
+window.performEditorRedo = performEditorRedo;
+
 function scheduleAutoSave() {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
   document.getElementById('nbSaveStatus').textContent = 'Unsaved changes...';
   const topBadge = document.getElementById('nbTopAutoSaveBadge');
   if (topBadge) topBadge.textContent = 'Unsaved changes...';
+  if (!isApplyingUndoRedo) {
+    clearTimeout(undoSnapshotTimer);
+    undoSnapshotTimer = setTimeout(recordUndoSnapshot, 220);
+  }
   clearTimeout(autoSaveTimer);
   autoSaveTimer = setTimeout(saveCurrentPage, 3500);
 }
@@ -3717,9 +3911,18 @@ function setupEditorListeners() {
   document.addEventListener('selectionchange', updateActiveTableContext);
 
   document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    const isMod = e.ctrlKey || e.metaKey;
+    if (isMod && e.key.toLowerCase() === 's') {
       e.preventDefault();
       saveCurrentPage();
+    } else if (isMod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+      if (document.activeElement && document.activeElement.id === 'nbPageTitle') return;
+      e.preventDefault();
+      performEditorUndo();
+    } else if (isMod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+      if (document.activeElement && document.activeElement.id === 'nbPageTitle') return;
+      e.preventDefault();
+      performEditorRedo();
     }
     if (e.key === 'Escape') {
       const newPageModal = document.getElementById('nbNewPageModal');
@@ -4655,7 +4858,9 @@ function deleteCurrentTableColumn() {
 
 function deleteActiveTable() {
   if (!activeTableElement) return;
-  activeTableElement.remove();
+  const wrap = activeTableElement.closest('.nb-table-wrap');
+  if (wrap) wrap.remove();
+  else activeTableElement.remove();
   activeTableElement = null;
   activeTableCell = null;
   const tabBtn = document.getElementById('nbTabTableDesign');
@@ -4663,6 +4868,128 @@ function deleteActiveTable() {
   switchNotebookRibbonTab('home');
   scheduleAutoSave();
   showToast('Table deleted', 'info');
+}
+
+function wrapTableElement(tableEl) {
+  if (!tableEl) return null;
+  let wrap = tableEl.closest('.nb-table-wrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.className = 'nb-table-wrap';
+    wrap.setAttribute('contenteditable', 'false');
+    if (tableEl.parentNode) {
+      tableEl.parentNode.insertBefore(wrap, tableEl);
+      wrap.appendChild(tableEl);
+    }
+  }
+  if (!wrap.querySelector('.nb-table-move-handle')) {
+    const moveHandle = document.createElement('div');
+    moveHandle.className = 'nb-table-move-handle';
+    moveHandle.title = 'Drag to move table';
+    moveHandle.textContent = '✥ Move Table';
+    wrap.appendChild(moveHandle);
+  }
+  if (!wrap.querySelector('.nb-table-resize-handle')) {
+    const resizeHandle = document.createElement('div');
+    resizeHandle.className = 'nb-table-resize-handle';
+    resizeHandle.title = 'Drag to shrink or resize table';
+    wrap.appendChild(resizeHandle);
+  }
+  if (!wrap.dataset.tableBound) {
+    wrap.dataset.tableBound = '1';
+    bindTableWrapInteractions(wrap, tableEl);
+  }
+  return wrap;
+}
+
+function bindTableWrapInteractions(wrap, tableEl) {
+  const moveHandle = wrap.querySelector('.nb-table-move-handle');
+  const resizeHandle = wrap.querySelector('.nb-table-resize-handle');
+
+  if (moveHandle) {
+    moveHandle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+      if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      activeTableElement = tableEl;
+      wrap.classList.add('is-table-active');
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const initLeft = parseFloat(wrap.style.left) || 0;
+      const initTop = parseFloat(wrap.style.top) || 0;
+      const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+
+      function onMove(ev) {
+        const dx = (ev.clientX - startX) / zoomFactor;
+        const dy = (ev.clientY - startY) / zoomFactor;
+        const editor = wrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
+        const maxLeft = editor ? Math.max(0, editor.clientWidth - wrap.offsetWidth) : 400;
+        const nextLeft = Math.round(Math.max(0, Math.min(maxLeft, initLeft + dx)));
+        const nextTop = Math.round(Math.max(-40, initTop + dy));
+        wrap.style.left = nextLeft + 'px';
+        wrap.style.top = nextTop + 'px';
+      }
+
+      function onUp() {
+        window.removeEventListener('pointermove', onMove, true);
+        window.removeEventListener('pointerup', onUp, true);
+        window.removeEventListener('pointercancel', onUp, true);
+        wrap.classList.remove('is-table-active');
+        scheduleAutoSave();
+      }
+
+      window.addEventListener('pointermove', onMove, true);
+      window.addEventListener('pointerup', onUp, true);
+      window.addEventListener('pointercancel', onUp, true);
+    });
+  }
+
+  if (resizeHandle) {
+    resizeHandle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+      if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      activeTableElement = tableEl;
+      wrap.classList.add('is-table-active');
+
+      const startX = e.clientX;
+      const initW = wrap.offsetWidth || 400;
+      const editor = wrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
+      const maxW = editor ? editor.clientWidth : 800;
+      const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+
+      function onResizeMove(ev) {
+        const dx = (ev.clientX - startX) / zoomFactor;
+        const nextW = Math.round(Math.max(180, Math.min(maxW, initW + dx)));
+        wrap.style.width = nextW + 'px';
+      }
+
+      function onResizeUp() {
+        window.removeEventListener('pointermove', onResizeMove, true);
+        window.removeEventListener('pointerup', onResizeUp, true);
+        window.removeEventListener('pointercancel', onResizeUp, true);
+        wrap.classList.remove('is-table-active');
+        scheduleAutoSave();
+      }
+
+      window.addEventListener('pointermove', onResizeMove, true);
+      window.addEventListener('pointerup', onResizeUp, true);
+      window.addEventListener('pointercancel', onResizeUp, true);
+    });
+  }
+}
+
+function initAllTableWrappers() {
+  document.querySelectorAll('#nbCanvasContainer .nb-canvas-editor table.nb-table-resizer').forEach(tbl => {
+    wrapTableElement(tbl);
+  });
 }
 
 async function insertDynamicTable(val) {
@@ -4704,6 +5031,7 @@ async function insertDynamicTable(val) {
     scheduleAutoSave();
     const insertedTable = editor.querySelector('table:last-of-type') || editor.querySelector('table');
     if (insertedTable) {
+      wrapTableElement(insertedTable);
       activeTableElement = insertedTable;
       const firstCell = insertedTable.querySelector('th, td');
       if (firstCell) {
