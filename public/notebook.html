@@ -1737,7 +1737,8 @@
     .nb-toolbar-group.ribbon-highlight {
       background: transparent !important;
     }
-    .nb-ribbon-collapse-btn {
+    .nb-ribbon-collapse-btn,
+    .nb-mobile-object-pill {
       display: none;
     }
     @media (max-width: 768px) {
@@ -1888,23 +1889,45 @@
         display: none !important;
       }
       #nbMainToolbar .nb-ribbon-body {
-        flex-wrap: wrap;
-        overflow-x: visible;
+        flex-wrap: nowrap;
+        align-items: center;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
         min-height: 0;
-        padding: 0.45rem 0.5rem;
-        gap: 0.4rem;
+        padding: 0.3rem 0.4rem;
+        gap: 0;
+      }
+      #nbMainToolbar .nb-ribbon-body::-webkit-scrollbar {
+        display: none;
       }
       #nbMainToolbar .nb-toolbar-group {
-        flex-shrink: 1;
-        flex-wrap: wrap;
-        gap: 0.4rem !important;
-        padding: 0.2rem 0.35rem !important;
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        max-width: none;
+        gap: 0.25rem !important;
+        padding: 0 0.4rem !important;
+        border-right: 1px solid var(--nb-border, #e2e8f0) !important;
+      }
+      #nbMainToolbar .nb-toolbar-group:last-of-type {
         border-right: none !important;
       }
       #nbMainToolbar .nb-ribbon-group-content,
       #nbMainToolbar .nb-ribbon-row,
       #nbMainToolbar .nb-tall-cards-row {
-        gap: 0.4rem !important;
+        flex-wrap: nowrap !important;
+        flex: 0 0 auto;
+        max-width: none;
+        gap: 0.25rem !important;
+      }
+      #nbMainToolbar .nb-ribbon-body > *,
+      #nbMainToolbar .nb-ribbon-body .btn-toolbar-fmt,
+      #nbMainToolbar .nb-ribbon-body .nb-tall-card-btn,
+      #nbMainToolbar .nb-ribbon-body select,
+      #nbMainToolbar .nb-ribbon-body .nb-color-picker-wrap {
+        flex-shrink: 0;
       }
       #nbMainToolbar .nb-ribbon-body .btn-toolbar-fmt,
       #nbMainToolbar .nb-ribbon-body .nb-tall-card-btn,
@@ -1945,6 +1968,220 @@
       }
       .nb-title-input {
         font-size: 18px !important;
+      }
+
+      /* ── Mobile Touch Drag, Resize & Floating Object Action Pill ── */
+      .interactive-shape:not(.selected) {
+        touch-action: pan-y;
+      }
+      .interactive-shape.selected:not(.nb-text-editing) {
+        touch-action: none;
+      }
+      .interactive-shape.selected.nb-text-editing {
+        touch-action: pan-y;
+      }
+      .interactive-shape:not(.nb-text-editing) .textbox-editable {
+        pointer-events: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .nb-table-wrap {
+        min-width: 120px;
+      }
+      .nb-table-wrap:not(.is-table-active) {
+        touch-action: pan-y;
+      }
+      .nb-table-wrap.is-table-active:not(.nb-table-text-editing) {
+        touch-action: none;
+        outline: 2px solid #2563eb;
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+      .nb-table-wrap:not(.nb-table-text-editing) th,
+      .nb-table-wrap:not(.nb-table-text-editing) td {
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .shape-resize-handle,
+      .nb-crop-handle,
+      .shape-rot-handle,
+      .shape-delete-btn,
+      .textbox-drag-bar,
+      .nb-connector-handle,
+      .nb-connector-delete-btn,
+      .nb-table-move-handle,
+      .nb-table-resize-handle,
+      .nb-table-resize-e,
+      .nb-table-resize-s {
+        touch-action: none;
+      }
+      .shape-resize-handle,
+      .nb-crop-handle {
+        width: 18px;
+        height: 18px;
+        border-width: 2px;
+        border-radius: 4px;
+      }
+      .shape-resize-handle::after,
+      .nb-crop-handle::after,
+      .shape-rot-handle::after,
+      .nb-connector-handle::after,
+      .nb-table-resize-handle::after {
+        content: '';
+        position: absolute;
+        inset: -11px;
+      }
+      .shape-resize-handle.tl, .nb-crop-handle.tl { top: -9px; left: -9px; }
+      .shape-resize-handle.tr, .nb-crop-handle.tr { top: -9px; right: -9px; }
+      .shape-resize-handle.bl, .nb-crop-handle.bl { bottom: -9px; left: -9px; }
+      .shape-resize-handle.br, .nb-crop-handle.br { bottom: -9px; right: -9px; }
+      .shape-resize-handle.ml, .nb-crop-handle.ml { top: calc(50% - 13px); left: -9px; width: 14px; height: 26px; }
+      .shape-resize-handle.mr, .nb-crop-handle.mr { top: calc(50% - 13px); right: -9px; width: 14px; height: 26px; }
+      .shape-resize-handle.tc, .nb-crop-handle.tc { top: -9px; left: calc(50% - 13px); width: 26px; height: 14px; }
+      .shape-resize-handle.bc, .nb-crop-handle.bc { bottom: -9px; left: calc(50% - 13px); width: 26px; height: 14px; }
+      .shape-rot-handle {
+        top: -38px;
+        left: calc(50% - 14px);
+        width: 28px;
+        height: 28px;
+        font-size: 14px;
+      }
+      .shape-delete-btn {
+        top: -14px;
+        right: -14px;
+        width: 26px;
+        height: 26px;
+        min-height: 26px !important;
+        font-size: 13px;
+      }
+      .textbox-drag-bar {
+        top: -28px;
+        height: 28px;
+        padding: 0 10px;
+        font-size: 11px;
+      }
+      .nb-table-move-handle {
+        top: -30px;
+        height: 28px;
+        padding: 0 12px;
+        font-size: 11px;
+        border-radius: 8px 8px 0 0;
+      }
+      .nb-table-resize-handle {
+        width: 22px;
+        height: 22px;
+        right: -10px;
+        bottom: -10px;
+        border-radius: 5px;
+        border-width: 2px;
+      }
+      .nb-table-resize-e {
+        width: 16px;
+        height: 38px;
+        right: -8px;
+      }
+      .nb-table-resize-e::after {
+        content: '';
+        position: absolute;
+        inset: -6px -12px;
+      }
+      .nb-table-resize-s {
+        width: 38px;
+        height: 16px;
+        bottom: -8px;
+      }
+      .nb-table-resize-s::after {
+        content: '';
+        position: absolute;
+        inset: -12px -6px;
+      }
+      .nb-connector-handle {
+        width: 22px;
+        height: 22px;
+      }
+      .nb-connector-delete-btn {
+        width: 26px;
+        height: 26px;
+        min-height: 26px !important;
+        font-size: 13px;
+      }
+      .nb-mobile-object-pill {
+        display: none;
+        position: fixed;
+        left: 50%;
+        bottom: 54px;
+        transform: translateX(-50%);
+        z-index: 1050;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        max-width: calc(100vw - 16px);
+        padding: 0.4rem 0.55rem;
+        border-radius: 14px;
+        background: var(--nb-surface, #ffffff);
+        border: 1px solid var(--nb-border, #cbd5e1);
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+      }
+      .nb-mobile-object-pill.visible {
+        display: inline-flex;
+      }
+      .nb-mop-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+      .nb-mop-divider {
+        width: 1px;
+        height: 20px;
+        background: var(--nb-border, #e2e8f0);
+        flex-shrink: 0;
+      }
+      .nb-mop-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 32px;
+        min-height: 32px !important;
+        min-width: 32px;
+        padding: 0 0.55rem;
+        border-radius: 8px;
+        border: 1px solid var(--nb-border, #cbd5e1);
+        background: var(--nb-tb-bg, #f8fafc);
+        color: var(--nb-text, #0f172a);
+        font-size: 0.78rem;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        touch-action: manipulation;
+        user-select: none;
+      }
+      .nb-mop-btn:active {
+        transform: scale(0.96);
+      }
+      .nb-mop-btn.primary {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #ffffff;
+      }
+      .nb-mop-btn.active {
+        background: #eff6ff;
+        border-color: #2563eb;
+        color: #1d4ed8;
+      }
+      html.dark .nb-mobile-object-pill {
+        background: #0f172a;
+        border-color: #334155;
+      }
+      html.dark .nb-mop-btn {
+        background: #1e293b;
+        border-color: #334155;
+        color: #f8fafc;
+      }
+      html.dark .nb-mop-btn.active {
+        background: rgba(37, 99, 235, 0.25);
+        border-color: #60a5fa;
+        color: #93c5fd;
       }
     }
     .nb-ribbon-group-content {
@@ -3090,6 +3327,24 @@
              data-placeholder="Welcome to your centralized team notebook. Start typing here..."></div>
       </div>
       <button type="button" id="nbAddSheetBtn" class="nb-add-sheet-btn nb-edit-ctrl" onclick="appendBlankSheet()" title="Append a blank editable page sheet below">+ New Page</button>
+    </div>
+
+    <!-- Mobile Floating Touch Object Action Pill -->
+    <div id="nbMobileObjectPill" class="nb-mobile-object-pill" role="toolbar" aria-label="Object Move and Resize Controls">
+      <div class="nb-mop-group" aria-label="Move object">
+        <button type="button" class="nb-mop-btn" data-mop-nudge="left" title="Move Left">&#9664;</button>
+        <button type="button" class="nb-mop-btn" data-mop-nudge="up" title="Move Up">&#9650;</button>
+        <button type="button" class="nb-mop-btn" data-mop-nudge="down" title="Move Down">&#9660;</button>
+        <button type="button" class="nb-mop-btn" data-mop-nudge="right" title="Move Right">&#9654;</button>
+      </div>
+      <span class="nb-mop-divider"></span>
+      <div class="nb-mop-group" aria-label="Resize object">
+        <button type="button" class="nb-mop-btn" data-mop-size="smaller" title="Shrink">Size &minus;</button>
+        <button type="button" class="nb-mop-btn" data-mop-size="larger" title="Enlarge">Size +</button>
+      </div>
+      <button type="button" id="nbMopEditTextBtn" class="nb-mop-btn" style="display:none;" onclick="toggleMobileObjectTextEdit()">Edit Text</button>
+      <button type="button" id="nbMopCropBtn" class="nb-mop-btn" style="display:none;" onclick="togglePictureCropMode()">Crop</button>
+      <button type="button" class="nb-mop-btn primary" onclick="finishMobileObjectSelection()">Done</button>
     </div>
 
     <!-- MS Word Style Bottom Status Bar -->
@@ -5430,12 +5685,10 @@ function bindTableWrapInteractions(wrap, tableEl) {
   const resizeE = wrap.querySelector('.nb-table-resize-e');
   const resizeS = wrap.querySelector('.nb-table-resize-s');
 
-  tableEl.addEventListener('pointerdown', (e) => {
-    const cell = e.target.closest('th, td');
-    if (cell && tableEl.contains(cell)) {
-      activeTableElement = tableEl;
-      activeTableCell = cell;
-      if (typeof syncTableNoBorderBtnState === 'function') syncTableNoBorderBtnState(tableEl);
+  // Guard against mobile virtual keyboard popping up on first tap before Edit Text mode is entered
+  wrap.addEventListener('focusin', (e) => {
+    if (isTouchMobile() && !wrap.classList.contains('nb-table-text-editing')) {
+      if (e.target && typeof e.target.blur === 'function') e.target.blur();
     }
   });
 
@@ -5446,10 +5699,93 @@ function bindTableWrapInteractions(wrap, tableEl) {
     const row = cell.closest('tr');
     if (!row || cell.cellIndex >= row.cells.length - 1) return null;
     const rect = cell.getBoundingClientRect();
-    if (Math.abs(rect.right - ev.clientX) <= 6) {
+    const hitRadius = isTouchMobile(ev) ? 14 : 6;
+    if (Math.abs(rect.right - ev.clientX) <= hitRadius) {
       return { cell, colIndex: cell.cellIndex, row };
     }
     return null;
+  }
+
+  function startTableMoveDrag(e, captureTarget, requireThreshold) {
+    const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+    if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+    const touchMode = isTouchMobile(e);
+    if (!requireThreshold || !touchMode || wrap.classList.contains('is-table-active')) {
+      e.preventDefault();
+    }
+    e.stopPropagation();
+    activeTableElement = tableEl;
+    if (touchMode) {
+      selectMobileTableWrap(wrap, tableEl);
+    } else {
+      wrap.classList.add('is-table-active');
+    }
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const initLeft = parseFloat(wrap.style.left) || 0;
+    const initTop = parseFloat(wrap.style.top) || 0;
+    const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+    const pointerId = e.pointerId;
+    let moved = !requireThreshold;
+    const tappedCell = e.target.closest('th, td');
+
+    if (moved && captureTarget && captureTarget.setPointerCapture) {
+      try { captureTarget.setPointerCapture(pointerId); } catch (_) {}
+    }
+
+    function onMove(ev) {
+      const dx = (ev.clientX - startX) / zoomFactor;
+      const dy = (ev.clientY - startY) / zoomFactor;
+      if (!moved) {
+        if (Math.hypot(dx, dy) > 4) {
+          moved = true;
+          if (captureTarget && captureTarget.setPointerCapture) {
+            try { captureTarget.setPointerCapture(pointerId); } catch (_) {}
+          }
+        } else {
+          return;
+        }
+      }
+      ev.preventDefault();
+      const editor = wrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
+      const maxLeft = editor ? Math.max(0, editor.clientWidth - wrap.offsetWidth) : 400;
+      const nextLeft = Math.round(Math.max(0, Math.min(maxLeft, initLeft + dx)));
+      const nextTop = Math.round(Math.max(-40, initTop + dy));
+      wrap.style.left = nextLeft + 'px';
+      wrap.style.top = nextTop + 'px';
+    }
+
+    function onUp() {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+      if (captureTarget && captureTarget.releasePointerCapture) {
+        try { captureTarget.releasePointerCapture(pointerId); } catch (_) {}
+      }
+      if (!touchMode) {
+        wrap.classList.remove('is-table-active');
+      } else if (!moved && requireThreshold) {
+        const now = Date.now();
+        const key = wrap.dataset.tableUid || (wrap.dataset.tableUid = 'tbl_' + Math.random().toString(36).slice(2, 8));
+        if (lastMobileTapTargetKey === key && (now - lastMobileTapTs) < 360) {
+          lastMobileTapTargetKey = null;
+          lastMobileTapTs = 0;
+          if (!wrap.classList.contains('nb-table-text-editing')) {
+            toggleMobileObjectTextEdit(tappedCell);
+          }
+          return;
+        }
+        lastMobileTapTargetKey = key;
+        lastMobileTapTs = now;
+      }
+      if (moved) scheduleAutoSave();
+    }
+
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
   }
 
   tableEl.addEventListener('pointermove', (e) => {
@@ -5466,101 +5802,119 @@ function bindTableWrapInteractions(wrap, tableEl) {
 
   tableEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    const cell = e.target.closest('th, td');
+    if (cell && tableEl.contains(cell)) {
+      activeTableElement = tableEl;
+      activeTableCell = cell;
+      if (typeof syncTableNoBorderBtnState === 'function') syncTableNoBorderBtnState(tableEl);
+    }
+
     const hit = getHoveredInnerColDivider(e);
-    if (!hit) return;
-    const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
-    if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+    const touchMode = isTouchMobile(e);
+    const allowColDrag = !!hit && (!touchMode || wrap.classList.contains('is-table-active'));
 
-    e.preventDefault();
-    e.stopPropagation();
-    activeTableElement = tableEl;
-    wrap.classList.add('is-table-active');
-
-    const colIdx = hit.colIndex;
-    const refRow = tableEl.rows[0];
-    if (!refRow || !refRow.cells[colIdx] || !refRow.cells[colIdx + 1]) return;
-
-    const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
-    const totalW = (tableEl.getBoundingClientRect().width / zoomFactor) || tableEl.offsetWidth || 400;
-    const colWidths = Array.from(refRow.cells).map(c => (c.getBoundingClientRect().width / zoomFactor) || 80);
-
-    // Lock all column widths in % so table-layout: fixed resizes smoothly
-    Array.from(tableEl.rows).forEach(r => {
-      for (let i = 0; i < r.cells.length && i < colWidths.length; i++) {
-        r.cells[i].style.width = ((colWidths[i] / totalW) * 100).toFixed(2) + '%';
-      }
-    });
-
-    const startX = e.clientX;
-    const initLeftColW = colWidths[colIdx];
-    const initRightColW = colWidths[colIdx + 1];
-    const combinedW = initLeftColW + initRightColW;
-    const minColPx = 40;
-
-    function onColMove(ev) {
-      const dx = (ev.clientX - startX) / zoomFactor;
-      const nextLeft = Math.max(minColPx, Math.min(combinedW - minColPx, initLeftColW + dx));
-      const nextRight = combinedW - nextLeft;
-      const leftPct = ((nextLeft / totalW) * 100).toFixed(2) + '%';
-      const rightPct = ((nextRight / totalW) * 100).toFixed(2) + '%';
-      Array.from(tableEl.rows).forEach(r => {
-        if (r.cells[colIdx]) r.cells[colIdx].style.width = leftPct;
-        if (r.cells[colIdx + 1]) r.cells[colIdx + 1].style.width = rightPct;
-      });
-    }
-
-    function onColUp() {
-      window.removeEventListener('pointermove', onColMove, true);
-      window.removeEventListener('pointerup', onColUp, true);
-      window.removeEventListener('pointercancel', onColUp, true);
-      wrap.classList.remove('is-table-active');
-      scheduleAutoSave();
-    }
-
-    window.addEventListener('pointermove', onColMove, true);
-    window.addEventListener('pointerup', onColUp, true);
-    window.addEventListener('pointercancel', onColUp, true);
-  });
-
-  if (moveHandle) {
-    moveHandle.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+    if (allowColDrag) {
       const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
       if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
       e.preventDefault();
       e.stopPropagation();
       activeTableElement = tableEl;
-      wrap.classList.add('is-table-active');
-
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const initLeft = parseFloat(wrap.style.left) || 0;
-      const initTop = parseFloat(wrap.style.top) || 0;
-      const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
-
-      function onMove(ev) {
-        const dx = (ev.clientX - startX) / zoomFactor;
-        const dy = (ev.clientY - startY) / zoomFactor;
-        const editor = wrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
-        const maxLeft = editor ? Math.max(0, editor.clientWidth - wrap.offsetWidth) : 400;
-        const nextLeft = Math.round(Math.max(0, Math.min(maxLeft, initLeft + dx)));
-        const nextTop = Math.round(Math.max(-40, initTop + dy));
-        wrap.style.left = nextLeft + 'px';
-        wrap.style.top = nextTop + 'px';
+      if (touchMode) {
+        selectMobileTableWrap(wrap, tableEl);
+      } else {
+        wrap.classList.add('is-table-active');
       }
 
-      function onUp() {
-        window.removeEventListener('pointermove', onMove, true);
-        window.removeEventListener('pointerup', onUp, true);
-        window.removeEventListener('pointercancel', onUp, true);
-        wrap.classList.remove('is-table-active');
+      const colIdx = hit.colIndex;
+      const refRow = tableEl.rows[0];
+      if (!refRow || !refRow.cells[colIdx] || !refRow.cells[colIdx + 1]) return;
+
+      const pointerId = e.pointerId;
+      if (tableEl.setPointerCapture) {
+        try { tableEl.setPointerCapture(pointerId); } catch (_) {}
+      }
+
+      const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+      const totalW = (tableEl.getBoundingClientRect().width / zoomFactor) || tableEl.offsetWidth || 400;
+      const colWidths = Array.from(refRow.cells).map(c => (c.getBoundingClientRect().width / zoomFactor) || 80);
+
+      // Lock all column widths in % so table-layout: fixed resizes smoothly
+      Array.from(tableEl.rows).forEach(r => {
+        for (let i = 0; i < r.cells.length && i < colWidths.length; i++) {
+          r.cells[i].style.width = ((colWidths[i] / totalW) * 100).toFixed(2) + '%';
+        }
+      });
+
+      const startX = e.clientX;
+      const initLeftColW = colWidths[colIdx];
+      const initRightColW = colWidths[colIdx + 1];
+      const combinedW = initLeftColW + initRightColW;
+      const minColPx = 40;
+
+      function onColMove(ev) {
+        const dx = (ev.clientX - startX) / zoomFactor;
+        const nextLeft = Math.max(minColPx, Math.min(combinedW - minColPx, initLeftColW + dx));
+        const nextRight = combinedW - nextLeft;
+        const leftPct = ((nextLeft / totalW) * 100).toFixed(2) + '%';
+        const rightPct = ((nextRight / totalW) * 100).toFixed(2) + '%';
+        Array.from(tableEl.rows).forEach(r => {
+          if (r.cells[colIdx]) r.cells[colIdx].style.width = leftPct;
+          if (r.cells[colIdx + 1]) r.cells[colIdx + 1].style.width = rightPct;
+        });
+      }
+
+      function onColUp() {
+        window.removeEventListener('pointermove', onColMove, true);
+        window.removeEventListener('pointerup', onColUp, true);
+        window.removeEventListener('pointercancel', onColUp, true);
+        if (tableEl.releasePointerCapture) {
+          try { tableEl.releasePointerCapture(pointerId); } catch (_) {}
+        }
+        if (!touchMode) wrap.classList.remove('is-table-active');
         scheduleAutoSave();
       }
 
-      window.addEventListener('pointermove', onMove, true);
-      window.addEventListener('pointerup', onUp, true);
-      window.addEventListener('pointercancel', onUp, true);
+      window.addEventListener('pointermove', onColMove, true);
+      window.addEventListener('pointerup', onColUp, true);
+      window.addEventListener('pointercancel', onColUp, true);
+      return;
+    }
+
+    if (touchMode) {
+      if (!wrap.classList.contains('is-table-active')) {
+        // First tap on unselected table: preserve page scrolling, select only on clean tap
+        const startX = e.clientX;
+        const startY = e.clientY;
+        function onFirstTapUp(upEv) {
+          window.removeEventListener('pointerup', onFirstTapUp, true);
+          window.removeEventListener('pointercancel', onFirstTapCancel, true);
+          if (Math.hypot(upEv.clientX - startX, upEv.clientY - startY) < 10) {
+            selectMobileTableWrap(wrap, tableEl);
+            const key = wrap.dataset.tableUid || (wrap.dataset.tableUid = 'tbl_' + Math.random().toString(36).slice(2, 8));
+            lastMobileTapTargetKey = key;
+            lastMobileTapTs = Date.now();
+          }
+        }
+        function onFirstTapCancel() {
+          window.removeEventListener('pointerup', onFirstTapUp, true);
+          window.removeEventListener('pointercancel', onFirstTapCancel, true);
+        }
+        window.addEventListener('pointerup', onFirstTapUp, true);
+        window.addEventListener('pointercancel', onFirstTapCancel, true);
+        return;
+      }
+
+      if (!wrap.classList.contains('nb-table-text-editing')) {
+        startTableMoveDrag(e, tableEl, true);
+      }
+    }
+  });
+
+  if (moveHandle) {
+    moveHandle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      startTableMoveDrag(e, moveHandle, false);
     });
   }
 
@@ -5571,10 +5925,20 @@ function bindTableWrapInteractions(wrap, tableEl) {
       const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
       if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
+      const touchMode = isTouchMobile(e);
       e.preventDefault();
       e.stopPropagation();
       activeTableElement = tableEl;
-      wrap.classList.add('is-table-active');
+      if (touchMode) {
+        selectMobileTableWrap(wrap, tableEl);
+      } else {
+        wrap.classList.add('is-table-active');
+      }
+
+      const pointerId = e.pointerId;
+      if (handleEl.setPointerCapture) {
+        try { handleEl.setPointerCapture(pointerId); } catch (_) {}
+      }
 
       const startX = e.clientX;
       const startY = e.clientY;
@@ -5582,12 +5946,13 @@ function bindTableWrapInteractions(wrap, tableEl) {
       const initH = tableEl.offsetHeight || 120;
       const editor = wrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
       const maxW = editor ? editor.clientWidth : 800;
+      const minW = touchMode ? 120 : 180;
       const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
 
       function onResizeMove(ev) {
         if (mode === 'both' || mode === 'x') {
           const dx = (ev.clientX - startX) / zoomFactor;
-          const nextW = Math.round(Math.max(180, Math.min(maxW, initW + dx)));
+          const nextW = Math.round(Math.max(minW, Math.min(maxW, initW + dx)));
           wrap.style.width = nextW + 'px';
         }
         if (mode === 'both' || mode === 'y') {
@@ -5601,7 +5966,10 @@ function bindTableWrapInteractions(wrap, tableEl) {
         window.removeEventListener('pointermove', onResizeMove, true);
         window.removeEventListener('pointerup', onResizeUp, true);
         window.removeEventListener('pointercancel', onResizeUp, true);
-        wrap.classList.remove('is-table-active');
+        if (handleEl.releasePointerCapture) {
+          try { handleEl.releasePointerCapture(pointerId); } catch (_) {}
+        }
+        if (!touchMode) wrap.classList.remove('is-table-active');
         scheduleAutoSave();
       }
 
@@ -6199,6 +6567,28 @@ function bindConnectorBodyInteraction(hitEl, connData) {
     const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
     if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
+    const touchMode = isTouchMobile(e);
+    const wasSelected = activeSelectedShapeId === connData.id;
+
+    if (touchMode && !wasSelected) {
+      const tapStartX = e.clientX;
+      const tapStartY = e.clientY;
+      function onFirstConnUp(upEv) {
+        window.removeEventListener('pointerup', onFirstConnUp, true);
+        window.removeEventListener('pointercancel', onFirstConnCancel, true);
+        if (Math.hypot(upEv.clientX - tapStartX, upEv.clientY - tapStartY) < 10) {
+          selectShapeById(connData.id);
+        }
+      }
+      function onFirstConnCancel() {
+        window.removeEventListener('pointerup', onFirstConnUp, true);
+        window.removeEventListener('pointercancel', onFirstConnCancel, true);
+      }
+      window.addEventListener('pointerup', onFirstConnUp, true);
+      window.addEventListener('pointercancel', onFirstConnCancel, true);
+      return;
+    }
+
     e.preventDefault();
     e.stopPropagation();
     selectShapeById(connData.id);
@@ -6209,8 +6599,13 @@ function bindConnectorBodyInteraction(hitEl, connData) {
     const initY1 = connData.y1;
     const initX2 = connData.x2;
     const initY2 = connData.y2;
+    const pointerId = e.pointerId;
     const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
     let moved = false;
+
+    if (hitEl.setPointerCapture) {
+      try { hitEl.setPointerCapture(pointerId); } catch (_) {}
+    }
 
     function onMove(ev) {
       const dx = (ev.clientX - startX) / zoomFactor;
@@ -6235,6 +6630,9 @@ function bindConnectorBodyInteraction(hitEl, connData) {
       window.removeEventListener('pointermove', onMove, true);
       window.removeEventListener('pointerup', onUp, true);
       window.removeEventListener('pointercancel', onUp, true);
+      if (hitEl.releasePointerCapture) {
+        try { hitEl.releasePointerCapture(pointerId); } catch (_) {}
+      }
       if (moved) scheduleAutoSave();
     }
 
@@ -6251,10 +6649,17 @@ function startConnectorEndpointDrag(connData, whichEnd, e) {
   e.preventDefault();
   e.stopPropagation();
 
+  const captureEl = e.currentTarget || e.target;
+  const pointerId = e.pointerId;
+  if (captureEl && captureEl.setPointerCapture) {
+    try { captureEl.setPointerCapture(pointerId); } catch (_) {}
+  }
+
   const layer = document.getElementById('nbShapesLayer');
   if (layer) layer.classList.add('show-all-ports');
 
   const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+  const snapRadius = isTouchMobile(e) ? 30 : 22;
 
   function onMove(ev) {
     const sheet = document.getElementById('nbCanvas');
@@ -6262,7 +6667,7 @@ function startConnectorEndpointDrag(connData, whichEnd, e) {
     const px = Math.max(0, Math.min(sheet ? sheet.clientWidth : 900, (ev.clientX - rect.left) / zoomFactor));
     const py = Math.max(0, Math.min(sheet ? sheet.clientHeight : 900, (ev.clientY - rect.top) / zoomFactor));
 
-    const match = findNearestShapePort(px, py, 22);
+    const match = findNearestShapePort(px, py, snapRadius);
     highlightActiveSnapPort(match);
 
     const finalX = match ? match.x : Math.round(px);
@@ -6285,6 +6690,9 @@ function startConnectorEndpointDrag(connData, whichEnd, e) {
     window.removeEventListener('pointermove', onMove, true);
     window.removeEventListener('pointerup', onUp, true);
     window.removeEventListener('pointercancel', onUp, true);
+    if (captureEl && captureEl.releasePointerCapture) {
+      try { captureEl.releasePointerCapture(pointerId); } catch (_) {}
+    }
     if (layer) layer.classList.remove('show-all-ports');
     highlightActiveSnapPort(null);
     renderAllShapes();
@@ -6528,7 +6936,7 @@ function createShapeElement(shapeData) {
 }
 
 function bindShapeInteractions(shapeEl, shapeData) {
-  // 1. Unified Draggable Behavior (Microsoft Word Style - Drag Anywhere All Around)
+  // 1. Unified Draggable Behavior (Touch-guarded on mobile for scroll safety + Word-style drag when selected)
   shapeEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
@@ -6545,11 +6953,44 @@ function bindShapeInteractions(shapeEl, shapeData) {
       return;
     }
 
-    const isDirectEditableClick = !!e.target.closest('.textbox-editable');
-    const isDragHandleClick = !!e.target.closest('.textbox-drag-bar') || !isDirectEditableClick;
+    const touchMode = isTouchMobile(e);
+    const wasSelected = shapeEl.classList.contains('selected');
+    const isDragBar = !!e.target.closest('.textbox-drag-bar');
+
+    if (touchMode) {
+      // If user is already inside text editing mode on this selected textbox/callout, allow native typing/caret placement
+      if (wasSelected && shapeEl.classList.contains('nb-text-editing') && e.target.closest('.textbox-editable') && !isDragBar) {
+        return;
+      }
+
+      // First tap on an unselected shape/picture/textbox: allow natural vertical scroll, select on clean tap
+      if (!wasSelected) {
+        const tapStartX = e.clientX;
+        const tapStartY = e.clientY;
+        function onFirstShapeTapUp(upEv) {
+          window.removeEventListener('pointerup', onFirstShapeTapUp, true);
+          window.removeEventListener('pointercancel', onFirstShapeTapCancel, true);
+          if (Math.hypot(upEv.clientX - tapStartX, upEv.clientY - tapStartY) < 10) {
+            selectShapeById(shapeData.id);
+            lastMobileTapTargetKey = shapeData.id;
+            lastMobileTapTs = Date.now();
+          }
+        }
+        function onFirstShapeTapCancel() {
+          window.removeEventListener('pointerup', onFirstShapeTapUp, true);
+          window.removeEventListener('pointercancel', onFirstShapeTapCancel, true);
+        }
+        window.addEventListener('pointerup', onFirstShapeTapUp, true);
+        window.addEventListener('pointercancel', onFirstShapeTapCancel, true);
+        return;
+      }
+    }
+
+    const isDirectEditableClick = !touchMode && !!e.target.closest('.textbox-editable');
+    const isDragHandleClick = isDragBar || (!touchMode && !isDirectEditableClick);
 
     selectShapeById(shapeData.id);
-    if (isDragHandleClick) e.preventDefault();
+    if (isDragHandleClick || touchMode) e.preventDefault();
 
     const startPointerX = e.clientX;
     const startPointerY = e.clientY;
@@ -6563,7 +7004,7 @@ function bindShapeInteractions(shapeEl, shapeData) {
       const dx = (moveEvent.clientX - startPointerX) / zoomFactor;
       const dy = (moveEvent.clientY - startPointerY) / zoomFactor;
 
-      // Start dragging: immediately if clicking border/drag-bar, or after moving > 4px if clicking inside text
+      // Start dragging: immediately if clicking desktop border/drag-bar, or after moving > 4px
       if (!isDragging) {
         if (isDragHandleClick || Math.hypot(dx, dy) > 4) {
           isDragging = true;
@@ -6616,8 +7057,20 @@ function bindShapeInteractions(shapeEl, shapeData) {
         upEvent.preventDefault();
         upEvent.stopPropagation();
         scheduleAutoSave();
+      } else if (touchMode && (shapeData.type === 'textbox' || shapeData.type === 'callout')) {
+        const now = Date.now();
+        if (lastMobileTapTargetKey === shapeData.id && (now - lastMobileTapTs) < 360) {
+          lastMobileTapTargetKey = null;
+          lastMobileTapTs = 0;
+          if (!shapeEl.classList.contains('nb-text-editing')) {
+            toggleMobileObjectTextEdit();
+          }
+          return;
+        }
+        lastMobileTapTargetKey = shapeData.id;
+        lastMobileTapTs = now;
       } else if (isDirectEditableClick) {
-        // Normal click without movement: place cursor in editable text to type
+        // Normal desktop click without movement: place cursor in editable text to type
         const editable = shapeEl.querySelector('.textbox-editable');
         if (editable) editable.focus();
       }
@@ -6638,8 +7091,13 @@ function bindShapeInteractions(shapeEl, shapeData) {
       e.preventDefault();
       e.stopPropagation();
       selectShapeById(shapeData.id);
+      const pointerId = e.pointerId;
+      if (rotHandle.setPointerCapture) {
+        try { rotHandle.setPointerCapture(pointerId); } catch (_) {}
+      }
 
       function onRotMove(moveEvent) {
+        moveEvent.preventDefault();
         const rect = shapeEl.getBoundingClientRect();
         const centerX = rect.left + rect.width / 2;
         const centerY = rect.top + rect.height / 2;
@@ -6654,12 +7112,17 @@ function bindShapeInteractions(shapeEl, shapeData) {
       }
 
       function onRotUp() {
-        window.removeEventListener('pointermove', onRotMove);
-        window.removeEventListener('pointerup', onRotUp);
+        window.removeEventListener('pointermove', onRotMove, true);
+        window.removeEventListener('pointerup', onRotUp, true);
+        window.removeEventListener('pointercancel', onRotUp, true);
+        if (rotHandle.releasePointerCapture) {
+          try { rotHandle.releasePointerCapture(pointerId); } catch (_) {}
+        }
       }
 
-      window.addEventListener('pointermove', onRotMove);
-      window.addEventListener('pointerup', onRotUp);
+      window.addEventListener('pointermove', onRotMove, true);
+      window.addEventListener('pointerup', onRotUp, true);
+      window.addEventListener('pointercancel', onRotUp, true);
     });
   }
 
@@ -6672,6 +7135,10 @@ function bindShapeInteractions(shapeEl, shapeData) {
       e.preventDefault();
       e.stopPropagation();
       selectShapeById(shapeData.id);
+      const pointerId = e.pointerId;
+      if (handle.setPointerCapture) {
+        try { handle.setPointerCapture(pointerId); } catch (_) {}
+      }
 
       const corner = handle.getAttribute('data-corner');
       const startX = e.clientX;
@@ -6687,6 +7154,7 @@ function bindShapeInteractions(shapeEl, shapeData) {
         && ['tl', 'tr', 'bl', 'br'].includes(corner);
 
       function onResizeMove(moveEvent) {
+        moveEvent.preventDefault();
         const dx = (moveEvent.clientX - startX) / zoomFactor;
         const dy = (moveEvent.clientY - startY) / zoomFactor;
 
@@ -6751,12 +7219,17 @@ function bindShapeInteractions(shapeEl, shapeData) {
       }
 
       function onResizeUp() {
-        window.removeEventListener('pointermove', onResizeMove);
-        window.removeEventListener('pointerup', onResizeUp);
+        window.removeEventListener('pointermove', onResizeMove, true);
+        window.removeEventListener('pointerup', onResizeUp, true);
+        window.removeEventListener('pointercancel', onResizeUp, true);
+        if (handle.releasePointerCapture) {
+          try { handle.releasePointerCapture(pointerId); } catch (_) {}
+        }
       }
 
-      window.addEventListener('pointermove', onResizeMove);
-      window.addEventListener('pointerup', onResizeUp);
+      window.addEventListener('pointermove', onResizeMove, true);
+      window.addEventListener('pointerup', onResizeUp, true);
+      window.addEventListener('pointercancel', onResizeUp, true);
     });
   });
 }
@@ -6768,6 +7241,11 @@ function bindCropHandles(shapeEl, shapeData) {
       e.preventDefault();
       e.stopPropagation();
 
+      const pointerId = e.pointerId;
+      if (handle.setPointerCapture) {
+        try { handle.setPointerCapture(pointerId); } catch (_) {}
+      }
+
       const corner = handle.getAttribute('data-crop-corner');
       const startX = e.clientX;
       const startY = e.clientY;
@@ -6777,6 +7255,7 @@ function bindCropHandles(shapeEl, shapeData) {
       const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
 
       function onCropMove(ev) {
+        ev.preventDefault();
         const dxPct = ((ev.clientX - startX) / zoomFactor / boxW) * 100;
         const dyPct = ((ev.clientY - startY) / zoomFactor / boxH) * 100;
 
@@ -6808,24 +7287,30 @@ function bindCropHandles(shapeEl, shapeData) {
         }
 
         const c = shapeData.crop;
+        const handleHalf = isTouchMobile(ev) ? 9 : 6;
+        const edgeHalf = isTouchMobile(ev) ? 13 : 6;
+        const edgeCross = isTouchMobile(ev) ? 7 : 4;
         const setPos = (sel, styles) => {
           const h = shapeEl.querySelector(sel);
           if (h) Object.assign(h.style, styles);
         };
-        setPos('.nb-crop-handle.tl', { top: `calc(${c.top}% - 6px)`, left: `calc(${c.left}% - 6px)` });
-        setPos('.nb-crop-handle.tr', { top: `calc(${c.top}% - 6px)`, right: `calc(${c.right}% - 6px)` });
-        setPos('.nb-crop-handle.bl', { bottom: `calc(${c.bottom}% - 6px)`, left: `calc(${c.left}% - 6px)` });
-        setPos('.nb-crop-handle.br', { bottom: `calc(${c.bottom}% - 6px)`, right: `calc(${c.right}% - 6px)` });
-        setPos('.nb-crop-handle.tc', { top: `calc(${c.top}% - 4px)`, left: `calc(${(c.left + (100 - c.right)) / 2}% - 6px)` });
-        setPos('.nb-crop-handle.bc', { bottom: `calc(${c.bottom}% - 4px)`, left: `calc(${(c.left + (100 - c.right)) / 2}% - 6px)` });
-        setPos('.nb-crop-handle.ml', { left: `calc(${c.left}% - 4px)`, top: `calc(${(c.top + (100 - c.bottom)) / 2}% - 6px)` });
-        setPos('.nb-crop-handle.mr', { right: `calc(${c.right}% - 4px)`, top: `calc(${(c.top + (100 - c.bottom)) / 2}% - 6px)` });
+        setPos('.nb-crop-handle.tl', { top: `calc(${c.top}% - ${handleHalf}px)`, left: `calc(${c.left}% - ${handleHalf}px)` });
+        setPos('.nb-crop-handle.tr', { top: `calc(${c.top}% - ${handleHalf}px)`, right: `calc(${c.right}% - ${handleHalf}px)` });
+        setPos('.nb-crop-handle.bl', { bottom: `calc(${c.bottom}% - ${handleHalf}px)`, left: `calc(${c.left}% - ${handleHalf}px)` });
+        setPos('.nb-crop-handle.br', { bottom: `calc(${c.bottom}% - ${handleHalf}px)`, right: `calc(${c.right}% - ${handleHalf}px)` });
+        setPos('.nb-crop-handle.tc', { top: `calc(${c.top}% - ${edgeCross}px)`, left: `calc(${(c.left + (100 - c.right)) / 2}% - ${edgeHalf}px)` });
+        setPos('.nb-crop-handle.bc', { bottom: `calc(${c.bottom}% - ${edgeCross}px)`, left: `calc(${(c.left + (100 - c.right)) / 2}% - ${edgeHalf}px)` });
+        setPos('.nb-crop-handle.ml', { left: `calc(${c.left}% - ${edgeCross}px)`, top: `calc(${(c.top + (100 - c.bottom)) / 2}% - ${edgeHalf}px)` });
+        setPos('.nb-crop-handle.mr', { right: `calc(${c.right}% - ${edgeCross}px)`, top: `calc(${(c.top + (100 - c.bottom)) / 2}% - ${edgeHalf}px)` });
       }
 
       function onCropUp() {
         window.removeEventListener('pointermove', onCropMove, true);
         window.removeEventListener('pointerup', onCropUp, true);
         window.removeEventListener('pointercancel', onCropUp, true);
+        if (handle.releasePointerCapture) {
+          try { handle.releasePointerCapture(pointerId); } catch (_) {}
+        }
         scheduleAutoSave();
       }
 
