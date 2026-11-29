@@ -2463,7 +2463,6 @@ function renderDashboardNotesGrid(notes) {
 
   const renderNoteCard = n => {
     const displayTitle = n.title || extractDashboardAutoTitle(n.content || '');
-    const cleanPreview = (n.content || '').replace(/^<!--GS_SHAPES_JSON:.*?-->/, '').replace(/<[^>]*>/g, '').trim();
     const creatorId = Number(n.created_by || n.author_user_id || 0);
     let permitted = [];
     if (Array.isArray(n.permitted_editors)) permitted = n.permitted_editors.map(Number);
@@ -2483,7 +2482,6 @@ function renderDashboardNotesGrid(notes) {
             </span>
           </h4>
           ${folderName ? `<div style="font-size:11.5px; color:var(--primary); margin-bottom:6px; font-weight:600;">${escapeHtml(folderName)}</div>` : ''}
-          <p style="white-space:pre-wrap;">${escapeHtml(cleanPreview.slice(0, 220))}${cleanPreview.length > 220 ? '…' : ''}</p>
         </div>
         <div onclick="event.stopPropagation();" class="note-card-actions-bar">
           ${n.tags ? `
@@ -4599,7 +4597,6 @@ function renderPersonalNotesGrid(items) {
 
   const renderPersonalCard = n => {
     const displayTitle = n.title || extractDashboardAutoTitle(n.content || '');
-    const cleanPreview = (n.content || '').replace(/^<!--GS_SHAPES_JSON:.*?-->/, '').replace(/<[^>]*>/g, '').trim();
     const fullEditorUrl = `/notebook.html?personal=1${currentGroupId ? '&groupId=' + currentGroupId : ''}&noteId=${n.id}`;
     const folderObj = personalNotebookFolders.find(f => Number(f.id) === Number(n.folder_id));
     const folderName = folderObj ? folderObj.name : 'Uncategorized';
@@ -4616,7 +4613,6 @@ function renderPersonalNotesGrid(items) {
           <h4 style="margin:0 0 8px 0; font-size:1.05rem; font-weight:700; color:var(--foreground);">
             ${escapeHtml(displayTitle)}
           </h4>
-          <p style="white-space:pre-wrap; color:var(--muted-foreground); font-size:0.88rem; line-height:1.5;">${escapeHtml(cleanPreview.slice(0, 180))}${cleanPreview.length > 180 ? '…' : ''}</p>
         </div>
         <div onclick="event.stopPropagation();" class="note-card-actions-bar">
           <span style="font-size:0.75rem; color:var(--muted-foreground);">Private Note</span>
