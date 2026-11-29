@@ -1737,7 +1737,6 @@
     .nb-toolbar-group.ribbon-highlight {
       background: transparent !important;
     }
-    .nb-ribbon-collapse-btn,
     .nb-mobile-object-pill {
       display: none;
     }
@@ -1859,34 +1858,6 @@
         padding: 2px 7px;
         border-radius: 999px;
         background: var(--nb-hover, #e2e8f0);
-      }
-      .nb-ribbon-collapse-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        position: sticky;
-        right: 0;
-        margin-left: 4px;
-        width: 32px;
-        height: 32px;
-        min-height: 32px !important;
-        padding: 0;
-        border: 1px solid var(--nb-border, #cbd5e1);
-        border-radius: 6px;
-        background: var(--nb-surface, #ffffff);
-        color: var(--nb-text-muted, #475569);
-        cursor: pointer;
-        transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
-      }
-      .nb-ribbon-collapse-btn svg {
-        transition: transform 0.2s ease;
-      }
-      #nbMainToolbar.mobile-ribbon-collapsed .nb-ribbon-collapse-btn svg {
-        transform: rotate(180deg);
-      }
-      #nbMainToolbar.mobile-ribbon-collapsed .nb-ribbon-body {
-        display: none !important;
       }
       #nbMainToolbar .nb-ribbon-body {
         flex-wrap: nowrap;
@@ -2556,9 +2527,6 @@
         <button type="button" class="nb-ribbon-tab contextual-tab" id="nbTabShapeFormat" data-ribbon-tab="shape-format" style="display:none;" onclick="switchNotebookRibbonTab('shape-format')">Shape Format</button>
         <button type="button" class="nb-ribbon-tab contextual-tab" id="nbTabPictureFormat" data-ribbon-tab="picture-format" style="display:none;" onclick="switchNotebookRibbonTab('picture-format')">Picture Format</button>
         <span id="nbPrivacyIndicator" style="margin-left:auto; font-size:11px; color:var(--nb-text-subtle, #64748b); font-weight:500;"></span>
-        <button type="button" id="nbRibbonCollapseBtn" class="nb-ribbon-collapse-btn" aria-expanded="true" aria-label="Collapse ribbon toolbar" title="Collapse / Expand Ribbon" onclick="toggleMobileRibbonDrawer()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
-        </button>
       </div>
 
       <div class="nb-ribbon-body">
@@ -2994,7 +2962,14 @@
                 <option value="letter" selected>Letter (8.5 × 11")</option>
                 <option value="a4">A4 (210 × 297 mm)</option>
                 <option value="legal">Legal (8.5 × 14")</option>
+                <option value="custom">Custom size...</option>
               </select>
+              <span id="nbCustomSizeFields" style="display:none; align-items:center; gap:0.4rem;">
+                <input type="number" id="nbCustomPaperW" class="nb-edit-ctrl" min="300" max="2000" step="10" value="850" title="Custom page width (px)" aria-label="Custom page width in pixels" style="width:64px; height:24px;" oninput="applyCustomPaperSize()">
+                <span>&times;</span>
+                <input type="number" id="nbCustomPaperH" class="nb-edit-ctrl" min="300" max="4000" step="10" value="1100" title="Custom page height (px)" aria-label="Custom page height in pixels" style="width:64px; height:24px;" oninput="applyCustomPaperSize()">
+                <span>px</span>
+              </span>
               <label for="nbPageColumns">Columns:</label>
               <select id="nbPageColumns" class="nb-edit-ctrl" onchange="applyPageColumns(this.value)">
                 <option value="1" selected>Single</option>
@@ -3075,9 +3050,6 @@
         <!-- ==================== [VIEW TAB] ==================== -->
         <div class="nb-toolbar-group" data-ribbon-group="view" style="display:none;">
           <div class="nb-ribbon-group-content">
-            <div class="nb-ribbon-row">
-              <button type="button" class="btn-toolbar-fmt" onclick="toggleDesktopSidebar()">&#9776; Toggle Documents &amp; Folders Sidebar</button>
-            </div>
             <div class="nb-ribbon-row">
               <button type="button" class="btn-toolbar-fmt" onclick="setCanvasZoom(100)">100% Zoom</button>
               <button type="button" class="btn-toolbar-fmt" onclick="setCanvasZoom(125)">125%</button>
@@ -3447,21 +3419,6 @@ let currentShapes = [];
 let activeSelectedShapeId = null;
 let activeCroppingPictureId = null;
 let manualTitleInput = null;
-
-function toggleMobileRibbonDrawer(forceExpand) {
-  const toolbar = document.getElementById('nbMainToolbar');
-  const btn = document.getElementById('nbRibbonCollapseBtn');
-  if (!toolbar) return;
-  const shouldCollapse = typeof forceExpand === 'boolean'
-    ? !forceExpand
-    : !toolbar.classList.contains('mobile-ribbon-collapsed');
-  toolbar.classList.toggle('mobile-ribbon-collapsed', shouldCollapse);
-  if (btn) {
-    btn.setAttribute('aria-expanded', String(!shouldCollapse));
-    btn.setAttribute('aria-label', shouldCollapse ? 'Expand ribbon toolbar' : 'Collapse ribbon toolbar');
-    btn.title = shouldCollapse ? 'Expand Ribbon' : 'Collapse Ribbon';
-  }
-}
 
 function switchNotebookRibbonTab(tab) {
   const activeTab = (tab || 'home').toLowerCase();
@@ -5007,9 +4964,24 @@ function applyPageColumns(cols) {
   canvas.classList.toggle('columns-3', String(cols) === '3');
 }
 
+function applyCustomPaperSize() {
+  const canvas = document.getElementById('nbCanvas');
+  if (!canvas) return;
+  const w = Math.max(300, Math.min(2000, parseInt(document.getElementById('nbCustomPaperW')?.value, 10) || 850));
+  const h = Math.max(300, Math.min(4000, parseInt(document.getElementById('nbCustomPaperH')?.value, 10) || 1100));
+  canvas.style.maxWidth = w + 'px';
+  canvas.style.minHeight = h + 'px';
+}
+
 function applyPaperSize(size) {
   const canvas = document.getElementById('nbCanvas');
   if (!canvas) return;
+  const customFields = document.getElementById('nbCustomSizeFields');
+  if (customFields) customFields.style.display = size === 'custom' ? 'inline-flex' : 'none';
+  if (size === 'custom') {
+    applyCustomPaperSize();
+    return;
+  }
   if (size === 'letter') {
     canvas.style.maxWidth = '850px';
     canvas.style.minHeight = '1100px';
