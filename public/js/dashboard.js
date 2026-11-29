@@ -3547,11 +3547,11 @@ function renderAttachmentsHtml(attachments, allThreadImages = []) {
 
       html += `
         <button type="button" class="attachment-image-thumb" onclick="openAttachmentLightbox(this.dataset.url, this.dataset.name, ${clickIdx}, window.__activeThreadImages)" data-url="${fileUrl}" data-name="${fileName}" title="Click to enlarge ${fileName}" aria-label="View ${fileName} in Lightbox">
-          <img src="${fileUrl}" alt="${fileName}" style="width:130px; height:80px; object-fit:cover; display:block;" />
-          <div class="attachment-thumb-caption">
-            <span class="attachment-thumb-name">${fileName}</span>
-            <span class="attachment-thumb-action">🔍 View</span>
-          </div>
+          <img src="${fileUrl}" alt="${fileName}" class="attachment-thumb-preview" />
+          <span class="attachment-thumb-name">${fileName}</span>
+          <span class="attachment-thumb-action" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </span>
         </button>
       `;
     });
@@ -3771,22 +3771,27 @@ async function selectTopic(topicId, title) {
       const canDelete = isLeader || isAuthor;
       const isPinned = Boolean(c.is_pinned);
 
+      const pinSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="${isPinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>`;
+
       return `
-        <div class="chat-message" id="comment-item-${c.id}" style="position:relative; display:flex; gap:12px; padding:12px; border-radius:10px; margin-bottom:12px; background:var(--muted, #f8fafc); border:1px solid ${isPinned ? 'rgba(245, 158, 11, 0.45)' : 'var(--border)'}; transition:background 0.2s ease;">
+        <div class="chat-message ${isPinned ? 'is-pinned-comment' : ''}" id="comment-item-${c.id}" style="position:relative; display:flex; gap:12px; padding:12px; border-radius:10px; margin-bottom:10px; background:var(--muted, #f8fafc); border:1px solid var(--border); transition:background 0.2s ease;">
           <div class="chat-avatar" style="width:36px; height:36px; border-radius:50%; background:var(--primary, #4f46e5); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:13px; flex-shrink:0; cursor:${isAuthor ? 'default' : 'pointer'};" ${!isAuthor ? `onclick="openDirectMessageDrawer(${c.user_id}, '${escapeHtml(c.user_name).replace(/'/g, "\\'")}', '${escapeHtml(c.user_initials || 'GS')}')"` : ''} title="${isAuthor ? '' : `Direct message ${escapeHtml(c.user_name)}`}">
             ${escapeHtml(c.user_initials || 'GS')}
           </div>
           <div class="chat-content" style="flex:1; min-width:0;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-              <h4 style="margin:0 0 4px 0; font-size:13px; font-weight:600; color:var(--text); cursor:${isAuthor ? 'default' : 'pointer'};" ${!isAuthor ? `onclick="openDirectMessageDrawer(${c.user_id}, '${escapeHtml(c.user_name).replace(/'/g, "\\'")}', '${escapeHtml(c.user_initials || 'GS')}')"` : ''}>${escapeHtml(c.user_name)}</h4>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                <h4 style="margin:0; font-size:13px; font-weight:600; color:var(--text); cursor:${isAuthor ? 'default' : 'pointer'};" ${!isAuthor ? `onclick="openDirectMessageDrawer(${c.user_id}, '${escapeHtml(c.user_name).replace(/'/g, "\\'")}', '${escapeHtml(c.user_initials || 'GS')}')"` : ''}>${escapeHtml(c.user_name)}</h4>
+                ${isPinned ? `<span style="display:inline-flex; align-items:center; gap:3px; font-size:11px; color:var(--muted-foreground); font-weight:600; background:var(--card); border:1px solid var(--border); padding:1px 7px; border-radius:999px;">Pinned</span>` : ''}
+              </div>
               <div style="display:flex; align-items:center; gap:4px;">
                 ${canPin ? `
-                  <button type="button" class="comment-pin-btn" onclick="togglePinDiscussionComment(${c.id}, event)" title="${isPinned ? 'Unpin comment' : 'Pin comment'}" style="background:none; border:none; color:${isPinned ? 'var(--warning, #f59e0b)' : 'var(--gray)'}; font-size:13px; cursor:pointer; padding:2px 6px; border-radius:4px; opacity:${isPinned ? '1' : '0.7'}; transition:all 0.15s ease; display:inline-flex; align-items:center; justify-content:center;">
-                    📌
+                  <button type="button" class="comment-pin-btn" onclick="togglePinDiscussionComment(${c.id}, event)" title="${isPinned ? 'Unpin comment' : 'Pin comment'}" style="background:none; border:none; color:${isPinned ? 'var(--primary, #2e5bff)' : 'var(--gray)'}; cursor:pointer; padding:4px 6px; border-radius:4px; opacity:${isPinned ? '0.95' : '0.6'}; transition:all 0.15s ease; display:inline-flex; align-items:center; justify-content:center;">
+                    ${pinSvg}
                   </button>
                 ` : (isPinned ? `
-                  <span class="comment-pin-badge" title="Pinned in Thread" style="font-size:12px; opacity:0.8; padding:2px 4px; display:inline-flex; align-items:center; color:var(--warning, #f59e0b);">
-                    📌
+                  <span class="comment-pin-badge" title="Pinned in Thread" style="opacity:0.75; padding:2px 4px; display:inline-flex; align-items:center; color:var(--muted-foreground);">
+                    ${pinSvg}
                   </span>
                 ` : '')}
                 ${canDelete ? `
@@ -3796,7 +3801,6 @@ async function selectTopic(topicId, title) {
                 ` : ''}
               </div>
             </div>
-            ${isPinned ? `<div style="display:inline-flex; align-items:center; gap:4px; font-size:11px; color:var(--warning, #f59e0b); font-weight:600; margin-bottom:4px;">📌 Pinned in Thread</div>` : ''}
             ${c.content ? `<p style="margin:0 0 4px 0; font-size:13px; color:var(--text); line-height:1.5; word-break:break-word;">${handleTag}${typeof window.highlightMentions === 'function' ? window.highlightMentions(c.content) : escapeHtml(c.content)}</p>` : ''}
             ${renderAttachmentsHtml(c.attachments, threadImages)}
             <div style="display:flex; align-items:center; gap:10px; margin-top:4px;">

@@ -327,18 +327,18 @@
         </div>
 
         <div class="dashboard-panel" id="topicChatPanel">
-          <div class="panel-header" style="border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
-              <div>
+          <div class="panel-header" style="display:flex; flex-direction:column; align-items:stretch; gap:10px; border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+              <div style="min-width:0; flex:1;">
                 <h3 id="activeTopicTitle" style="margin:0 0 4px 0;">Select a Topic</h3>
                 <div id="activeTopicMeta" style="font-size:12px; color:var(--gray);"></div>
               </div>
-              <button type="button" id="topicPinTrayToggleBtn" class="btn-outline btn-sm" style="display:none; align-items:center;" onclick="toggleTopicPinnedTray()" title="Toggle pinned comments in this thread">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H8l2 6H7l5 12 5-12h-3l2-6z"/></svg>
+              <button type="button" id="topicPinTrayToggleBtn" class="btn-outline btn-sm" style="display:none; align-items:center; gap:5px; white-space:nowrap; flex-shrink:0;" onclick="toggleTopicPinnedTray()" title="Toggle pinned comments in this thread">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
                 <span id="topicPinnedCount">0 Pinned</span>
               </button>
             </div>
-            <div id="activeTopicAttachments" style="margin-top:8px;"></div>
+            <div id="activeTopicAttachments"></div>
             <!-- Expandable Topic Pinned Comments Tray -->
             <div id="topicPinnedTray" class="chat-pinned-tray" style="display:none; margin-top:10px;">
               <div class="pinned-tray-header">
