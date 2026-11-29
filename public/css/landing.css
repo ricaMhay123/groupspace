@@ -1157,6 +1157,75 @@ html.dark .landing-header {
   border-bottom-color: rgba(51, 65, 85, 0.7);
 }
 
+.dark .memo-card h4,
+html.dark .memo-card h4 {
+  color: #0f172a !important;
+}
+
+.dark .memo-card p,
+html.dark .memo-card p {
+  color: #334155 !important;
+}
+
+.dark .memo-card-kraft .memo-badge,
+html.dark .memo-card-kraft .memo-badge { color: #334155 !important; }
+.dark .memo-card-yellow .memo-badge,
+html.dark .memo-card-yellow .memo-badge { color: #1d4ed8 !important; }
+.dark .memo-card-pink .memo-badge,
+html.dark .memo-card-pink .memo-badge { color: #0f172a !important; }
+
+.dark .receipt-head,
+html.dark .receipt-head {
+  border-bottom-color: #475569;
+}
+
+.dark .receipt-head p,
+html.dark .receipt-head p {
+  color: #94a3b8 !important;
+}
+
+.dark .receipt-row,
+html.dark .receipt-row {
+  color: #e2e8f0 !important;
+}
+
+.dark .receipt-divider,
+html.dark .receipt-divider {
+  border-top-color: #475569;
+}
+
+.dark .receipt-total-row,
+html.dark .receipt-total-row {
+  color: #34d399 !important;
+}
+
+.dark .landing-nav-link,
+html.dark .landing-nav-link {
+  color: #cbd5e1;
+}
+
+.dark .landing-nav-link:hover,
+html.dark .landing-nav-link:hover {
+  color: #ffffff;
+  background: rgba(59, 130, 246, 0.16);
+}
+
+.dark .hamburger-btn,
+html.dark .hamburger-btn {
+  color: #f8fafc;
+}
+
+.dark .mobile-menu,
+html.dark .mobile-menu {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+.dark .mobile-menu a,
+html.dark .mobile-menu a {
+  color: #e2e8f0;
+}
+
 .dark .logo-text,
 html.dark .logo-text,
 .dark .hero-heading,
@@ -1171,8 +1240,6 @@ html.dark .showcase-card-title,
 html.dark .desk-section-title,
 .dark .phase-item h4,
 html.dark .phase-item h4,
-.dark .memo-card h4,
-html.dark .memo-card h4,
 .dark .receipt-head h4,
 html.dark .receipt-head h4 {
   color: #ffffff !important;

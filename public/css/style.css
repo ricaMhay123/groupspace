@@ -2442,6 +2442,19 @@ h1, h2, h3, h4, h5, h6 {
   color: #0f172a !important;
 }
 
+.dark .btn-outline-secondary,
+html.dark .btn-outline-secondary {
+  color: var(--foreground) !important;
+  border-color: var(--border) !important;
+  background-color: var(--card) !important;
+}
+
+.dark .btn-outline-secondary:hover,
+html.dark .btn-outline-secondary:hover {
+  background-color: var(--muted) !important;
+  color: var(--foreground) !important;
+}
+
 @media (min-width: 992px) {
   .border-start-lg {
     border-left: 1px solid var(--border) !important;
@@ -3931,6 +3944,12 @@ body {
 .dark .doc-word {
   background: rgba(37, 99, 235, 0.25);
   color: #93c5fd;
+}
+
+.dark .doc-txt,
+.dark .doc-generic {
+  background: var(--muted);
+  color: var(--foreground);
 }
 
 .dark .doc-txt {
@@ -5788,6 +5807,13 @@ html.dark .note-perm-badge.is-readonly {
   font-size: 15px;
   border-radius: 6px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+}
+
+.dark .notebook-editor-sheet,
+html.dark .notebook-editor-sheet {
+  background-color: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
 }
 
 /* Ensure paragraphs and imported elements stay left-aligned and spaced */

@@ -3505,7 +3505,7 @@ function renderTopicAttachmentsPreview() {
   }
   if (!container) return;
   container.innerHTML = pendingTopicAttachments.map((att, idx) => `
-    <div style="display:inline-flex; align-items:center; gap:6px; padding:3px 8px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:12px; font-size:11px;">
+    <div style="display:inline-flex; align-items:center; gap:6px; padding:3px 8px; background:var(--muted); color:var(--foreground); border:1px solid var(--border); border-radius:12px; font-size:11px;">
       <span style="max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📎 ${escapeHtml(att.file_name)}</span>
       <button type="button" onclick="removePendingTopicAttachment(${idx})" style="background:none; border:none; cursor:pointer; color:#ef4444; font-size:11px; padding:0 2px;">✕</button>
     </div>
@@ -3540,7 +3540,7 @@ function renderCommentAttachmentsPreview() {
   const container = document.getElementById('commentAttachmentsPreview');
   if (!container) return;
   container.innerHTML = pendingCommentAttachments.map((att, idx) => `
-    <div style="display:inline-flex; align-items:center; gap:6px; padding:3px 8px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:12px; font-size:11px;">
+    <div style="display:inline-flex; align-items:center; gap:6px; padding:3px 8px; background:var(--muted); color:var(--foreground); border:1px solid var(--border); border-radius:12px; font-size:11px;">
       <span style="max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📎 ${escapeHtml(att.file_name)}</span>
       <button type="button" onclick="removePendingCommentAttachment(${idx})" style="background:none; border:none; cursor:pointer; color:#ef4444; font-size:11px; padding:0 2px;">✕</button>
     </div>

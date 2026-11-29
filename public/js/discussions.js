@@ -539,11 +539,11 @@
     items.forEach((item, idx) => {
       if (trigger.type === '#' && item.type === 'page' && !shownPagesHeader) {
         shownPagesHeader = true;
-        html += `<div class="mention-category-label" style="padding:4px 12px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#64748b; background:#f8fafc; border-top:1px solid #f1f5f9;">Category 1 — #NB Pages (Root)</div>`;
+        html += `<div class="mention-category-label" style="padding:4px 12px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted-foreground); background:var(--muted); border-top:1px solid var(--border);">Category 1 — #NB Pages (Root)</div>`;
       }
       if (trigger.type === '#' && item.type === 'folder' && !shownFoldersHeader) {
         shownFoldersHeader = true;
-        html += `<div class="mention-category-label" style="padding:4px 12px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#64748b; background:#f8fafc; border-top:1px solid #f1f5f9;">Category 2 — #NB Folders (Hover or Click to Expand)</div>`;
+        html += `<div class="mention-category-label" style="padding:4px 12px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted-foreground); background:var(--muted); border-top:1px solid var(--border);">Category 2 — #NB Folders (Hover or Click to Expand)</div>`;
       }
       if (item.type === 'user') {
         html += `
@@ -562,7 +562,7 @@
             </span>
             <span class="mention-item-tag">#NB Folder ▾</span>
           </div>
-          <div class="mention-folder-accordion" id="mention-folder-acc-${item.id}" style="display:none; padding-left:18px; background:#f8fafc; border-bottom:1px solid #e2e8f0;"></div>
+          <div class="mention-folder-accordion" id="mention-folder-acc-${item.id}" style="display:none; padding-left:18px; background:var(--muted); border-bottom:1px solid var(--border);"></div>
         `;
       } else if (item.type === 'page') {
         html += `
@@ -649,7 +649,7 @@
     if (!groupId) return;
     accEl.setAttribute('data-loaded', 'true');
     accEl.style.display = 'block';
-    accEl.innerHTML = '<div style="padding:6px 10px; font-size:11px; color:#64748b;">Loading sub-pages...</div>';
+    accEl.innerHTML = '<div style="padding:6px 10px; font-size:11px; color:var(--muted-foreground);">Loading sub-pages...</div>';
     let subPages = folderSubPagesCache.get(String(folderItem.id));
     if (!subPages) {
       try {
@@ -667,7 +667,7 @@
     `;
     subPages.forEach(sp => {
       accHtml += `
-        <div class="mention-sub-item" data-sub-type="page" data-sub-name="${escapeHtml(sp.title)}" style="display:flex; align-items:center; gap:8px; padding:6px 10px; font-size:12px; cursor:pointer; color:#0f172a;">
+        <div class="mention-sub-item" data-sub-type="page" data-sub-name="${escapeHtml(sp.title)}" style="display:flex; align-items:center; gap:8px; padding:6px 10px; font-size:12px; cursor:pointer; color:var(--foreground);">
           <span>📄 #Page: ${escapeHtml(sp.title)}</span>
         </div>
       `;
