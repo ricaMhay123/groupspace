@@ -367,7 +367,7 @@ function handlePrimaryAction(e) {
   else if (currentTab === 'expenses') openModal('createExpenseModal');
   else if (currentTab === 'discussions') openModal('createTopicModal');
   else if (currentTab === 'personal') {
-    if (personalSubTab === 'NOTE') togglePersonalQuickCapture();
+    if (personalSubTab === 'NOTE') openCreateNoteModal('personal');
     else openPersonalAddModal();
   }
 }
@@ -677,18 +677,18 @@ function renderLeaderHomespace(container, pendingTasks, members, activities, cur
     const roleLabel = m.role === 'co_leader' ? 'Co-Leader' : (m.role === 'leader' ? 'Leader' : 'Member');
 
     return `
-      <li style="display:flex; justify-content:space-between; align-items:center; padding:10px 4px; border-bottom:1px solid var(--border); gap:12px;">
-        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+      <li class="hs-roster-item">
+        <div class="hs-roster-info">
           ${renderRosterAvatarHtml(m)}
-          <div style="min-width:0;">
+          <div style="min-width:0; flex:1;">
             <div style="font-weight:600; font-size:13px; color:var(--foreground); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
               ${escapeHtml(m.full_name)} ${isSelf ? '<span style="font-size:11px; color:var(--muted-foreground); font-weight:normal;">(You)</span>' : ''}
             </div>
-            <div style="color:var(--muted-foreground); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(m.email)}</div>
+            <div style="color:var(--muted-foreground); font-size:11.5px; word-break:break-word;">${escapeHtml(m.email)}</div>
             ${renderMemberStatusHtml(m)}
           </div>
         </div>
-        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+        <div class="hs-roster-actions">
           ${isSelf ? `
             <span class="status online" style="font-size:11px; font-weight:700;">${roleLabel}</span>
           ` : isPrimaryLeader ? `
@@ -2023,17 +2023,35 @@ async function deleteDashboardFolder(folderId, e) {
   }
 }
 
-function openCreateNoteModal() {
+let createNoteModalMode = 'group';
+
+function openCreateNoteModal(mode = 'group') {
+  createNoteModalMode = mode === 'personal' ? 'personal' : 'group';
   // Ensure the creation modal is clean without any injected toolbars
   const rogueToolbars = document.querySelectorAll('#createNoteModal .notebook-rich-toolbar, #createNoteModal #notebookToolbarContainer');
   rogueToolbars.forEach(el => el.remove());
 
-  populateNoteFolderSelect();
-  const select = document.getElementById('noteFolderSelect');
-  if (select && activeDashboardFolderFilter !== 'ALL' && activeDashboardFolderFilter !== 'ROOT') {
-    select.value = String(activeDashboardFolderFilter);
+  const modalTitle = document.getElementById('createNoteModalTitle');
+  const titleLabel = document.getElementById('createNoteTitleLabel');
+  const titleInput = document.getElementById('noteTitle');
+  if (titleInput) titleInput.value = '';
+
+  if (createNoteModalMode === 'personal') {
+    if (modalTitle) modalTitle.textContent = 'New Private Note';
+    if (titleLabel) titleLabel.textContent = 'Note Title *';
+    if (titleInput) titleInput.placeholder = 'Enter private note title...';
+  } else {
+    if (modalTitle) modalTitle.textContent = 'New Document';
+    if (titleLabel) titleLabel.textContent = 'Document Title *';
+    if (titleInput) titleInput.placeholder = 'Enter document title (e.g. Project Architecture)...';
+    populateNoteFolderSelect();
+    const select = document.getElementById('noteFolderSelect');
+    if (select && activeDashboardFolderFilter !== 'ALL' && activeDashboardFolderFilter !== 'ROOT') {
+      select.value = String(activeDashboardFolderFilter);
+    }
   }
   openModal('createNoteModal');
+  if (titleInput) setTimeout(() => titleInput.focus(), 60);
 }
 
 async function parseUploadedDocument(file) {
@@ -2522,6 +2540,36 @@ async function handleCreateNoteChoice(choice, e) {
   }
 
   try {
+    if (createNoteModalMode === 'personal') {
+      const personalFolderId = (typeof activePersonalFolderFilter !== 'undefined' && activePersonalFolderFilter !== 'ALL' && activePersonalFolderFilter !== 'ROOT')
+        ? Number(activePersonalFolderFilter)
+        : null;
+      const res = await apiFetch('/api/personal', {
+        method: 'POST',
+        body: JSON.stringify({
+          type: 'NOTE',
+          title,
+          content: '',
+          folder_id: personalFolderId,
+          is_private: true
+        })
+      });
+
+      closeModal('createNoteModal');
+      const form = document.getElementById('createNoteForm');
+      if (form) form.reset();
+
+      const newNoteId = res && res.data ? res.data.id : null;
+      if (choice === 'save' || !newNoteId) {
+        showToast(`Private note "${title}" saved to library!`, 'success');
+        await loadPersonalItems();
+      } else {
+        showToast(`Private note "${title}" created! Opening editor...`, 'success');
+        window.location.href = `/notebook.html?personal=1${currentGroupId ? '&groupId=' + currentGroupId : ''}&noteId=${newNoteId}`;
+      }
+      return;
+    }
+
     const res = await apiFetch(`/api/groups/${currentGroupId}/notes`, {
       method: 'POST',
       body: JSON.stringify({ title, content, tags, isPinned, folderId })
@@ -4384,27 +4432,12 @@ async function handlePersonalImportDocument(event) {
 }
 
 function togglePersonalQuickCapture(forceState) {
-  const drawer = document.getElementById('personalQuickCaptureDrawer');
-  const primaryBtn = document.getElementById('primaryActionBtn');
-  if (!drawer) return;
-
-  const shouldOpen = (typeof forceState === 'boolean') ? forceState : (drawer.style.display === 'none' || !drawer.style.display);
-  if (shouldOpen) {
-    drawer.style.display = 'block';
-    if (primaryBtn && currentTab === 'personal' && personalSubTab === 'NOTE') {
-      primaryBtn.textContent = '✕ Close Drawer';
-    }
-    ensurePersonalNotebookToolbars();
-    const titleInput = document.getElementById('personalNotebookTitleInput');
-    if (titleInput) {
-      setTimeout(() => titleInput.focus(), 100);
-    }
-  } else {
-    drawer.style.display = 'none';
-    if (primaryBtn && currentTab === 'personal' && personalSubTab === 'NOTE') {
-      primaryBtn.textContent = '+ New Note';
-    }
+  if (forceState === false) {
+    const drawer = document.getElementById('personalQuickCaptureDrawer');
+    if (drawer) drawer.style.display = 'none';
+    return;
   }
+  openCreateNoteModal('personal');
 }
 
 async function saveInlinePersonalNotebookPage(e) {
