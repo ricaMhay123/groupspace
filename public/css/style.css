@@ -3156,6 +3156,62 @@ body {
     min-height: 44px;
   }
 
+  /* Mobile-only refinements for Expense Ledger & Personal Space */
+  #tab-expenses,
+  #tab-personal {
+    padding: 10px 12px 20px !important;
+  }
+
+  #tab-expenses .expense-summary-grid {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  #tab-expenses .summary-stat-box,
+  #tab-expenses .dashboard-panel,
+  #tab-personal .dashboard-panel {
+    padding: 12px !important;
+    margin-bottom: 12px;
+  }
+
+  #tab-expenses .panel-header,
+  #tab-personal .panel-header,
+  #tab-personal > div:first-child {
+    margin-bottom: 10px !important;
+    gap: 8px !important;
+  }
+
+  #tab-expenses .settlement-card {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  #tab-personal .personal-tabs {
+    margin-bottom: 12px;
+    padding: 4px;
+    gap: 4px;
+  }
+
+  #headerSettleUpBtn,
+  #tab-expenses .btn-outline,
+  #tab-expenses .btn-sm,
+  #tab-expenses .btn-settle-action,
+  #tab-expenses .btn-table-action-delete,
+  #tab-personal .btn-outline,
+  #tab-personal .btn-sm,
+  #tab-personal .personal-tab,
+  #tab-personal .personal-tab-btn {
+    padding: 6px 10px !important;
+    font-size: 0.8125rem !important;
+    min-height: 36px !important;
+    white-space: nowrap !important;
+    gap: 4px;
+  }
+
+  #tab-expenses .expense-top-actions {
+    gap: 6px !important;
+  }
+
   /* Top ambient animations remain 100% viewport width without horizontal scrollbars */
   .hero-section,
   .hero-blob,

@@ -373,7 +373,7 @@
 
     <!-- TAB 6: PERSONAL SPACE -->
     <section id="tab-personal" class="tab-view" style="display:none;">
-      <div style="margin-bottom:20px;">
+      <div id="personalSpaceIntroBanner" style="margin-bottom:20px;">
         <h2>Your Isolated Space</h2>
         <p style="color:var(--muted-foreground); margin-top:4px;">Your personal sanctuary. Everything saved here is strictly confidential and visible only to your account.</p>
       </div>
@@ -526,10 +526,24 @@
         </select>
       </div>
       <div class="form-group" id="taskAssigneeGroup">
-        <label>Assign To Member</label>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <label style="margin:0;">Assign To Member(s)</label>
+          <span id="taskAssigneeCountBadge" style="font-size:11px; font-weight:600; color:var(--muted-foreground);">Unassigned</span>
+        </div>
         <select id="taskAssignee" class="form-control">
           <option value="">Unassigned</option>
         </select>
+        <div id="taskAssigneePicker" style="display:none; border:1px solid var(--border); border-radius:10px; background:var(--muted); padding:8px 10px;">
+          <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700; cursor:pointer; padding:4px 2px 8px; border-bottom:1px solid var(--border); margin-bottom:6px;">
+            <input type="checkbox" id="taskAssignAllChk" onchange="toggleAllTaskAssignees(this.checked)" style="width:16px; height:16px; cursor:pointer;">
+            <span>All Members</span>
+          </label>
+          <div id="taskAssigneeChecklist" style="max-height:132px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+        <label id="taskSeparatePerMemberWrap" style="display:none; align-items:center; gap:8px; font-size:12px; font-weight:600; color:var(--foreground); margin-top:8px; cursor:pointer;">
+          <input type="checkbox" id="taskSeparatePerMember" style="width:15px; height:15px; cursor:pointer;">
+          <span>Create separate task per member</span>
+        </label>
         <div id="taskAssigneeNote" style="display:none; font-size:11px; color:var(--gray); margin-top:4px;">
           Members create tasks for themselves (submits to Leader Pending Approval queue).
         </div>

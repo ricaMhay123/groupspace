@@ -237,25 +237,88 @@ function copyJoinCode() {
   showToast(`Invite code ${currentGroupDetails.join_code} copied to clipboard!`, 'success');
 }
 
+function renderTaskAssigneeChecklist(members) {
+  const checklist = document.getElementById('taskAssigneeChecklist');
+  const allChk = document.getElementById('taskAssignAllChk');
+  if (allChk) allChk.checked = false;
+  if (!checklist) return;
+
+  checklist.innerHTML = (members || []).map(m => `
+    <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; cursor:pointer; margin:0; padding:2px 0;">
+      <input type="checkbox" class="task-assignee-chk" value="${m.user_id}" onchange="syncTaskAssigneeSelection()" style="width:15px; height:15px; cursor:pointer;">
+      <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(m.full_name)} <span style="color:var(--muted-foreground); font-size:11px;">(${escapeHtml(m.role)})</span></span>
+    </label>
+  `).join('');
+  syncTaskAssigneeSelection();
+}
+
+function toggleAllTaskAssignees(checked) {
+  document.querySelectorAll('.task-assignee-chk').forEach(chk => {
+    chk.checked = Boolean(checked);
+  });
+  syncTaskAssigneeSelection();
+}
+
+function syncTaskAssigneeSelection() {
+  const chks = Array.from(document.querySelectorAll('.task-assignee-chk'));
+  const selected = chks.filter(c => c.checked);
+  const allChk = document.getElementById('taskAssignAllChk');
+  const badge = document.getElementById('taskAssigneeCountBadge');
+  const separateWrap = document.getElementById('taskSeparatePerMemberWrap');
+  const separateChk = document.getElementById('taskSeparatePerMember');
+  const taskAssignee = document.getElementById('taskAssignee');
+
+  const allSelected = chks.length > 0 && selected.length === chks.length;
+  if (allChk) allChk.checked = allSelected;
+
+  if (badge) {
+    if (selected.length === 0) badge.textContent = 'Unassigned';
+    else if (allSelected) badge.textContent = `All Members (${selected.length})`;
+    else badge.textContent = `${selected.length} selected`;
+  }
+
+  if (separateWrap) {
+    const showSeparate = selected.length > 1;
+    separateWrap.style.display = showSeparate ? 'flex' : 'none';
+    if (!showSeparate && separateChk) separateChk.checked = false;
+  }
+
+  if (taskAssignee && !taskAssignee.disabled) {
+    taskAssignee.value = selected[0] ? selected[0].value : '';
+  }
+}
+
+window.toggleAllTaskAssignees = toggleAllTaskAssignees;
+window.syncTaskAssigneeSelection = syncTaskAssigneeSelection;
+
 function populateMemberDropdowns(members) {
   const taskAssignee = document.getElementById('taskAssignee');
+  const taskPicker = document.getElementById('taskAssigneePicker');
+  const countBadge = document.getElementById('taskAssigneeCountBadge');
   const expPaidBy = document.getElementById('expPaidBy');
   const taskNote = document.getElementById('taskAssigneeNote');
 
   if (taskAssignee) {
     const isLeader = currentGroupDetails && (currentGroupDetails.role === 'leader' || currentGroupDetails.role === 'co_leader');
     if (!isLeader && currentUser) {
+      taskAssignee.style.display = 'block';
       taskAssignee.innerHTML = `<option value="${currentUser.id}" selected>${escapeHtml(currentUser.full_name || 'Myself')} (You - Self-Assigned)</option>`;
       taskAssignee.disabled = true;
       taskAssignee.title = 'Members can only create tasks for themselves (submits to Leader Pending Approval queue).';
+      if (taskPicker) taskPicker.style.display = 'none';
+      if (countBadge) countBadge.style.display = 'none';
       if (taskNote) taskNote.style.display = 'block';
     } else {
+      taskAssignee.style.display = 'none';
       taskAssignee.disabled = false;
-      taskAssignee.title = 'Assign to a team member or leave unassigned';
+      taskAssignee.title = 'Assign to one or more team members, or leave unassigned';
       if (taskNote) taskNote.style.display = 'none';
+      if (taskPicker) taskPicker.style.display = 'block';
+      if (countBadge) countBadge.style.display = 'inline';
       taskAssignee.innerHTML = '<option value="">Unassigned</option>' + members.map(m => `
         <option value="${m.user_id}">${escapeHtml(m.full_name)} (${m.role})</option>
       `).join('');
+      renderTaskAssigneeChecklist(members);
     }
   }
 
@@ -270,18 +333,30 @@ function populateMemberDropdowns(members) {
 function openCreateTaskModal(e = null) {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
   const taskAssignee = document.getElementById('taskAssignee');
+  const taskPicker = document.getElementById('taskAssigneePicker');
+  const countBadge = document.getElementById('taskAssigneeCountBadge');
   const taskNote = document.getElementById('taskAssigneeNote');
+  const separateChk = document.getElementById('taskSeparatePerMember');
+  if (separateChk) separateChk.checked = false;
   const isLeader = currentGroupDetails && (currentGroupDetails.role === 'leader' || currentGroupDetails.role === 'co_leader');
 
   if (taskAssignee) {
     if (!isLeader && currentUser) {
+      taskAssignee.style.display = 'block';
       taskAssignee.innerHTML = `<option value="${currentUser.id}" selected>${escapeHtml(currentUser.full_name || 'Myself')} (You - Self-Assigned)</option>`;
       taskAssignee.disabled = true;
       taskAssignee.title = 'Members can only create tasks for themselves (submits to Leader Pending Approval queue).';
+      if (taskPicker) taskPicker.style.display = 'none';
+      if (countBadge) countBadge.style.display = 'none';
       if (taskNote) taskNote.style.display = 'block';
     } else {
+      taskAssignee.style.display = 'none';
       taskAssignee.disabled = false;
+      if (taskPicker) taskPicker.style.display = 'block';
+      if (countBadge) countBadge.style.display = 'inline';
       if (taskNote) taskNote.style.display = 'none';
+      const members = (currentGroupDetails && Array.isArray(currentGroupDetails.members)) ? currentGroupDetails.members : [];
+      renderTaskAssigneeChecklist(members);
     }
   }
   openModal('createTaskModal');
@@ -1756,7 +1831,12 @@ function createDefaultKanbanCard(task) {
   const assigneeEl = document.createElement('div');
   assigneeEl.className = 'kanban-card-assignee';
   assigneeEl.style.cssText = 'font-size:0.8rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.2;';
-  assigneeEl.textContent = task.assignee_name ? task.assignee_name : 'Unassigned';
+  const assigneesList = Array.isArray(task.assignees) ? task.assignees : [];
+  if (assigneesList.length > 1) {
+    assigneeEl.textContent = assigneesList.map(a => a.full_name).join(', ');
+  } else {
+    assigneeEl.textContent = task.assignee_name ? task.assignee_name : 'Unassigned';
+  }
 
   card.appendChild(titleEl);
   card.appendChild(assigneeEl);
@@ -1779,10 +1859,13 @@ async function handleCreateTask(e) {
   const priority = document.getElementById('taskPriority').value;
   const isLeader = currentGroupDetails && (currentGroupDetails.role === 'leader' || currentGroupDetails.role === 'co_leader');
   
-  // Force member task assignment to themselves
-  const assignedToUserId = isLeader
-    ? document.getElementById('taskAssignee').value
-    : (currentUser ? currentUser.id : document.getElementById('taskAssignee').value);
+  // Force member task assignment to themselves; Leaders can select 0, 1, multiple, or all members
+  const selectedIds = isLeader
+    ? Array.from(document.querySelectorAll('.task-assignee-chk:checked')).map(c => Number(c.value)).filter(Boolean)
+    : (currentUser ? [Number(currentUser.id)] : []);
+  const assignAll = isLeader && Boolean(document.getElementById('taskAssignAllChk')?.checked);
+  const separatePerMember = isLeader && selectedIds.length > 1 && Boolean(document.getElementById('taskSeparatePerMember')?.checked);
+  const assignedToUserId = selectedIds[0] || (isLeader ? document.getElementById('taskAssignee')?.value : (currentUser ? currentUser.id : ''));
 
   const estimatedDueDate = document.getElementById('taskDueDate') ? document.getElementById('taskDueDate').value : '';
 
@@ -1817,6 +1900,9 @@ async function handleCreateTask(e) {
         description,
         priority,
         assignedToUserId,
+        assignedToUserIds: selectedIds,
+        assignAll,
+        separatePerMember,
         estimated_due_date: estimatedDueDate,
         dueDate: estimatedDueDate
       })
@@ -1825,7 +1911,7 @@ async function handleCreateTask(e) {
     document.getElementById('createTaskForm').reset();
     const successMsg = !isLeader
       ? 'Task created and submitted for Leader Approval!'
-      : 'Task added to board!';
+      : (separatePerMember ? `Created ${selectedIds.length} individual tasks!` : 'Task added to board!');
     showToast(successMsg, 'success');
     loadTasks();
     if (typeof calendarInstance !== 'undefined' && calendarInstance) {
@@ -4578,6 +4664,11 @@ async function loadPersonalItems(searchQuery = '') {
     const qParam = searchQuery ? `&search=${encodeURIComponent(searchQuery)}` : '';
     const res = await apiFetch(`/api/personal?type=${personalSubTab}${qParam}`);
     const items = res.data || [];
+    const introBanner = document.getElementById('personalSpaceIntroBanner');
+    if (introBanner && !searchQuery) {
+      const hasFolders = personalSubTab === 'NOTE' && Array.isArray(personalNotebookFolders) && personalNotebookFolders.length > 0;
+      introBanner.style.display = (items.length > 0 || hasFolders) ? 'none' : '';
+    }
     const container = document.getElementById('personalItemsContainer');
     if (!container) return;
 
