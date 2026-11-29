@@ -1853,7 +1853,13 @@ body.dashboard-page {
   color: #38bdf8;
 }
 
-
+.settlement-arrow-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+  padding: 0 4px;
+}
 
 .settlement-owes-label {
   font-size: 0.78rem;
@@ -1897,7 +1903,10 @@ body.dashboard-page {
   color: #f87171;
 }
 
-
+.settlement-amount {
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   color: var(--foreground);
 }
@@ -1921,13 +1930,13 @@ body.dashboard-page {
 }
 
 .btn-settle-action:hover {
-  opacity: 0.9;
+  opacity: 0.92;
   transform: translateY(-1px);
 }
 
 .dark .btn-settle-action {
-  background: var(--primary, #3b82f6);
-  color: #ffffff;
+  background: var(--primary, #3b82f6) !important;
+  color: #ffffff !important;
 }
 
 .dark .settlement-card {
@@ -1940,7 +1949,17 @@ body.dashboard-page {
 }
 
 /* ─── Expenses Table ─── */
-
+.expense-cat-badge {
+  padding: 3px 10px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-block;
+}
 
 .expense-cat-badge.ledger-badge-expense {
   background: rgba(37, 99, 235, 0.1);
