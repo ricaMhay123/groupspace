@@ -14,12 +14,34 @@
  * Resolves current user and task context for role-based actions.
  * Evaluates currentUser.id, task.assigned_to, and currentUser.role.
  */
+function formatTaskAssigneesDisplay(task) {
+  const assignees = Array.isArray(task.assignees) ? task.assignees : [];
+  if (assignees.length === 0) {
+    return task.assignee_name || 'Unassigned';
+  }
+  const totalMembers = (typeof currentGroupDetails !== 'undefined' && currentGroupDetails && Array.isArray(currentGroupDetails.members))
+    ? currentGroupDetails.members.length
+    : 0;
+  if (totalMembers > 1 && assignees.length >= totalMembers) {
+    return `All Members (${assignees.length})`;
+  }
+  if (assignees.length === 1) {
+    return assignees[0].full_name || task.assignee_name || 'Unassigned';
+  }
+  if (assignees.length === 2) {
+    return assignees.map(a => a.full_name).join(', ');
+  }
+  return `${assignees[0].full_name}, ${assignees[1].full_name} +${assignees.length - 2}`;
+}
+
 function resolveTaskRoleContext(task) {
-  // Normalize task.assigned_to
+  // Normalize task.assigned_to and task.assignees
   const assignedTo = (task.assigned_to !== undefined && task.assigned_to !== null)
     ? Number(task.assigned_to)
     : (task.assigned_to_user_id ? Number(task.assigned_to_user_id) : null);
   task.assigned_to = assignedTo;
+
+  const assignees = Array.isArray(task.assignees) ? task.assignees : [];
 
   // Resolve currentUser and ensure role property
   const user = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : { id: null, role: null };
@@ -27,9 +49,15 @@ function resolveTaskRoleContext(task) {
   user.role = userRole;
 
   const currentUserId = user.id ? Number(user.id) : null;
-  const isAssigned = Boolean(currentUserId && assignedTo && currentUserId === assignedTo);
+  const isAssigned = Boolean(
+    currentUserId && (
+      (assignedTo && currentUserId === assignedTo) ||
+      assignees.some(a => Number(a.user_id) === currentUserId)
+    )
+  );
   const isLeader = user.role === 'leader' || user.role === 'co_leader';
-  const isTeammateTask = Boolean(assignedTo && currentUserId !== assignedTo);
+  const hasAssignee = Boolean(assignedTo || assignees.length > 0);
+  const isTeammateTask = Boolean(hasAssignee && !isAssigned);
 
   return {
     currentUser: user,
@@ -69,8 +97,12 @@ function renderKanbanCard(task) {
   const assigneeEl = document.createElement('div');
   assigneeEl.className = 'kanban-card-assignee';
   assigneeEl.style.cssText = 'font-size:0.8rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.2;';
-  assigneeEl.textContent = task.assignee_name ? task.assignee_name : 'Unassigned';
-  if (task.assigned_to) {
+  const assigneeDisplay = formatTaskAssigneesDisplay(task);
+  assigneeEl.textContent = assigneeDisplay;
+  const assigneesList = Array.isArray(task.assignees) ? task.assignees : [];
+  if (assigneesList.length > 1) {
+    assigneeEl.title = assigneesList.map(a => a.full_name).join(', ');
+  } else if (task.assigned_to) {
     assigneeEl.style.cursor = 'pointer';
     assigneeEl.title = `Direct Message ${task.assignee_name || 'Assignee'}`;
     assigneeEl.onclick = (e) => {
@@ -244,8 +276,8 @@ async function openTaskDetailsModal(taskId) {
     <!-- Assignee & Due Date Meta -->
     <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:var(--muted, #f8fafc); border:1px solid var(--border); border-radius:8px; font-size:13px; gap:12px; flex-wrap:wrap;">
       <div>
-        <span style="color:var(--gray); font-size:11px; text-transform:uppercase; font-weight:600; display:block; margin-bottom:2px;">Assignee</span>
-        <strong style="color:var(--text); font-size:13.5px;">${escapeHtml(task.assignee_name || 'Unassigned')}</strong>
+        <span style="color:var(--gray); font-size:11px; text-transform:uppercase; font-weight:600; display:block; margin-bottom:2px;">Assignee(s)</span>
+        <strong style="color:var(--text); font-size:13.5px;">${escapeHtml((Array.isArray(task.assignees) && task.assignees.length > 0) ? task.assignees.map(a => a.full_name).join(', ') : (task.assignee_name || 'Unassigned'))}</strong>
       </div>
       <div style="text-align:right;">
         <span style="color:var(--gray); font-size:11px; text-transform:uppercase; font-weight:600; display:block; margin-bottom:2px;">Estimated Deadline</span>

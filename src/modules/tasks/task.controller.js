@@ -75,7 +75,18 @@ async function getTasks(req, res) {
  */
 async function create(req, res) {
   try {
-    const { title, description, priority, assignedToUserId, dueDate, estimated_due_date, estimatedDueDate } = req.body;
+    const {
+      title,
+      description,
+      priority,
+      assignedToUserId,
+      assignedToUserIds,
+      assignAll,
+      separatePerMember,
+      dueDate,
+      estimated_due_date,
+      estimatedDueDate
+    } = req.body;
     const finalDueDate = estimated_due_date || estimatedDueDate || dueDate;
 
     if (!finalDueDate) {
@@ -101,6 +112,9 @@ async function create(req, res) {
       description,
       priority,
       assignedToUserId,
+      assignedToUserIds,
+      assignAll: Boolean(assignAll),
+      separatePerMember: Boolean(separatePerMember),
       createdByUserId:  req.user.id,
       userRole:         req.membership.role,
       userFullName:     req.user.full_name,

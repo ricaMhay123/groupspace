@@ -18,8 +18,16 @@ const TaskModel = {
    * The caller (service layer) is responsible for determining the correct
    * initial status (TODO vs PENDING_APPROVAL).
    */
-  async create({ groupId, title, description, priority, status, assignedToUserId, createdByUserId, dueDate, estimatedDueDate, estimated_due_date }) {
+  async create({ groupId, title, description, priority, status, assignedToUserId, assignedToUserIds = [], createdByUserId, dueDate, estimatedDueDate, estimated_due_date }) {
     const finalDueDate = estimated_due_date || estimatedDueDate || dueDate || null;
+    const uniqueAssigneeIds = [...new Set(
+      (Array.isArray(assignedToUserIds) && assignedToUserIds.length > 0
+        ? assignedToUserIds
+        : (assignedToUserId ? [assignedToUserId] : [])
+      ).map(Number).filter(id => Number.isFinite(id) && id > 0)
+    )];
+    const primaryAssigneeId = uniqueAssigneeIds[0] || null;
+
     const [result] = await sql`
       INSERT INTO tasks (
         group_id, title, description, priority, status,
@@ -28,15 +36,25 @@ const TaskModel = {
       VALUES (
         ${groupId}, ${title}, ${description || null},
         ${priority || 'MEDIUM'}, ${status || 'TODO'},
-        ${assignedToUserId || null}, ${createdByUserId},
+        ${primaryAssigneeId}, ${createdByUserId},
         ${finalDueDate}, ${finalDueDate}
       )
       RETURNING id
     `;
-    return Number(result.id);
+    const taskId = Number(result.id);
+
+    for (const uid of uniqueAssigneeIds) {
+      await sql`
+        INSERT INTO task_assignees (task_id, user_id)
+        VALUES (${taskId}, ${uid})
+        ON CONFLICT (task_id, user_id) DO NOTHING
+      `;
+    }
+
+    return taskId;
   },
 
-  /** Fetch a single task by PK, joining user names and assistant count. */
+  /** Fetch a single task by PK, joining user names, assignees list, and assistant count. */
   async findById(id) {
     const [task] = await sql`
       SELECT
@@ -45,6 +63,18 @@ const TaskModel = {
         assignee.full_name        AS assignee_name,
         assignee.avatar_initials  AS assignee_initials,
         approver.full_name        AS approver_name,
+        COALESCE((
+          SELECT json_agg(
+            json_build_object(
+              'user_id', u.id,
+              'full_name', u.full_name,
+              'avatar_initials', u.avatar_initials
+            ) ORDER BY ta2.id ASC
+          )
+          FROM task_assignees ta2
+          JOIN users u ON ta2.user_id = u.id
+          WHERE ta2.task_id = t.id
+        ), '[]'::json)            AS assignees,
         (
           SELECT COUNT(*)::int
           FROM task_assistants ta
@@ -59,7 +89,7 @@ const TaskModel = {
     return task || null;
   },
 
-  /** Fetch all tasks for a group with open assist-offer counts. */
+  /** Fetch all tasks for a group with assignees and open assist-offer counts. */
   async findByGroup(groupId) {
     return await sql`
       SELECT
@@ -68,6 +98,18 @@ const TaskModel = {
         assignee.full_name        AS assignee_name,
         assignee.avatar_initials  AS assignee_initials,
         approver.full_name        AS approver_name,
+        COALESCE((
+          SELECT json_agg(
+            json_build_object(
+              'user_id', u.id,
+              'full_name', u.full_name,
+              'avatar_initials', u.avatar_initials
+            ) ORDER BY ta2.id ASC
+          )
+          FROM task_assignees ta2
+          JOIN users u ON ta2.user_id = u.id
+          WHERE ta2.task_id = t.id
+        ), '[]'::json)            AS assignees,
         (
           SELECT COUNT(*)::int
           FROM task_assistants ta

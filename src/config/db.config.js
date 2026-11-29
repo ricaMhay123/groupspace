@@ -98,6 +98,17 @@ async function initDb() {
       );
     `;
 
+    // ── task_assignees — multi-member & all-member Kanban task assignments ───────
+    await sql`
+      CREATE TABLE IF NOT EXISTS task_assignees (
+        id         SERIAL PRIMARY KEY,
+        task_id    INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        UNIQUE (task_id, user_id)
+      );
+    `;
+
     // ── task_assistants — peer-help offers ───────────────────────────────────────
     await sql`
       CREATE TABLE IF NOT EXISTS task_assistants (
@@ -509,6 +520,15 @@ async function initDb() {
 
     // Task follow-up timestamp cooldown tracking
     try { await sql`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS last_followed_up_at TIMESTAMPTZ`; } catch (e) {}
+
+    // Backfill single-assignee tasks into task_assignees
+    try {
+      await sql`
+        INSERT INTO task_assignees (task_id, user_id)
+        SELECT id, assigned_to_user_id FROM tasks WHERE assigned_to_user_id IS NOT NULL
+        ON CONFLICT (task_id, user_id) DO NOTHING
+      `;
+    } catch (e) {}
 
     // Expense & settlement receipt / e-invoice attachment
     try { await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS receipt_attachment TEXT`; } catch (e) {}

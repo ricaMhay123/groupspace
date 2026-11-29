@@ -54,16 +54,27 @@ async function _resolveTask(taskId, groupId) {
  *  - MEMBER  : can only assign to themselves; task enters PENDING_APPROVAL
  *              so a leader must approve it before it becomes actionable.
  */
-async function createTask({ groupId, title, description, priority, assignedToUserId,
+function isUserAssignedToTask(task, userId) {
+  if (!task || !userId) return false;
+  const uid = Number(userId);
+  if (task.assigned_to_user_id && Number(task.assigned_to_user_id) === uid) return true;
+  if (Array.isArray(task.assignees)) {
+    return task.assignees.some(a => Number(a.user_id) === uid);
+  }
+  return false;
+}
+
+function hasAnyAssignee(task) {
+  if (!task) return false;
+  if (task.assigned_to_user_id) return true;
+  return Array.isArray(task.assignees) && task.assignees.length > 0;
+}
+
+async function createTask({ groupId, title, description, priority, assignedToUserId, assignedToUserIds = [],
+                            assignAll = false, separatePerMember = false,
                             createdByUserId, userRole, userFullName, dueDate, estimatedDueDate, estimated_due_date }) {
   const cleanTitle = sanitizeText(title);
   if (!cleanTitle) throw domainError('Task title is required.');
-
-  // Validate assignee membership if provided
-  if (assignedToUserId) {
-    const isMember = await GroupModel.findMember(groupId, assignedToUserId);
-    if (!isMember) throw domainError('Assigned user is not a member of this workspace.');
-  }
 
   let isLeader = isAdminRole(userRole);
   if (!userRole && createdByUserId) {
@@ -73,24 +84,70 @@ async function createTask({ groupId, title, description, priority, assignedToUse
     }
   }
 
-  // Members self-assign; task starts in PENDING_APPROVAL
-  const resolvedAssignee = isLeader
-    ? (assignedToUserId ? Number(assignedToUserId) : null)
-    : createdByUserId;                         // member self-assigns
+  let requestedIds = [];
+  if (isLeader) {
+    if (assignAll) {
+      const members = await GroupModel.findMembersByGroup(groupId);
+      requestedIds = members.map(m => Number(m.user_id));
+    } else if (Array.isArray(assignedToUserIds) && assignedToUserIds.length > 0) {
+      requestedIds = [...new Set(assignedToUserIds.map(Number).filter(id => Number.isFinite(id) && id > 0))];
+    } else if (assignedToUserId) {
+      requestedIds = [Number(assignedToUserId)];
+    }
+
+    for (const uid of requestedIds) {
+      const isMember = await GroupModel.findMember(groupId, uid);
+      if (!isMember) throw domainError('Assigned user is not a member of this workspace.');
+    }
+  } else {
+    requestedIds = [Number(createdByUserId)];
+  }
 
   const initialStatus = isLeader
-    ? TASK_STATUS.TODO                         // leader-created tasks go straight to board
-    : TASK_STATUS.PENDING_APPROVAL;            // member-created tasks await leader approval
+    ? TASK_STATUS.TODO
+    : TASK_STATUS.PENDING_APPROVAL;
 
   const resolvedDueDate = estimated_due_date || estimatedDueDate || dueDate || null;
+  const cleanDesc = sanitizeText(description);
+  const resolvedPriority = TASK_PRIORITY[priority] || TASK_PRIORITY.MEDIUM;
+
+  if (isLeader && separatePerMember && requestedIds.length > 1) {
+    const createdTasks = [];
+    for (const uid of requestedIds) {
+      const taskId = await TaskModel.create({
+        groupId,
+        title: cleanTitle,
+        description: cleanDesc,
+        priority: resolvedPriority,
+        status: initialStatus,
+        assignedToUserId: uid,
+        assignedToUserIds: [uid],
+        createdByUserId,
+        dueDate: resolvedDueDate,
+        estimatedDueDate: resolvedDueDate,
+        estimated_due_date: resolvedDueDate
+      });
+      createdTasks.push(await TaskModel.findById(taskId));
+    }
+
+    await GroupModel.logActivity({
+      groupId,
+      userId: createdByUserId,
+      actionType: 'TASK_CREATED',
+      description: `${userFullName || 'A leader'} created ${createdTasks.length} individual tasks: "${cleanTitle}".`
+    });
+
+    return createdTasks;
+  }
 
   const taskId = await TaskModel.create({
     groupId,
     title:           cleanTitle,
-    description:     sanitizeText(description),
-    priority:        TASK_PRIORITY[priority] || TASK_PRIORITY.MEDIUM,
+    description:     cleanDesc,
+    priority:        resolvedPriority,
     status:          initialStatus,
-    assignedToUserId: resolvedAssignee,
+    assignedToUserId: requestedIds[0] || null,
+    assignedToUserIds: requestedIds,
     createdByUserId,
     dueDate:         resolvedDueDate,
     estimatedDueDate: resolvedDueDate,
@@ -130,15 +187,15 @@ async function updateTaskStatus({ taskId, groupId, status, userId, userRole, use
   }
 
   const isLeader   = isAdminRole(userRole);
-  const isAssignee = task.assigned_to_user_id === userId;
+  const isAssignee = isUserAssignedToTask(task, userId);
 
   // Only leader or assignee may move the task
   if (!isLeader && !isAssignee) {
     throw domainError(SYSTEM_MESSAGES.TASK_EDIT_DENIED, 403);
   }
 
-  // Strict role isolation: Leaders cannot start tasks assigned to teammates
-  if (status === TASK_STATUS.IN_PROGRESS && isLeader && task.assigned_to_user_id && Number(task.assigned_to_user_id) !== Number(userId)) {
+  // Strict role isolation: Leaders cannot start tasks assigned to teammates (unless also assigned)
+  if (status === TASK_STATUS.IN_PROGRESS && isLeader && hasAnyAssignee(task) && !isAssignee) {
     throw domainError('Leaders cannot start tasks assigned to teammates.', 403);
   }
 
@@ -245,7 +302,7 @@ async function flagTask({ taskId, groupId, userId, userRole, reason }) {
   const task = await _resolveTask(taskId, groupId);
   const assignedUserId = task.assigned_to_user_id || task.assigned_to;
 
-  if (!assignedUserId || Number(assignedUserId) !== Number(userId)) {
+  if (!isUserAssignedToTask(task, userId) && (!assignedUserId || Number(assignedUserId) !== Number(userId))) {
     throw domainError('Only the assigned member can report a blocker or flag this task for help.', 403);
   }
 
@@ -275,10 +332,9 @@ async function flagTask({ taskId, groupId, userId, userRole, reason }) {
  */
 async function unflagTask({ taskId, groupId, userId, userRole }) {
   const task = await _resolveTask(taskId, groupId);
-  const assignedUserId = task.assigned_to_user_id || task.assigned_to;
   const isLeader = isAdminRole(userRole);
 
-  if ((!assignedUserId || Number(assignedUserId) !== Number(userId)) && !isLeader) {
+  if (!isUserAssignedToTask(task, userId) && !isLeader) {
     throw domainError('Only the assigned member or a workspace leader can clear the blocker on this task.', 403);
   }
 
@@ -315,7 +371,7 @@ async function offerAssistance({ taskId, groupId, userId, userFullName, message 
     throw domainError(SYSTEM_MESSAGES.TASK_NOT_FLAGGED, 400);
   }
 
-  if (task.assigned_to_user_id === userId) {
+  if (isUserAssignedToTask(task, userId)) {
     throw domainError(SYSTEM_MESSAGES.TASK_SELF_ASSIST, 403);
   }
 
@@ -351,7 +407,7 @@ async function offerAssistance({ taskId, groupId, userId, userFullName, message 
 async function respondToAssist({ taskId, groupId, helperId, responderId, responderRole, responderName, decision }) {
   const task = await _resolveTask(taskId, groupId);
   const isLeader   = isAdminRole(responderRole);
-  const isAssignee = task.assigned_to_user_id === responderId;
+  const isAssignee = isUserAssignedToTask(task, responderId);
 
   if (!isLeader && !isAssignee) {
     throw domainError(SYSTEM_MESSAGES.TASK_ASSIST_RESPOND_DENIED, 403);
