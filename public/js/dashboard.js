@@ -352,7 +352,11 @@ function switchTab(tabName) {
 
   document.getElementById('viewTitle').textContent = titleMap[tabName] || 'Dashboard';
   document.getElementById('viewSubtitle').textContent = subtitleMap[tabName] || '';
-  document.getElementById('primaryActionBtn').textContent = actionMap[tabName] || '+ Action';
+  const primaryBtn = document.getElementById('primaryActionBtn');
+  if (primaryBtn) {
+    primaryBtn.textContent = actionMap[tabName] || '+ Action';
+    primaryBtn.style.display = tabName === 'notebook' ? 'none' : '';
+  }
   const headerSettleBtn = document.getElementById('headerSettleUpBtn');
   if (headerSettleBtn) headerSettleBtn.style.display = tabName === 'expenses' ? 'inline-flex' : 'none';
 
@@ -1960,6 +1964,10 @@ function renderDashboardFoldersBar() {
 
   const allActive = activeDashboardFolderFilter === 'ALL';
   let html = `
+    <button type="button" onclick="openCreateNoteModal()" style="padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; cursor:pointer; border:1px solid var(--primary); background:var(--primary); color:#ffffff; transition:opacity 0.15s ease;">
+      + New Document
+    </button>
+    <span aria-hidden="true" style="width:1px; height:18px; background:var(--border); margin:0 2px; display:inline-block;"></span>
     <button type="button" onclick="filterDashboardNotesByFolder('ALL')" style="padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; cursor:pointer; border:1px solid ${allActive ? '#10b981' : 'var(--border)'}; background:${allActive ? 'rgba(16,185,129,0.15)' : 'var(--card)'}; color:${allActive ? '#10b981' : 'var(--text)'};">
       All Folders
     </button>
