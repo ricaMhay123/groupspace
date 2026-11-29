@@ -3484,6 +3484,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   manualTitleInput = document.getElementById('nbPageTitle');
   window.manualTitleInput = manualTitleInput;
   initNotebookSidebarResizer();
+  initMobileObjectPillControls();
   switchNotebookRibbonTab('home');
   currentUser = await checkAuth();
   if (!currentUser) return;
@@ -4249,11 +4250,22 @@ function resolvePageTitle() {
 }
 
 function serializePageContent() {
+  function getCleanEditorHtml(el) {
+    if (!el) return '';
+    if (!el.querySelector('.nb-table-wrap.is-table-active, .nb-table-wrap.nb-table-text-editing')) {
+      return el.innerHTML;
+    }
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('.nb-table-wrap').forEach(w => {
+      w.classList.remove('is-table-active', 'nb-table-text-editing');
+    });
+    return clone.innerHTML;
+  }
   const editor = document.getElementById('nbPageContent');
-  const primaryHtml = editor ? editor.innerHTML : '';
+  const primaryHtml = getCleanEditorHtml(editor);
   const extraEditors = Array.from(document.querySelectorAll('#nbCanvasContainer .nb-extra-sheet .nb-canvas-editor'));
   const htmlContent = extraEditors.length > 0
-    ? [primaryHtml, ...extraEditors.map(el => el.innerHTML)].join('<!--GS_SHEET_BREAK-->')
+    ? [primaryHtml, ...extraEditors.map(getCleanEditorHtml)].join('<!--GS_SHEET_BREAK-->')
     : primaryHtml;
   const shapesJson = JSON.stringify(currentShapes);
   return `<!--GS_SHAPES_JSON:${shapesJson}-->` + htmlContent;
@@ -5622,6 +5634,7 @@ function deleteActiveTable() {
   else activeTableElement.remove();
   activeTableElement = null;
   activeTableCell = null;
+  deselectMobileTable();
   const tabBtn = document.getElementById('nbTabTableDesign');
   if (tabBtn) tabBtn.style.display = 'none';
   switchNotebookRibbonTab('home');
@@ -7351,15 +7364,291 @@ function resetPictureCrop() {
   showToast('Picture crop reset.', 'info');
 }
 
+let activeMobileTableWrap = null;
+let lastMobileTapTargetKey = null;
+let lastMobileTapTs = 0;
+
+function isTouchMobile(pointerEvent) {
+  if (pointerEvent && pointerEvent.pointerType === 'touch') return true;
+  return !!(window.matchMedia && window.matchMedia('(max-width: 768px)').matches);
+}
+
+function deselectMobileTable() {
+  document.querySelectorAll('.nb-table-wrap').forEach(w => {
+    w.classList.remove('is-table-active', 'nb-table-text-editing');
+  });
+  activeMobileTableWrap = null;
+  updateMobileObjectPill();
+}
+
+function selectMobileTableWrap(wrap, tableEl) {
+  if (!wrap) return;
+  deselectAllShapes(true);
+  document.querySelectorAll('.nb-table-wrap').forEach(w => {
+    if (w !== wrap) w.classList.remove('is-table-active', 'nb-table-text-editing');
+  });
+  wrap.classList.add('is-table-active');
+  activeMobileTableWrap = wrap;
+  if (tableEl) {
+    activeTableElement = tableEl;
+    if (typeof syncTableNoBorderBtnState === 'function') syncTableNoBorderBtnState(tableEl);
+  }
+  const tabBtn = document.getElementById('nbTabTableDesign');
+  if (tabBtn) tabBtn.style.display = 'inline-flex';
+  updateMobileObjectPill();
+}
+
+function updateMobileObjectPill() {
+  const pill = document.getElementById('nbMobileObjectPill');
+  if (!pill) return;
+  if (activeMobileTableWrap && !document.body.contains(activeMobileTableWrap)) {
+    activeMobileTableWrap = null;
+  }
+  const shape = activeSelectedShapeId
+    ? currentShapes.find(s => s.id === activeSelectedShapeId)
+    : null;
+  if (activeSelectedShapeId && !shape) {
+    activeSelectedShapeId = null;
+  }
+
+  const hasTarget = !!(shape || activeMobileTableWrap);
+  pill.classList.toggle('visible', hasTarget);
+
+  const editBtn = document.getElementById('nbMopEditTextBtn');
+  const cropBtn = document.getElementById('nbMopCropBtn');
+  if (editBtn) {
+    const canEditText = !!(activeMobileTableWrap || (shape && (shape.type === 'textbox' || shape.type === 'callout')));
+    editBtn.style.display = canEditText ? 'inline-flex' : 'none';
+    let isEditing = false;
+    if (activeMobileTableWrap) {
+      isEditing = activeMobileTableWrap.classList.contains('nb-table-text-editing');
+    } else if (shape) {
+      const shapeEl = document.getElementById(shape.id);
+      isEditing = !!(shapeEl && shapeEl.classList.contains('nb-text-editing'));
+    }
+    editBtn.textContent = isEditing ? 'Done Typing' : 'Edit Text';
+    editBtn.classList.toggle('active', isEditing);
+  }
+  if (cropBtn) {
+    const isPic = !!(shape && shape.type === 'picture');
+    cropBtn.style.display = isPic ? 'inline-flex' : 'none';
+    const isCropping = isPic && activeCroppingPictureId === shape.id;
+    cropBtn.textContent = isCropping ? 'Apply Crop' : 'Crop';
+    cropBtn.classList.toggle('active', isCropping);
+  }
+}
+
+function toggleMobileObjectTextEdit(targetCell) {
+  if (activeSelectedShapeId) {
+    const shapeEl = document.getElementById(activeSelectedShapeId);
+    if (!shapeEl) return;
+    const editable = shapeEl.querySelector('.textbox-editable');
+    if (!editable) return;
+    const nextEditing = !shapeEl.classList.contains('nb-text-editing');
+    shapeEl.classList.toggle('nb-text-editing', nextEditing);
+    if (nextEditing) {
+      editable.focus();
+    } else {
+      editable.blur();
+    }
+    updateMobileObjectPill();
+    return;
+  }
+
+  if (activeMobileTableWrap) {
+    const nextEditing = !activeMobileTableWrap.classList.contains('nb-table-text-editing');
+    activeMobileTableWrap.classList.toggle('nb-table-text-editing', nextEditing);
+    if (nextEditing) {
+      const focusCell = targetCell || activeTableCell || activeMobileTableWrap.querySelector('td, th');
+      if (focusCell) {
+        activeTableCell = focusCell;
+        focusCell.focus();
+      }
+    } else if (document.activeElement && activeMobileTableWrap.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+    updateMobileObjectPill();
+  }
+}
+
+function nudgeSelectedObject(dir, stepPx = 8) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  const dx = dir === 'left' ? -stepPx : (dir === 'right' ? stepPx : 0);
+  const dy = dir === 'up' ? -stepPx : (dir === 'down' ? stepPx : 0);
+
+  if (activeSelectedShapeId) {
+    const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
+    if (!shape) return;
+    const sheet = document.getElementById('nbCanvas');
+    const sheetW = sheet ? sheet.clientWidth : 800;
+    const sheetH = sheet ? sheet.clientHeight : 900;
+
+    if (isLineType(shape.type)) {
+      shape.startConn = null;
+      shape.endConn = null;
+      shape.x1 = Math.round(Math.max(0, Math.min(sheetW, (Number(shape.x1) || 0) + dx)));
+      shape.y1 = Math.round(Math.max(0, Math.min(sheetH, (Number(shape.y1) || 0) + dy)));
+      shape.x2 = Math.round(Math.max(0, Math.min(sheetW, (Number(shape.x2) || 0) + dx)));
+      shape.y2 = Math.round(Math.max(0, Math.min(sheetH, (Number(shape.y2) || 0) + dy)));
+      updateLiveConnectorDOM(shape);
+    } else {
+      const shapeEl = document.getElementById(shape.id);
+      const elW = (shapeEl && shapeEl.offsetWidth) || Number(shape.w) || 100;
+      const elH = (shapeEl && shapeEl.offsetHeight) || Number(shape.h) || 60;
+      shape.x = Math.round(Math.max(0, Math.min(Math.max(0, sheetW - elW), (Number(shape.x) || 0) + dx)));
+      shape.y = Math.round(Math.max(0, Math.min(Math.max(0, sheetH - elH), (Number(shape.y) || 0) + dy)));
+      if (shapeEl) {
+        shapeEl.style.left = shape.x + 'px';
+        shapeEl.style.top = shape.y + 'px';
+      }
+      updateAllConnectedConnectorsLive();
+    }
+    scheduleAutoSave();
+    return;
+  }
+
+  if (activeMobileTableWrap) {
+    const editor = activeMobileTableWrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
+    const maxLeft = editor ? Math.max(0, editor.clientWidth - activeMobileTableWrap.offsetWidth) : 400;
+    if ((dx !== 0) && maxLeft <= 1) {
+      showToast('Shrink table width first (Size − or corner handle) to slide left/right.', 'info');
+      return;
+    }
+    const initLeft = parseFloat(activeMobileTableWrap.style.left) || 0;
+    const initTop = parseFloat(activeMobileTableWrap.style.top) || 0;
+    activeMobileTableWrap.style.left = Math.round(Math.max(0, Math.min(maxLeft, initLeft + dx))) + 'px';
+    activeMobileTableWrap.style.top = Math.round(Math.max(-40, initTop + dy)) + 'px';
+    scheduleAutoSave();
+  }
+}
+
+function resizeSelectedObjectStep(deltaPx = 16) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  if (activeSelectedShapeId) {
+    const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
+    if (!shape) return;
+    const sheet = document.getElementById('nbCanvas');
+    const sheetW = sheet ? sheet.clientWidth : 900;
+    const sheetH = sheet ? sheet.clientHeight : 900;
+
+    if (isLineType(shape.type)) {
+      const vx = (Number(shape.x2) || 0) - (Number(shape.x1) || 0);
+      const vy = (Number(shape.y2) || 0) - (Number(shape.y1) || 0);
+      const len = Math.max(20, Math.hypot(vx, vy));
+      const nextLen = Math.max(24, len + deltaPx);
+      const ratio = nextLen / len;
+      shape.endConn = null;
+      shape.x2 = Math.round(Math.max(0, Math.min(sheetW, (Number(shape.x1) || 0) + vx * ratio)));
+      shape.y2 = Math.round(Math.max(0, Math.min(sheetH, (Number(shape.y1) || 0) + vy * ratio)));
+      updateLiveConnectorDOM(shape);
+      scheduleAutoSave();
+      return;
+    }
+
+    const initW = Math.max(40, Number(shape.w) || 120);
+    const initH = Math.max(24, Number(shape.h) || 80);
+    const aspect = initW / initH;
+    const nextW = Math.round(Math.max(40, Math.min(Math.max(40, sheetW - shape.x), initW + deltaPx)));
+    const nextH = Math.round(Math.max(24, Math.min(Math.max(24, sheetH - shape.y), nextW / aspect)));
+    shape.w = nextW;
+    shape.h = nextH;
+
+    const shapeEl = document.getElementById(shape.id);
+    if (shapeEl) {
+      shapeEl.style.width = shape.w + 'px';
+      shapeEl.style.height = shape.h + 'px';
+    }
+    if (shape.type === 'picture') {
+      const pfW = document.getElementById('nbPfWidth');
+      const pfH = document.getElementById('nbPfHeight');
+      if (pfW) pfW.value = shape.w;
+      if (pfH) pfH.value = shape.h;
+    } else {
+      syncShapeFormatPanel(shape);
+    }
+    updateAllConnectedConnectorsLive();
+    scheduleAutoSave();
+    return;
+  }
+
+  if (activeMobileTableWrap) {
+    const editor = activeMobileTableWrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
+    const maxW = editor ? editor.clientWidth : 800;
+    const initW = activeMobileTableWrap.offsetWidth || 300;
+    const nextW = Math.round(Math.max(120, Math.min(maxW, initW + deltaPx)));
+    activeMobileTableWrap.style.width = nextW + 'px';
+    const curLeft = parseFloat(activeMobileTableWrap.style.left) || 0;
+    const maxLeft = Math.max(0, maxW - nextW);
+    if (curLeft > maxLeft) {
+      activeMobileTableWrap.style.left = Math.round(maxLeft) + 'px';
+    }
+    scheduleAutoSave();
+  }
+}
+
+function finishMobileObjectSelection() {
+  if (document.activeElement && document.activeElement.closest('.interactive-shape, .nb-table-wrap')) {
+    document.activeElement.blur();
+  }
+  deselectAllShapes();
+  deselectMobileTable();
+}
+
+function initMobileObjectPillControls() {
+  const pill = document.getElementById('nbMobileObjectPill');
+  if (!pill || pill.dataset.bound === '1') return;
+  pill.dataset.bound = '1';
+
+  function bindHoldRepeat(btn, actionFn) {
+    let repeatTimer = null;
+    let repeatInterval = null;
+    function stopRepeat() {
+      clearTimeout(repeatTimer);
+      clearInterval(repeatInterval);
+      repeatTimer = null;
+      repeatInterval = null;
+    }
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      actionFn();
+      stopRepeat();
+      repeatTimer = setTimeout(() => {
+        repeatInterval = setInterval(actionFn, 75);
+      }, 280);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(evt => {
+      btn.addEventListener(evt, stopRepeat);
+    });
+  }
+
+  pill.querySelectorAll('[data-mop-nudge]').forEach(btn => {
+    const dir = btn.getAttribute('data-mop-nudge');
+    bindHoldRepeat(btn, () => nudgeSelectedObject(dir, 8));
+  });
+  pill.querySelectorAll('[data-mop-size]').forEach(btn => {
+    const delta = btn.getAttribute('data-mop-size') === 'larger' ? 16 : -16;
+    bindHoldRepeat(btn, () => resizeSelectedObjectStep(delta));
+  });
+}
+
 function selectShapeById(id) {
+  deselectMobileTable();
   if (activeCroppingPictureId && activeCroppingPictureId !== id) {
     activeCroppingPictureId = null;
     renderAllShapes();
   }
   activeSelectedShapeId = id;
   document.querySelectorAll('.interactive-shape').forEach(el => {
-    if (el.id === id) el.classList.add('selected');
-    else el.classList.remove('selected');
+    if (el.id === id) {
+      el.classList.add('selected');
+    } else {
+      el.classList.remove('selected', 'nb-text-editing');
+    }
   });
   document.querySelectorAll('.nb-connector-group').forEach(g => {
     if (g.id === id) g.classList.add('selected');
@@ -7383,6 +7672,7 @@ function selectShapeById(id) {
     if (pfTab) pfTab.style.display = 'inline-flex';
     switchNotebookRibbonTab('picture-format');
     syncPictureFormatPanel(shape);
+    updateMobileObjectPill();
     return;
   }
 
@@ -7403,14 +7693,15 @@ function selectShapeById(id) {
     if (wrapEl) wrapEl.value = shape.wrapMode || 'inline';
     syncShapeFormatPanel(shape);
   }
+  updateMobileObjectPill();
 }
 
-function deselectAllShapes() {
+function deselectAllShapes(skipPillUpdate) {
   const wasCropping = !!activeCroppingPictureId;
   activeCroppingPictureId = null;
   activeSelectedShapeId = null;
   if (wasCropping) renderAllShapes();
-  document.querySelectorAll('.interactive-shape').forEach(el => el.classList.remove('selected'));
+  document.querySelectorAll('.interactive-shape').forEach(el => el.classList.remove('selected', 'nb-text-editing'));
   document.querySelectorAll('.nb-connector-group').forEach(g => g.classList.remove('selected'));
   const hStart = document.getElementById('nbConnHandleStart');
   const hEnd = document.getElementById('nbConnHandleEnd');
@@ -7425,6 +7716,7 @@ function deselectAllShapes() {
   if (document.querySelector('.nb-ribbon-tab.active[data-ribbon-tab="shape-format"], .nb-ribbon-tab.active[data-ribbon-tab="picture-format"]')) {
     switchNotebookRibbonTab('home');
   }
+  if (!skipPillUpdate) updateMobileObjectPill();
 }
 
 function syncPictureFormatPanel(shape) {
@@ -7607,12 +7899,17 @@ function deleteShape(id) {
   });
   if (activeSelectedShapeId === id) activeSelectedShapeId = null;
   renderAllShapes();
+  updateMobileObjectPill();
   scheduleAutoSave();
   showToast('Element removed from canvas.', 'info');
 }
 
 function handleCanvasContainerClick(event) {
+  if (event.target.closest('#nbMobileObjectPill')) return;
   const editor = document.getElementById('nbPageContent');
+  if (!event.target.closest('.nb-table-wrap')) {
+    deselectMobileTable();
+  }
   if (
     !event.target.closest('.interactive-shape') &&
     !event.target.closest('.nb-connector-hit') &&
@@ -7971,6 +8268,7 @@ async function exportPage(format) {
       return;
     }
     deselectAllShapes();
+    deselectMobileTable();
     const canvasEl = document.getElementById('nbCanvas');
     const clone = canvasEl ? canvasEl.cloneNode(true) : document.createElement('div');
     clone.querySelectorAll('.shape-handle, .shape-delete-btn, .shape-rotate-handle, .shape-action-btn, .shape-resize-handle, .shape-rot-handle, .textbox-drag-bar').forEach(el => el.remove());
