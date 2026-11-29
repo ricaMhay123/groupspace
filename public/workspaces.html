@@ -453,7 +453,7 @@
     if (!code) return;
 
     const reportCopyResult = ok => {
-      if (ok) showToast(`Copied invite code ${code}`, 'success');
+      if (ok) showToast('Invite code copied to clipboard!', 'success');
       else showToast('Could not copy invite code automatically.', 'warning');
     };
 
@@ -465,6 +465,22 @@
     }
 
     reportCopyResult(fallbackCopyWorkspaceCode(code));
+  }
+
+  function toggleWorkspaceCode(event, wsId, btn) {
+    if (event && typeof event.stopPropagation === 'function') {
+      event.stopPropagation();
+    }
+    const codeEl = document.getElementById(`wsCode-${wsId}`);
+    if (!codeEl) return;
+    const isMasked = codeEl.dataset.masked !== 'false';
+    const rawCode = codeEl.dataset.code || '';
+    codeEl.textContent = isMasked ? rawCode : 'GS-••••••';
+    codeEl.dataset.masked = isMasked ? 'false' : 'true';
+    if (btn) {
+      btn.textContent = isMasked ? 'Hide' : 'Show';
+      btn.setAttribute('aria-label', isMasked ? 'Hide invite code' : 'Show invite code');
+    }
   }
 
   function handleWorkspaceCardKeydown(event, id) {
@@ -498,8 +514,11 @@
         </div>
         ${(isOwned || isLeader) && safeCode ? `
           <div class="workspace-code-row">
-            <span>Code: <code>${safeCode}</code></span>
-            <button type="button" class="btn-copy-code" data-join-code="${safeCode}" onclick="copyWorkspaceCode(event, this.dataset.joinCode)">Copy</button>
+            <span>Code: <code id="wsCode-${wsId}" data-code="${safeCode}" data-masked="true">GS-••••••</code></span>
+            <div style="display:inline-flex; align-items:center; gap:4px;">
+              <button type="button" class="btn-copy-code" aria-label="Show invite code" onclick="toggleWorkspaceCode(event, ${wsId}, this)">Show</button>
+              <button type="button" class="btn-copy-code" data-join-code="${safeCode}" onclick="copyWorkspaceCode(event, this.dataset.joinCode)">Copy</button>
+            </div>
           </div>
         ` : ''}
         <div class="workspace-card-footer">
