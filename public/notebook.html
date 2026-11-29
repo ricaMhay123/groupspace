@@ -2965,10 +2965,15 @@
                 <option value="custom">Custom size...</option>
               </select>
               <span id="nbCustomSizeFields" style="display:none; align-items:center; gap:0.4rem;">
-                <input type="number" id="nbCustomPaperW" class="nb-edit-ctrl" min="300" max="2000" step="10" value="850" title="Custom page width (px)" aria-label="Custom page width in pixels" style="width:64px; height:24px;" oninput="applyCustomPaperSize()">
-                <span>&times;</span>
-                <input type="number" id="nbCustomPaperH" class="nb-edit-ctrl" min="300" max="4000" step="10" value="1100" title="Custom page height (px)" aria-label="Custom page height in pixels" style="width:64px; height:24px;" oninput="applyCustomPaperSize()">
-                <span>px</span>
+                <label for="nbCustomPaperW">Width:</label>
+                <input type="number" id="nbCustomPaperW" class="nb-edit-ctrl" min="3.13" max="20.83" step="0.01" value="8.5" title="Custom page width" style="width:72px;" oninput="applyCustomPaperSize(false)" onchange="applyCustomPaperSize(true)">
+                <label for="nbCustomPaperH">Height:</label>
+                <input type="number" id="nbCustomPaperH" class="nb-edit-ctrl" min="3.13" max="62.5" step="0.01" value="11" title="Custom page height" style="width:72px;" oninput="applyCustomPaperSize(false)" onchange="applyCustomPaperSize(true)">
+                <select id="nbCustomPaperUnit" class="nb-edit-ctrl" title="Measurement unit" aria-label="Measurement unit" onchange="changeCustomPaperUnit(this.value)">
+                  <option value="in" selected>in</option>
+                  <option value="cm">cm</option>
+                  <option value="mm">mm</option>
+                </select>
               </span>
               <label for="nbPageColumns">Columns:</label>
               <select id="nbPageColumns" class="nb-edit-ctrl" onchange="applyPageColumns(this.value)">
@@ -3997,9 +4002,10 @@ function openPage(page) {
 
   clearExtraSheets();
   const editor = document.getElementById('nbPageContent');
-  const { shapes, html, extraSheets } = deserializePageContent(page.content || '');
+  const { shapes, html, extraSheets, pageSetup } = deserializePageContent(page.content || '');
   currentShapes = shapes;
   activeSelectedShapeId = null;
+  applyPageSetup(pageSetup);
   renderAllShapes();
 
   if (editor) {
@@ -4041,6 +4047,7 @@ function clearEditor(folderId = null) {
   if (editor) editor.innerHTML = '';
   currentShapes = [];
   activeSelectedShapeId = null;
+  applyPageSetup(null);
   renderAllShapes();
   resetUndoHistory();
 
@@ -4225,28 +4232,41 @@ function serializePageContent() {
     ? [primaryHtml, ...extraEditors.map(getCleanEditorHtml)].join('<!--GS_SHEET_BREAK-->')
     : primaryHtml;
   const shapesJson = JSON.stringify(currentShapes);
-  return `<!--GS_SHAPES_JSON:${shapesJson}-->` + htmlContent;
+  const setupJson = JSON.stringify({
+    size: currentPageSetup.size,
+    unit: currentPageSetup.unit,
+    w: currentPageSetup.w,
+    h: currentPageSetup.h
+  });
+  return `<!--GS_SHAPES_JSON:${shapesJson}--><!--GS_PAGE_SETUP:${setupJson}-->` + htmlContent;
 }
 
 function deserializePageContent(rawContent) {
-  if (!rawContent) return { shapes: [], html: '', extraSheets: [] };
+  if (!rawContent) return { shapes: [], html: '', extraSheets: [], pageSetup: null };
   const shapeMatch = rawContent.match(/^<!--GS_SHAPES_JSON:(.*?)-->/s);
   if (shapeMatch) {
     try {
       const parsedShapes = JSON.parse(shapeMatch[1]);
-      const html = rawContent.slice(shapeMatch[0].length);
+      let html = rawContent.slice(shapeMatch[0].length);
+      let pageSetup = null;
+      const setupMatch = html.match(/^<!--GS_PAGE_SETUP:(\{.*?\})-->/s);
+      if (setupMatch) {
+        try { pageSetup = JSON.parse(setupMatch[1]); } catch (_) { pageSetup = null; }
+        html = html.slice(setupMatch[0].length);
+      }
       const parts = html.split('<!--GS_SHEET_BREAK-->');
       return {
         shapes: Array.isArray(parsedShapes) ? parsedShapes : [],
         html: parts[0] || '',
-        extraSheets: parts.slice(1)
+        extraSheets: parts.slice(1),
+        pageSetup
       };
     } catch (e) {
       console.warn('[Notebook] Failed to parse shapes payload:', e);
     }
   }
   const parts = rawContent.split('<!--GS_SHEET_BREAK-->');
-  return { shapes: [], html: parts[0] || '', extraSheets: parts.slice(1) };
+  return { shapes: [], html: parts[0] || '', extraSheets: parts.slice(1), pageSetup: null };
 }
 
 async function saveCurrentPage() {
@@ -4964,34 +4984,158 @@ function applyPageColumns(cols) {
   canvas.classList.toggle('columns-3', String(cols) === '3');
 }
 
-function applyCustomPaperSize() {
-  const canvas = document.getElementById('nbCanvas');
+/* ── Page Setup: paper size (Letter / A4 / Legal / Custom in in, cm or mm), saved with each document ── */
+const NB_PAPER_PRESETS = {
+  letter: { maxWidth: 850, minHeight: 1100, unit: 'in', w: 8.5, h: 11 },
+  a4: { maxWidth: 800, minHeight: 1130, unit: 'mm', w: 210, h: 297 },
+  legal: { maxWidth: 850, minHeight: 1400, unit: 'in', w: 8.5, h: 14 }
+};
+const NB_UNIT_TO_PX = { in: 96, cm: 96 / 2.54, mm: 96 / 25.4 };
+const NB_UNIT_DECIMALS = { in: 2, cm: 1, mm: 0 };
+const NB_PAPER_LIMITS_PX = { minW: 300, maxW: 2000, minH: 300, maxH: 6000 };
+const NB_DEFAULT_PAGE_SETUP = { size: 'letter', unit: 'in', w: 8.5, h: 11 };
+let currentPageSetup = { ...NB_DEFAULT_PAGE_SETUP };
+
+function nbRoundUnit(value, unit) {
+  const d = NB_UNIT_DECIMALS[unit] != null ? NB_UNIT_DECIMALS[unit] : 2;
+  return Number(Number(value).toFixed(d));
+}
+
+function nbCustomPxFromSetup(setup) {
+  const factor = NB_UNIT_TO_PX[setup.unit] || NB_UNIT_TO_PX.in;
+  const wPx = Math.max(NB_PAPER_LIMITS_PX.minW, Math.min(NB_PAPER_LIMITS_PX.maxW, Math.round((Number(setup.w) || 0) * factor)));
+  const hPx = Math.max(NB_PAPER_LIMITS_PX.minH, Math.min(NB_PAPER_LIMITS_PX.maxH, Math.round((Number(setup.h) || 0) * factor)));
+  return { wPx, hPx };
+}
+
+function nbApplyPaperDimsToCanvas(canvas) {
   if (!canvas) return;
-  const w = Math.max(300, Math.min(2000, parseInt(document.getElementById('nbCustomPaperW')?.value, 10) || 850));
-  const h = Math.max(300, Math.min(4000, parseInt(document.getElementById('nbCustomPaperH')?.value, 10) || 1100));
-  canvas.style.maxWidth = w + 'px';
-  canvas.style.minHeight = h + 'px';
+  const setup = currentPageSetup;
+  if (setup.size === 'custom') {
+    const { wPx, hPx } = nbCustomPxFromSetup(setup);
+    canvas.style.maxWidth = wPx + 'px';
+    canvas.style.minHeight = hPx + 'px';
+    return;
+  }
+  const preset = NB_PAPER_PRESETS[setup.size] || NB_PAPER_PRESETS.letter;
+  canvas.style.maxWidth = preset.maxWidth + 'px';
+  canvas.style.minHeight = preset.minHeight + 'px';
+}
+
+function nbApplyPaperToAllSheets() {
+  document.querySelectorAll('#nbCanvasContainer .nb-canvas').forEach(nbApplyPaperDimsToCanvas);
+}
+
+function nbSyncPaperControls() {
+  const setup = currentPageSetup;
+  const sizeSel = document.getElementById('nbPaperSize');
+  const fields = document.getElementById('nbCustomSizeFields');
+  const unitSel = document.getElementById('nbCustomPaperUnit');
+  const wEl = document.getElementById('nbCustomPaperW');
+  const hEl = document.getElementById('nbCustomPaperH');
+  if (sizeSel) sizeSel.value = setup.size;
+  if (fields) fields.style.display = setup.size === 'custom' ? 'inline-flex' : 'none';
+  if (unitSel) unitSel.value = setup.unit;
+  const decimals = NB_UNIT_DECIMALS[setup.unit] != null ? NB_UNIT_DECIMALS[setup.unit] : 2;
+  const step = decimals === 0 ? '1' : (decimals === 1 ? '0.1' : '0.01');
+  [wEl, hEl].forEach(el => { if (el) el.step = step; });
+  if (wEl) wEl.value = nbRoundUnit(setup.w, setup.unit);
+  if (hEl) hEl.value = nbRoundUnit(setup.h, setup.unit);
+  nbUpdateCustomSizeBounds();
+}
+
+function nbUpdateCustomSizeBounds() {
+  const unit = currentPageSetup.unit;
+  const factor = NB_UNIT_TO_PX[unit] || NB_UNIT_TO_PX.in;
+  const wEl = document.getElementById('nbCustomPaperW');
+  const hEl = document.getElementById('nbCustomPaperH');
+  if (wEl) {
+    wEl.min = nbRoundUnit(NB_PAPER_LIMITS_PX.minW / factor, unit);
+    wEl.max = nbRoundUnit(NB_PAPER_LIMITS_PX.maxW / factor, unit);
+  }
+  if (hEl) {
+    hEl.min = nbRoundUnit(NB_PAPER_LIMITS_PX.minH / factor, unit);
+    hEl.max = nbRoundUnit(NB_PAPER_LIMITS_PX.maxH / factor, unit);
+  }
+}
+
+function applyPageSetup(setup) {
+  const next = setup && typeof setup === 'object' ? setup : NB_DEFAULT_PAGE_SETUP;
+  const size = (next.size === 'custom' || NB_PAPER_PRESETS[next.size]) ? next.size : 'letter';
+  const unit = NB_UNIT_TO_PX[next.unit] ? next.unit : 'in';
+  const preset = NB_PAPER_PRESETS[size];
+  currentPageSetup = {
+    size,
+    unit,
+    w: Number(next.w) > 0 ? Number(next.w) : (preset ? preset.w : NB_DEFAULT_PAGE_SETUP.w),
+    h: Number(next.h) > 0 ? Number(next.h) : (preset ? preset.h : NB_DEFAULT_PAGE_SETUP.h)
+  };
+  if (size !== 'custom' && preset) {
+    currentPageSetup.unit = preset.unit;
+    currentPageSetup.w = preset.w;
+    currentPageSetup.h = preset.h;
+  }
+  nbSyncPaperControls();
+  nbApplyPaperToAllSheets();
 }
 
 function applyPaperSize(size) {
-  const canvas = document.getElementById('nbCanvas');
-  if (!canvas) return;
-  const customFields = document.getElementById('nbCustomSizeFields');
-  if (customFields) customFields.style.display = size === 'custom' ? 'inline-flex' : 'none';
-  if (size === 'custom') {
-    applyCustomPaperSize();
+  if (size !== 'custom') {
+    applyPageSetup({ size });
+    scheduleAutoSave();
     return;
   }
-  if (size === 'letter') {
-    canvas.style.maxWidth = '850px';
-    canvas.style.minHeight = '1100px';
-  } else if (size === 'a4') {
-    canvas.style.maxWidth = '800px';
-    canvas.style.minHeight = '1130px';
-  } else if (size === 'legal') {
-    canvas.style.maxWidth = '850px';
-    canvas.style.minHeight = '1400px';
+  // Start from the paper currently shown (like Word), then let the user edit the numbers
+  const cur = currentPageSetup;
+  const preset = NB_PAPER_PRESETS[cur.size];
+  currentPageSetup = {
+    size: 'custom',
+    unit: cur.unit,
+    w: cur.w,
+    h: cur.h
+  };
+  if (preset && cur.size !== 'custom') {
+    const factor = NB_UNIT_TO_PX[cur.unit];
+    currentPageSetup.w = nbRoundUnit((preset.w * NB_UNIT_TO_PX[preset.unit]) / factor, cur.unit);
+    currentPageSetup.h = nbRoundUnit((preset.h * NB_UNIT_TO_PX[preset.unit]) / factor, cur.unit);
   }
+  nbSyncPaperControls();
+  nbApplyPaperToAllSheets();
+  scheduleAutoSave();
+}
+
+function applyCustomPaperSize(isFinal) {
+  const wEl = document.getElementById('nbCustomPaperW');
+  const hEl = document.getElementById('nbCustomPaperH');
+  const w = parseFloat(wEl && wEl.value);
+  const h = parseFloat(hEl && hEl.value);
+  if (!(w > 0) || !(h > 0)) return;
+  currentPageSetup = { size: 'custom', unit: currentPageSetup.unit, w, h };
+  nbApplyPaperToAllSheets();
+  if (isFinal) {
+    // Snap the boxes to the allowed range once the user finishes typing
+    const { wPx, hPx } = nbCustomPxFromSetup(currentPageSetup);
+    const factor = NB_UNIT_TO_PX[currentPageSetup.unit];
+    currentPageSetup.w = nbRoundUnit(wPx / factor, currentPageSetup.unit);
+    currentPageSetup.h = nbRoundUnit(hPx / factor, currentPageSetup.unit);
+    nbSyncPaperControls();
+  }
+  scheduleAutoSave();
+}
+
+function changeCustomPaperUnit(newUnit) {
+  if (!NB_UNIT_TO_PX[newUnit]) return;
+  const oldUnit = currentPageSetup.unit;
+  const ratio = NB_UNIT_TO_PX[oldUnit] / NB_UNIT_TO_PX[newUnit];
+  currentPageSetup = {
+    size: currentPageSetup.size,
+    unit: newUnit,
+    w: nbRoundUnit(currentPageSetup.w * ratio, newUnit),
+    h: nbRoundUnit(currentPageSetup.h * ratio, newUnit)
+  };
+  nbSyncPaperControls();
+  nbApplyPaperToAllSheets();
+  scheduleAutoSave();
 }
 
 function nbCanEditNow() {
@@ -5034,6 +5178,7 @@ function appendBlankSheet(initialHtml = '<p><br></p>', shouldFocus = true) {
   });
 
   sheet.appendChild(sheetEditor);
+  nbApplyPaperDimsToCanvas(sheet);
   const addBtn = document.getElementById('nbAddSheetBtn');
   if (addBtn && addBtn.parentNode === container) {
     container.insertBefore(sheet, addBtn);
