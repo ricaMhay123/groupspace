@@ -710,7 +710,8 @@
       width: 100%;
       margin: 12px 0;
     }
-    .nb-table-wrap {
+    .nb-table-wrap,
+    .nb-toc-wrap {
       position: relative;
       display: inline-block;
       width: 100%;
@@ -718,6 +719,11 @@
       min-width: 180px;
       margin: 14px 0;
       vertical-align: top;
+      box-sizing: border-box;
+    }
+    .nb-toc-wrap .nb-toc {
+      margin: 0 !important;
+      width: 100%;
       box-sizing: border-box;
     }
     .nb-table-wrap .nb-table-resizer {
@@ -747,14 +753,28 @@
       outline: 1px dashed rgba(148, 163, 184, 0.38);
       outline-offset: -1px;
     }
-    .nb-table-move-handle {
+    .nb-block-toolbar {
       position: absolute;
-      top: -20px;
+      top: -22px;
       left: 0;
-      height: 20px;
-      padding: 0 8px;
-      border-radius: 5px 5px 0 0;
+      height: 22px;
+      border-radius: 6px 6px 0 0;
       background: #2563eb;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 27;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+      user-select: none;
+    }
+    .nb-table-move-handle {
+      height: 22px;
+      padding: 0 8px;
+      background: transparent;
       color: #ffffff;
       font-size: 10px;
       font-weight: 700;
@@ -763,11 +783,34 @@
       gap: 4px;
       cursor: move;
       user-select: none;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.15s ease;
-      z-index: 25;
       white-space: nowrap;
+    }
+    .nb-block-action-btn,
+    .nb-block-delete-btn {
+      height: 22px;
+      min-width: 22px;
+      padding: 0 6px;
+      border: none;
+      border-left: 1px solid rgba(255, 255, 255, 0.25);
+      background: transparent;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .nb-block-action-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    .nb-block-delete-btn {
+      color: #fecaca;
+    }
+    .nb-block-delete-btn:hover {
+      background: #dc2626;
+      color: #ffffff;
     }
     .nb-table-resize-handle {
       position: absolute;
@@ -819,15 +862,24 @@
       z-index: 26;
       box-shadow: 0 1px 4px rgba(0,0,0,0.25);
     }
-    .nb-table-wrap:hover .nb-table-move-handle,
-    .nb-table-wrap:focus-within .nb-table-move-handle,
-    .nb-table-wrap.is-table-active .nb-table-move-handle,
+    .nb-table-wrap:hover .nb-block-toolbar,
+    .nb-table-wrap:focus-within .nb-block-toolbar,
+    .nb-table-wrap.is-table-active .nb-block-toolbar,
+    .nb-toc-wrap:hover .nb-block-toolbar,
+    .nb-toc-wrap:focus-within .nb-block-toolbar,
+    .nb-toc-wrap.is-table-active .nb-block-toolbar,
     .nb-table-wrap:hover .nb-table-resize-handle,
     .nb-table-wrap:focus-within .nb-table-resize-handle,
     .nb-table-wrap.is-table-active .nb-table-resize-handle,
+    .nb-toc-wrap:hover .nb-table-resize-handle,
+    .nb-toc-wrap:focus-within .nb-table-resize-handle,
+    .nb-toc-wrap.is-table-active .nb-table-resize-handle,
     .nb-table-wrap:hover .nb-table-resize-e,
     .nb-table-wrap:focus-within .nb-table-resize-e,
     .nb-table-wrap.is-table-active .nb-table-resize-e,
+    .nb-toc-wrap:hover .nb-table-resize-e,
+    .nb-toc-wrap:focus-within .nb-table-resize-e,
+    .nb-toc-wrap.is-table-active .nb-table-resize-e,
     .nb-table-wrap:hover .nb-table-resize-s,
     .nb-table-wrap:focus-within .nb-table-resize-s,
     .nb-table-wrap.is-table-active .nb-table-resize-s {
@@ -1301,11 +1353,118 @@
       content: "Type text here...";
       color: rgba(15, 23, 42, 0.45);
     }
-    html.dark .textbox-editable {
-      color: var(--nb-canvas-text, #f4f5f7);
-    }
     html.dark .textbox-editable:empty::before {
-      color: rgba(244, 245, 247, 0.5);
+      color: rgba(148, 163, 184, 0.65);
+    }
+
+    /* ── Word-Style Floating Text Selection Formatting Toolbar ── */
+    .nb-text-selection-toolbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1080;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: var(--nb-surface, #ffffff);
+      border: 1px solid var(--nb-border, #cbd5e1);
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08);
+      max-width: calc(100vw - 16px);
+      flex-wrap: wrap;
+      user-select: none;
+    }
+    .nb-text-selection-toolbar.visible {
+      display: inline-flex;
+      animation: nbMiniBarPop 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes nbMiniBarPop {
+      from { opacity: 0; transform: translateY(4px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .nb-mini-fmt-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+      min-height: 28px !important;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--nb-text, #0f172a);
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    .nb-mini-fmt-btn:hover {
+      background: rgba(37, 99, 235, 0.1);
+    }
+    .nb-mini-fmt-btn.active {
+      background: rgba(37, 99, 235, 0.16);
+      border-color: rgba(37, 99, 235, 0.4);
+      color: #2563eb;
+    }
+    .nb-mini-fmt-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--nb-border, #e2e8f0);
+      margin: 0 2px;
+    }
+    .nb-mini-fmt-select {
+      height: 28px !important;
+      min-height: 28px !important;
+      padding: 0 6px !important;
+      border-radius: 6px;
+      border: 1px solid var(--nb-border, #cbd5e1);
+      background: var(--nb-tb-surface, #ffffff);
+      color: var(--nb-text, #0f172a);
+      font-size: 12px !important;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nb-mini-color-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 28px;
+      padding: 0 6px;
+      border-radius: 6px;
+      border: 1px solid var(--nb-border, #cbd5e1);
+      background: var(--nb-tb-surface, #ffffff);
+      color: var(--nb-text, #0f172a);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nb-mini-color-wrap input[type="color"] {
+      width: 18px;
+      height: 18px;
+      border: none;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    html.dark .nb-text-selection-toolbar {
+      background: #0f172a;
+      border-color: #334155;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+    }
+    html.dark .nb-mini-fmt-btn {
+      color: #f8fafc;
+    }
+    html.dark .nb-mini-fmt-btn.active {
+      background: rgba(59, 130, 246, 0.25);
+      border-color: #60a5fa;
+      color: #93c5fd;
+    }
+    html.dark .nb-mini-fmt-select,
+    html.dark .nb-mini-color-wrap {
+      background: #1e293b;
+      border-color: #334155;
+      color: #f8fafc;
     }
     html.dark .nb-wordart-block {
       color: var(--nb-canvas-text, #f4f5f7) !important;
@@ -1993,13 +2152,16 @@
         user-select: none;
         -webkit-user-select: none;
       }
-      .nb-table-wrap {
+      .nb-table-wrap,
+      .nb-toc-wrap {
         min-width: 120px;
       }
-      .nb-table-wrap:not(.is-table-active) {
+      .nb-table-wrap:not(.is-table-active),
+      .nb-toc-wrap:not(.is-table-active) {
         touch-action: pan-y;
       }
-      .nb-table-wrap.is-table-active:not(.nb-table-text-editing) {
+      .nb-table-wrap.is-table-active:not(.nb-table-text-editing),
+      .nb-toc-wrap.is-table-active {
         touch-action: none;
         outline: 2px solid #2563eb;
         outline-offset: 2px;
@@ -2017,6 +2179,7 @@
       .textbox-drag-bar,
       .nb-connector-handle,
       .nb-connector-delete-btn,
+      .nb-block-toolbar,
       .nb-table-move-handle,
       .nb-table-resize-handle,
       .nb-table-resize-e,
@@ -2176,6 +2339,14 @@
         background: #eff6ff;
         border-color: #2563eb;
         color: #1d4ed8;
+      }
+      .nb-mop-btn.danger {
+        color: #dc2626;
+        border-color: #fecaca;
+      }
+      html.dark .nb-mop-btn.danger {
+        color: #fca5a5;
+        border-color: rgba(239, 68, 68, 0.35);
       }
       html.dark .nb-mobile-object-pill {
         background: #0f172a;
@@ -3181,6 +3352,11 @@
               <label style="display:inline-flex; align-items:center; gap:3px; font-size:11px; cursor:pointer;" title="Remove border/outline">
                 <input type="checkbox" id="nbSfNoOutline" onchange="updateSelectedShapeFromPanel()"> No Outline
               </label>
+              <div class="nb-color-picker-wrap" title="Shape / Textbox Text Color" style="height:26px;">
+                <span>Text</span>
+                <input type="color" id="nbSfTextColor" class="nb-edit-ctrl" value="#0f172a" onchange="updateSelectedShapeFromPanel(true)">
+              </div>
+              <button type="button" id="nbSfAutoTextBtn" class="btn-toolbar-fmt nb-edit-ctrl" onclick="resetShapeTextColorToAuto()" title="Use automatic readable text contrast" style="font-size:11px;">Auto</button>
             </div>
             <div class="nb-ribbon-row">
               <label for="nbSfStrokeWidth" style="font-size:11px;">Weight:</label>
@@ -3351,6 +3527,31 @@
       <button type="button" id="nbAddSheetBtn" class="nb-add-sheet-btn nb-edit-ctrl" onclick="appendBlankSheet()" title="Append a blank editable page sheet below" style="margin:8px auto 0; align-self:center;">+ New Page</button>
     </div>
 
+    <!-- Word-Style Floating Text Selection Formatting Bar -->
+    <div id="nbTextSelectionToolbar" class="nb-text-selection-toolbar" role="toolbar" aria-label="Text Formatting Bar">
+      <button type="button" class="nb-mini-fmt-btn" data-mini-cmd="bold" title="Bold (Ctrl+B)" onmousedown="event.preventDefault()" onclick="execFloatingMiniFmt('bold')"><strong>B</strong></button>
+      <button type="button" class="nb-mini-fmt-btn" data-mini-cmd="italic" title="Italic (Ctrl+I)" onmousedown="event.preventDefault()" onclick="execFloatingMiniFmt('italic')"><em>I</em></button>
+      <button type="button" class="nb-mini-fmt-btn" data-mini-cmd="underline" title="Underline (Ctrl+U)" onmousedown="event.preventDefault()" onclick="execFloatingMiniFmt('underline')"><u>U</u></button>
+      <span class="nb-mini-fmt-divider"></span>
+      <select id="nbMiniFontSize" class="nb-mini-fmt-select" title="Font Size" aria-label="Selected text font size" onmousedown="captureFloatingSelectionRange()" onchange="applyFloatingFontSize(this.value)">
+        <option value="12px">12</option>
+        <option value="14px" selected>14</option>
+        <option value="16px">16</option>
+        <option value="18px">18</option>
+        <option value="20px">20</option>
+        <option value="24px">24</option>
+        <option value="28px">28</option>
+      </select>
+      <label class="nb-mini-color-wrap" title="Text Color" onmousedown="captureFloatingSelectionRange()">
+        <span>A</span>
+        <input type="color" id="nbMiniTextColor" value="#0f172a" oninput="applyFloatingTextColor(this.value)" onchange="applyFloatingTextColor(this.value)">
+      </label>
+      <label class="nb-mini-color-wrap" title="Highlight Color" onmousedown="captureFloatingSelectionRange()">
+        <span>Hi</span>
+        <input type="color" id="nbMiniHighlightColor" value="#fef08a" oninput="applyFloatingHighlightColor(this.value)" onchange="applyFloatingHighlightColor(this.value)">
+      </label>
+    </div>
+
     <!-- Mobile Floating Touch Object Action Pill -->
     <div id="nbMobileObjectPill" class="nb-mobile-object-pill" role="toolbar" aria-label="Object Move and Resize Controls">
       <div class="nb-mop-group" aria-label="Move object">
@@ -3364,8 +3565,11 @@
         <button type="button" class="nb-mop-btn" data-mop-size="smaller" title="Shrink">Size &minus;</button>
         <button type="button" class="nb-mop-btn" data-mop-size="larger" title="Enlarge">Size +</button>
       </div>
+      <button type="button" id="nbMopBlockUpBtn" class="nb-mop-btn" style="display:none;" onclick="moveActiveBlockInFlow(-1)" title="Move Block Up in Document">↑ Block</button>
+      <button type="button" id="nbMopBlockDownBtn" class="nb-mop-btn" style="display:none;" onclick="moveActiveBlockInFlow(1)" title="Move Block Down in Document">↓ Block</button>
       <button type="button" id="nbMopEditTextBtn" class="nb-mop-btn" style="display:none;" onclick="toggleMobileObjectTextEdit()">Edit Text</button>
       <button type="button" id="nbMopCropBtn" class="nb-mop-btn" style="display:none;" onclick="togglePictureCropMode()">Crop</button>
+      <button type="button" id="nbMopDeleteBtn" class="nb-mop-btn danger" onclick="deleteSelectedMobileObject()" title="Delete Selected Object">Delete</button>
       <button type="button" class="nb-mop-btn primary" onclick="finishMobileObjectSelection()">Done</button>
     </div>
 
@@ -3493,6 +3697,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.manualTitleInput = manualTitleInput;
   initNotebookSidebarResizer();
   initMobileObjectPillControls();
+  initFloatingTextSelectionToolbar();
   initNotebookPaperZoomObserver();
   applyPageSetup(null);
   if (window.FlowchartSymbols) {
@@ -4978,14 +5183,40 @@ function applyMetallicInkPreset(val) {
   updateInkingSettings();
 }
 
+function getActiveSelectionEditableRoot() {
+  const sel = window.getSelection();
+  const anchor = sel && sel.rangeCount > 0 ? sel.anchorNode : null;
+  const el = anchor ? (anchor.nodeType === 3 ? anchor.parentNode : anchor) : document.activeElement;
+  if (el && el.closest) {
+    const tb = el.closest('.textbox-editable');
+    if (tb) return tb;
+    const sheetEd = el.closest('.nb-canvas-editor');
+    if (sheetEd) return sheetEd;
+  }
+  return getActiveCanvasEditor() || document.getElementById('nbPageContent');
+}
+
+function syncEditableShapeTextAfterFormat(editableRoot) {
+  if (!editableRoot || !editableRoot.classList || !editableRoot.classList.contains('textbox-editable')) return;
+  const shapeEl = editableRoot.closest('.interactive-shape');
+  if (!shapeEl) return;
+  const shapeObj = currentShapes.find(s => s.id === shapeEl.id);
+  if (shapeObj) {
+    shapeObj.text = editableRoot.innerHTML;
+  }
+}
+
 function execFmt(command, value = null) {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
-  const editor = document.getElementById('nbPageContent');
-  if (editor) editor.focus();
+  const targetRoot = getActiveSelectionEditableRoot();
+  if (targetRoot && document.activeElement !== targetRoot && !targetRoot.contains(document.activeElement)) {
+    targetRoot.focus();
+  }
 
   document.execCommand(command, false, value);
+  syncEditableShapeTextAfterFormat(targetRoot);
   updateWordCount();
   scheduleAutoSave();
 }
@@ -4994,11 +5225,14 @@ function applyTextColor(color) {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
-  const editor = document.getElementById('nbPageContent');
-  if (editor) editor.focus();
+  const targetRoot = getActiveSelectionEditableRoot();
+  if (targetRoot && document.activeElement !== targetRoot && !targetRoot.contains(document.activeElement)) {
+    targetRoot.focus();
+  }
 
   try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
   document.execCommand('foreColor', false, color);
+  syncEditableShapeTextAfterFormat(targetRoot);
   scheduleAutoSave();
 }
 
@@ -5006,13 +5240,16 @@ function applyHighlightColor(color) {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
-  const editor = document.getElementById('nbPageContent');
-  if (editor) editor.focus();
+  const targetRoot = getActiveSelectionEditableRoot();
+  if (targetRoot && document.activeElement !== targetRoot && !targetRoot.contains(document.activeElement)) {
+    targetRoot.focus();
+  }
 
   try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
   if (!document.execCommand('hiliteColor', false, color)) {
     document.execCommand('backColor', false, color);
   }
+  syncEditableShapeTextAfterFormat(targetRoot);
   scheduleAutoSave();
 }
 
@@ -5031,22 +5268,200 @@ function applyFontSize(pixelSize) {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
-  const editor = document.getElementById('nbPageContent');
+  const targetRoot = getActiveSelectionEditableRoot();
   const sel = window.getSelection();
 
-  if (sel && sel.rangeCount > 0 && !sel.isCollapsed && editor && editor.contains(sel.anchorNode)) {
+  if (sel && sel.rangeCount > 0 && !sel.isCollapsed && targetRoot && targetRoot.contains(sel.anchorNode)) {
     document.execCommand('fontSize', false, '7');
-    const fontElements = editor.querySelectorAll('font[size="7"]');
+    const fontElements = targetRoot.querySelectorAll('font[size="7"]');
     fontElements.forEach(fontEl => {
       const span = document.createElement('span');
       span.style.fontSize = pixelSize;
       span.innerHTML = fontEl.innerHTML;
       fontEl.parentNode.replaceChild(span, fontEl);
     });
-  } else if (editor) {
-    editor.style.fontSize = pixelSize;
+    syncEditableShapeTextAfterFormat(targetRoot);
+  } else if (targetRoot && !targetRoot.classList.contains('textbox-editable')) {
+    targetRoot.style.fontSize = pixelSize;
   }
   scheduleAutoSave();
+}
+
+/* ── Word-Style Floating Mini Formatting Bar on Text Selection / Double-Tap ── */
+let _nbSavedFloatingRange = null;
+let _nbFloatingPickerActive = false;
+
+function captureFloatingSelectionRange() {
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+    const node = sel.anchorNode;
+    const container = document.getElementById('nbCanvasContainer');
+    if (container && node && container.contains(node)) {
+      _nbSavedFloatingRange = sel.getRangeAt(0).cloneRange();
+      _nbFloatingPickerActive = true;
+    }
+  }
+}
+
+function restoreFloatingSelectionRange() {
+  if (!_nbSavedFloatingRange) return false;
+  const sel = window.getSelection();
+  if (!sel) return false;
+  sel.removeAllRanges();
+  sel.addRange(_nbSavedFloatingRange);
+  return true;
+}
+
+function hideFloatingTextSelectionToolbar() {
+  const bar = document.getElementById('nbTextSelectionToolbar');
+  if (bar) bar.classList.remove('visible');
+}
+
+function refreshFloatingTextSelectionToolbar() {
+  const bar = document.getElementById('nbTextSelectionToolbar');
+  if (!bar) return;
+  if (_nbFloatingPickerActive) return;
+
+  if (!nbCanEditNow() || document.querySelector('.interactive-shape.is-dragging')) {
+    hideFloatingTextSelectionToolbar();
+    return;
+  }
+
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !sel.toString().trim()) {
+    hideFloatingTextSelectionToolbar();
+    return;
+  }
+
+  const container = document.getElementById('nbCanvasContainer');
+  const anchorEl = sel.anchorNode ? (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode) : null;
+  if (!container || !anchorEl || !container.contains(anchorEl)) {
+    hideFloatingTextSelectionToolbar();
+    return;
+  }
+  const editableRoot = anchorEl.closest('.nb-canvas-editor, .textbox-editable');
+  if (!editableRoot || editableRoot.getAttribute('contenteditable') === 'false') {
+    hideFloatingTextSelectionToolbar();
+    return;
+  }
+
+  const range = sel.getRangeAt(0);
+  const rect = range.getBoundingClientRect();
+  if (!rect || (rect.width === 0 && rect.height === 0)) {
+    hideFloatingTextSelectionToolbar();
+    return;
+  }
+
+  _nbSavedFloatingRange = range.cloneRange();
+
+  // Sync B/I/U active states & computed font size
+  bar.querySelectorAll('[data-mini-cmd]').forEach(btn => {
+    const cmd = btn.getAttribute('data-mini-cmd');
+    let active = false;
+    try { active = document.queryCommandState(cmd); } catch (_) {}
+    btn.classList.toggle('active', active);
+  });
+
+  const sizeSel = document.getElementById('nbMiniFontSize');
+  if (sizeSel) {
+    const cs = getComputedStyle(anchorEl);
+    const px = Math.round(parseFloat(cs.fontSize) || 14);
+    const closestOpt = Array.from(sizeSel.options).reduce((best, opt) => {
+      const val = parseInt(opt.value, 10) || 14;
+      return Math.abs(val - px) < Math.abs(best - px) ? val : best;
+    }, 14);
+    sizeSel.value = closestOpt + 'px';
+  }
+
+  bar.classList.add('visible');
+  const barRect = bar.getBoundingClientRect();
+  const barW = barRect.width || 270;
+  const barH = barRect.height || 38;
+
+  const toolbarBottom = document.getElementById('nbMainToolbar')?.getBoundingClientRect().bottom || 56;
+  const statusTop = document.querySelector('.nb-status-bar')?.getBoundingClientRect().top || window.innerHeight;
+  const mobilePill = document.getElementById('nbMobileObjectPill');
+  const mobilePillTop = (mobilePill && mobilePill.classList.contains('visible'))
+    ? mobilePill.getBoundingClientRect().top
+    : statusTop;
+  const safeBottom = Math.min(statusTop, mobilePillTop) - 8;
+
+  let top = rect.top - barH - 10;
+  if (top < toolbarBottom + 6) {
+    top = Math.min(safeBottom - barH, rect.bottom + 10);
+  }
+  top = Math.max(8, Math.min(safeBottom - barH, top));
+  const left = Math.max(8, Math.min(window.innerWidth - barW - 8, rect.left + (rect.width / 2) - (barW / 2)));
+
+  bar.style.top = Math.round(top) + 'px';
+  bar.style.left = Math.round(left) + 'px';
+}
+
+function execFloatingMiniFmt(cmd) {
+  _nbFloatingPickerActive = false;
+  restoreFloatingSelectionRange();
+  execFmt(cmd);
+  setTimeout(refreshFloatingTextSelectionToolbar, 10);
+}
+
+function applyFloatingFontSize(pixelSize) {
+  restoreFloatingSelectionRange();
+  applyFontSize(pixelSize);
+  _nbFloatingPickerActive = false;
+  setTimeout(refreshFloatingTextSelectionToolbar, 20);
+}
+
+function applyFloatingTextColor(color) {
+  restoreFloatingSelectionRange();
+  applyTextColor(color);
+  captureFloatingSelectionRange();
+}
+
+function applyFloatingHighlightColor(color) {
+  restoreFloatingSelectionRange();
+  applyHighlightColor(color);
+  captureFloatingSelectionRange();
+}
+
+function initFloatingTextSelectionToolbar() {
+  const bar = document.getElementById('nbTextSelectionToolbar');
+  if (!bar || bar.dataset.bound === '1') return;
+  bar.dataset.bound = '1';
+
+  let selTimer = null;
+  const scheduleRefresh = (delay = 25) => {
+    clearTimeout(selTimer);
+    selTimer = setTimeout(refreshFloatingTextSelectionToolbar, delay);
+  };
+
+  document.addEventListener('selectionchange', () => scheduleRefresh(40));
+  const container = document.getElementById('nbCanvasContainer');
+  if (container) {
+    container.addEventListener('mouseup', () => { _nbFloatingPickerActive = false; scheduleRefresh(15); });
+    container.addEventListener('dblclick', () => { _nbFloatingPickerActive = false; scheduleRefresh(20); });
+    container.addEventListener('touchend', () => { _nbFloatingPickerActive = false; scheduleRefresh(60); }, { passive: true });
+    container.addEventListener('scroll', () => {
+      if (!_nbFloatingPickerActive) hideFloatingTextSelectionToolbar();
+    }, { passive: true });
+  }
+
+  ['nbMiniTextColor', 'nbMiniHighlightColor', 'nbMiniFontSize'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('blur', () => {
+        _nbFloatingPickerActive = false;
+        scheduleRefresh(60);
+      });
+    }
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('#nbTextSelectionToolbar')) return;
+    _nbFloatingPickerActive = false;
+    if (!e.target.closest('#nbCanvasContainer')) {
+      hideFloatingTextSelectionToolbar();
+    }
+  }, true);
 }
 
 function applyLineHeight(lh) {
@@ -7361,6 +7776,49 @@ function getCroppedImgInlineStyle(crop) {
   return `width:${wPct}%; height:${hPct}%; left:${leftPct}%; top:${topPct}%;`;
 }
 
+function resolveShapeTextColor(shapeData, resolvedFill) {
+  if (shapeData && shapeData.textColor && shapeData.textColor !== 'auto') {
+    return shapeData.textColor;
+  }
+  const isDarkPaper = document.documentElement.classList.contains('dark');
+  const paperRgb = isDarkPaper ? [24, 28, 36] : [255, 255, 255];
+  const raw = String(resolvedFill || '').trim().toLowerCase();
+  let r = paperRgb[0], g = paperRgb[1], b = paperRgb[2], a = 1;
+
+  if (!raw || raw === 'transparent' || raw === 'none') {
+    a = 0;
+  } else if (raw.startsWith('#')) {
+    const hex = raw.slice(1);
+    if (hex.length === 3) {
+      r = parseInt(hex[0] + hex[0], 16);
+      g = parseInt(hex[1] + hex[1], 16);
+      b = parseInt(hex[2] + hex[2], 16);
+    } else if (hex.length === 6 || hex.length === 8) {
+      r = parseInt(hex.slice(0, 2), 16);
+      g = parseInt(hex.slice(2, 4), 16);
+      b = parseInt(hex.slice(4, 6), 16);
+      if (hex.length === 8) a = parseInt(hex.slice(6, 8), 16) / 255;
+    }
+  } else {
+    const m = raw.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/);
+    if (m) {
+      r = Number(m[1]);
+      g = Number(m[2]);
+      b = Number(m[3]);
+      a = m[4] != null ? Number(m[4]) : 1;
+    }
+  }
+
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b) || Number.isNaN(a)) {
+    return isDarkPaper ? '#f4f5f7' : '#0f172a';
+  }
+  const effR = r * a + paperRgb[0] * (1 - a);
+  const effG = g * a + paperRgb[1] * (1 - a);
+  const effB = b * a + paperRgb[2] * (1 - a);
+  const lum = (0.2126 * effR + 0.7152 * effG + 0.0722 * effB) / 255;
+  return lum < 0.44 ? '#ffffff' : '#0f172a';
+}
+
 function createShapeElement(shapeData) {
   const t = shapeData.type;
   const isCropping = (t === 'picture' && activeCroppingPictureId === shapeData.id);
@@ -7389,6 +7847,7 @@ function createShapeElement(shapeData) {
   const svgStrokeWidth = isNoOutline ? 0 : sw;
   const op = shapeData.opacity != null ? shapeData.opacity : 1;
   el.style.opacity = op;
+  const textColor = resolveShapeTextColor(shapeData, fill);
   const canEdit = canCurrentUserEditPage(pages.find(p => Number(p.id) === Number(currentPageId)));
 
   let innerVisual = '';
@@ -7422,22 +7881,22 @@ function createShapeElement(shapeData) {
       `;
     }
   } else if (t === 'rectangle') {
-    innerVisual = `<div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:6px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:6px;"><div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${stroke}; width:100%;">${shapeData.text || ''}</div></div>`;
+    innerVisual = `<div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:6px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:6px;"><div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${textColor}; width:100%;">${shapeData.text || ''}</div></div>`;
   } else if (t === 'circle') {
-    innerVisual = `<div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:50%; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:10px;"><div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${stroke}; width:100%;">${shapeData.text || ''}</div></div>`;
+    innerVisual = `<div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:50%; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:10px;"><div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${textColor}; width:100%;">${shapeData.text || ''}</div></div>`;
   } else if (t === 'diamond') {
     innerVisual = `
       <div style="width:100%; height:100%; position:relative; display:flex; align-items:center; justify-content:center;">
         <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute; inset:0; display:block; overflow:visible;">
           <polygon points="50,3 97,50 50,97 3,50" fill="${fill}" stroke="${svgStroke}" stroke-width="${svgStrokeWidth}" stroke-linejoin="round" />
         </svg>
-        <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="position:relative; z-index:2; text-align:center; font-weight:600; font-size:12.5px; color:${stroke}; width:66%; max-height:70%; overflow:hidden;">${shapeData.text || 'Decision?'}</div>
+        <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="position:relative; z-index:2; text-align:center; font-weight:600; font-size:12.5px; color:${textColor}; width:66%; max-height:70%; overflow:hidden;">${shapeData.text || 'Decision?'}</div>
       </div>
     `;
   } else if (t === 'oval') {
     innerVisual = `
       <div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:999px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:6px 14px;">
-        <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${stroke}; width:100%;">${shapeData.text || 'Terminal'}</div>
+        <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${textColor}; width:100%;">${shapeData.text || 'Terminal'}</div>
       </div>
     `;
   } else if (t === 'line' || t === 'straight_line') {
@@ -7477,7 +7936,7 @@ function createShapeElement(shapeData) {
   } else if (t === 'callout') {
     innerVisual = `
       <div style="width:100%; height:100%; position:relative; background:${fill}; border:${borderCss}; border-radius:8px; padding:6px 10px; box-sizing:border-box; display:flex; align-items:center; justify-content:center;">
-        <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${stroke}; width:100%;">${shapeData.text || 'Callout'}</div>
+        <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${textColor}; width:100%;">${shapeData.text || 'Callout'}</div>
         <div style="position:absolute; bottom:-9px; left:20px; width:0; height:0; border-left:7px solid transparent; border-right:7px solid transparent; border-top:9px solid ${isNoOutline ? fill : stroke};"></div>
       </div>
     `;
@@ -7485,11 +7944,11 @@ function createShapeElement(shapeData) {
     innerVisual = `
       <div class="interactive-textbox-inner" style="background:${fill}; border:${borderCss};">
         <div class="textbox-drag-bar" title="Drag Text Box All Around"><span style="font-size:10px; font-weight:700;">✥ Text Box</span><span style="font-size:9px; opacity:0.75;">Drag to Move</span></div>
-        <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}">${shapeData.text || ''}</div>
+        <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="color:${textColor};">${shapeData.text || ''}</div>
       </div>
     `;
   } else if (window.FlowchartSymbols && window.FlowchartSymbols.hasDef(t)) {
-    innerVisual = window.FlowchartSymbols.buildInnerHtml(t, fill, svgStroke, svgStrokeWidth, shapeData.text, canEdit);
+    innerVisual = window.FlowchartSymbols.buildInnerHtml(t, fill, svgStroke, svgStrokeWidth, shapeData.text, canEdit, textColor);
   }
 
   const lineHandles = isLineType(t)
@@ -8398,6 +8857,8 @@ function syncShapeFormatPanel(shape) {
   const sfNoFill = document.getElementById('nbSfNoFill');
   const sfStroke = document.getElementById('nbSfStrokeColor');
   const sfNoOutline = document.getElementById('nbSfNoOutline');
+  const sfText = document.getElementById('nbSfTextColor');
+  const sfAutoText = document.getElementById('nbSfAutoTextBtn');
   const sfWidth = document.getElementById('nbSfWidth');
   const sfHeight = document.getElementById('nbSfHeight');
   const sfStrokeWidth = document.getElementById('nbSfStrokeWidth');
@@ -8410,6 +8871,11 @@ function syncShapeFormatPanel(shape) {
   if (sfNoOutline) sfNoOutline.checked = (shape.noOutline === true || shape.strokeColor === 'none' || Number(shape.strokeWidth) === 0);
   if (sfFill && shape.fillColor && shape.fillColor.startsWith('#')) sfFill.value = shape.fillColor;
   if (sfStroke && shape.strokeColor && shape.strokeColor.startsWith('#')) sfStroke.value = shape.strokeColor;
+  if (sfText) {
+    const resolved = resolveShapeTextColor(shape, (shape.noFill || shape.fillColor === 'transparent') ? 'transparent' : shape.fillColor);
+    if (resolved.startsWith('#') && resolved.length === 7) sfText.value = resolved;
+  }
+  if (sfAutoText) sfAutoText.classList.toggle('active', !shape.textColor);
   if (sfWidth && shape.w) sfWidth.value = Math.round(shape.w);
   if (sfHeight && shape.h) sfHeight.value = Math.round(shape.h);
   if (sfStrokeWidth && shape.strokeWidth != null) sfStrokeWidth.value = String(shape.strokeWidth);
@@ -8419,7 +8885,7 @@ function syncShapeFormatPanel(shape) {
   if (sfOpacity) sfOpacity.value = String(shape.opacity != null ? shape.opacity : 1);
 }
 
-function updateSelectedShapeFromPanel() {
+function updateSelectedShapeFromPanel(textColorChanged = false) {
   if (!activeSelectedShapeId) return;
   const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
   if (!shape) return;
@@ -8428,6 +8894,7 @@ function updateSelectedShapeFromPanel() {
   const sfNoFill = document.getElementById('nbSfNoFill');
   const sfStroke = document.getElementById('nbSfStrokeColor');
   const sfNoOutline = document.getElementById('nbSfNoOutline');
+  const sfText = document.getElementById('nbSfTextColor');
   const sfWidth = document.getElementById('nbSfWidth');
   const sfHeight = document.getElementById('nbSfHeight');
   const sfStrokeWidth = document.getElementById('nbSfStrokeWidth');
@@ -8445,6 +8912,9 @@ function updateSelectedShapeFromPanel() {
 
   shape.noOutline = !!(sfNoOutline && sfNoOutline.checked);
   if (sfStroke) shape.strokeColor = sfStroke.value;
+  if (textColorChanged === true && sfText) {
+    shape.textColor = sfText.value;
+  }
   if (sfStrokeWidth) shape.strokeWidth = Number(sfStrokeWidth.value);
   if (sfBorderStyle) shape.borderStyle = sfBorderStyle.value;
   if (sfRouting && isLineType(shape.type)) shape.routing = sfRouting.value;
@@ -8452,6 +8922,16 @@ function updateSelectedShapeFromPanel() {
   if (sfWidth && Number(sfWidth.value) >= 20) shape.w = Number(sfWidth.value);
   if (sfHeight && Number(sfHeight.value) >= 20) shape.h = Number(sfHeight.value);
 
+  renderAllShapes();
+  selectShapeById(shape.id);
+  scheduleAutoSave();
+}
+
+function resetShapeTextColorToAuto() {
+  if (!activeSelectedShapeId) return;
+  const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
+  if (!shape) return;
+  delete shape.textColor;
   renderAllShapes();
   selectShapeById(shape.id);
   scheduleAutoSave();
