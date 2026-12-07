@@ -755,112 +755,175 @@
     }
     .nb-block-toolbar {
       position: absolute;
-      top: -22px;
-      left: 0;
-      height: 22px;
-      border-radius: 6px 6px 0 0;
-      background: #2563eb;
-      color: #ffffff;
+      top: -30px;
+      right: 0;
+      height: 24px;
+      padding: 0 3px;
+      gap: 2px;
+      margin: 0 !important;
+      border-radius: 999px;
+      background: var(--nb-surface, rgba(255, 255, 255, 0.96));
+      color: var(--nb-text-muted, #475569);
+      border: 1px solid var(--nb-border, #e2e8f0);
       display: inline-flex;
       align-items: center;
-      overflow: hidden;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.15s ease;
+      transition: opacity 0.15s ease, transform 0.15s ease;
       z-index: 27;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
       user-select: none;
     }
+    .nb-block-toolbar::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -10px;
+      height: 10px;
+    }
+    html.dark .nb-block-toolbar {
+      background: rgba(30, 41, 59, 0.96);
+      border-color: #334155;
+      color: #cbd5e1;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
     .nb-table-move-handle {
-      height: 22px;
-      padding: 0 8px;
+      height: 20px;
+      padding: 0 7px;
+      margin: 0 !important;
       background: transparent;
-      color: #ffffff;
-      font-size: 10px;
-      font-weight: 700;
+      color: var(--nb-text-muted, #475569);
+      font-size: 11px;
+      font-weight: 600;
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      cursor: move;
+      cursor: grab;
       user-select: none;
       white-space: nowrap;
+      border-radius: 999px;
+    }
+    .nb-table-move-handle:hover {
+      background: var(--nb-hover, #f1f5f9);
+      color: var(--nb-text, #0f172a);
+    }
+    html.dark .nb-table-move-handle {
+      color: #cbd5e1;
+    }
+    html.dark .nb-table-move-handle:hover {
+      background: #334155;
+      color: #ffffff;
     }
     .nb-block-action-btn,
     .nb-block-delete-btn {
-      height: 22px;
-      min-width: 22px;
-      padding: 0 6px;
+      height: 20px;
+      width: 20px;
+      min-width: 20px;
+      padding: 0;
+      margin: 0 !important;
       border: none;
-      border-left: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
       background: transparent;
-      color: #ffffff;
+      color: var(--nb-text-muted, #64748b);
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 600;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       line-height: 1;
+      transition: background 0.14s ease, color 0.14s ease;
     }
     .nb-block-action-btn:hover {
-      background: rgba(255, 255, 255, 0.18);
+      background: var(--nb-hover, #f1f5f9);
+      color: var(--nb-text, #0f172a);
     }
-    .nb-block-delete-btn {
-      color: #fecaca;
+    html.dark .nb-block-action-btn:hover {
+      background: #334155;
+      color: #ffffff;
     }
     .nb-block-delete-btn:hover {
-      background: #dc2626;
-      color: #ffffff;
+      background: #fee2e2;
+      color: #dc2626;
+    }
+    html.dark .nb-block-delete-btn:hover {
+      background: rgba(220, 38, 38, 0.25);
+      color: #fca5a5;
     }
     .nb-table-resize-handle {
       position: absolute;
       right: -5px;
       bottom: -5px;
-      width: 12px;
-      height: 12px;
+      width: 10px;
+      height: 10px;
+      margin: 0 !important;
       border-radius: 3px;
-      background: #2563eb;
-      border: 1.5px solid #ffffff;
+      background: #ffffff;
+      border: 1.5px solid #94a3b8;
       cursor: nwse-resize;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.15s ease;
+      transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease;
       z-index: 26;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
     }
     .nb-table-resize-e {
       position: absolute;
-      right: -5px;
+      right: -4px;
       top: 50%;
       transform: translateY(-50%);
-      width: 10px;
-      height: 26px;
-      border-radius: 4px;
-      background: #2563eb;
-      border: 1.5px solid #ffffff;
+      width: 6px;
+      height: 22px;
+      margin: 0 !important;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1.5px solid #94a3b8;
       cursor: ew-resize;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.15s ease;
+      transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease;
       z-index: 26;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+    }
+    .nb-table-resize-e::after {
+      content: '';
+      position: absolute;
+      inset: -6px -8px;
     }
     .nb-table-resize-s {
       position: absolute;
       left: 50%;
-      bottom: -5px;
+      bottom: -4px;
       transform: translateX(-50%);
-      width: 26px;
-      height: 10px;
-      border-radius: 4px;
-      background: #2563eb;
-      border: 1.5px solid #ffffff;
+      width: 22px;
+      height: 6px;
+      margin: 0 !important;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1.5px solid #94a3b8;
       cursor: ns-resize;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.15s ease;
+      transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease;
       z-index: 26;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+    }
+    .nb-table-resize-s::after {
+      content: '';
+      position: absolute;
+      inset: -8px -6px;
+    }
+    .nb-table-resize-handle:hover,
+    .nb-table-resize-e:hover,
+    .nb-table-resize-s:hover,
+    .nb-table-wrap.is-table-active .nb-table-resize-handle,
+    .nb-table-wrap.is-table-active .nb-table-resize-e,
+    .nb-table-wrap.is-table-active .nb-table-resize-s,
+    .nb-toc-wrap.is-table-active .nb-table-resize-handle,
+    .nb-toc-wrap.is-table-active .nb-table-resize-e {
+      border-color: #2563eb;
+      background: #2563eb;
     }
     .nb-table-wrap:hover .nb-block-toolbar,
     .nb-table-wrap:focus-within .nb-block-toolbar,
@@ -2231,12 +2294,22 @@
         padding: 0 10px;
         font-size: 11px;
       }
-      .nb-table-move-handle {
-        top: -30px;
+      .nb-block-toolbar {
+        top: -32px;
         height: 28px;
-        padding: 0 12px;
+        padding: 0 4px;
+      }
+      .nb-table-move-handle {
+        height: 24px;
+        padding: 0 8px;
         font-size: 11px;
-        border-radius: 8px 8px 0 0;
+      }
+      .nb-block-action-btn,
+      .nb-block-delete-btn {
+        height: 24px;
+        width: 24px;
+        min-width: 24px;
+        font-size: 12px;
       }
       .nb-table-resize-handle {
         width: 22px;
@@ -2502,10 +2575,13 @@
       font-size: 15px;
     }
     .nb-canvas-editor p,
-    .nb-canvas-editor div,
+    .nb-canvas-editor div:not(.nb-block-toolbar):not(.nb-table-move-handle):not(.nb-table-resize-handle):not(.nb-table-resize-e):not(.nb-table-resize-s):not(.nb-toc):not(.nb-toc *),
     .nb-canvas-editor li {
       text-align: left;
       margin-bottom: 0.85rem;
+    }
+    .nb-toc div {
+      margin-bottom: 0.25rem;
     }
     @media (max-width: 640px) {
       .nb-brand-divider,
@@ -6691,10 +6767,10 @@ function ensureBlockControls(wrap, labelText) {
     toolbar = document.createElement('div');
     toolbar.className = 'nb-block-toolbar';
     toolbar.innerHTML = `
-      <div class="nb-table-move-handle" title="Drag freely">✥ ${labelText}</div>
-      <button type="button" class="nb-block-action-btn" data-block-move="-1" title="Move Up in Document">↑</button>
-      <button type="button" class="nb-block-action-btn" data-block-move="1" title="Move Down in Document">↓</button>
-      <button type="button" class="nb-block-delete-btn" data-block-delete="1" title="Delete ${labelText}">✕</button>
+      <div class="nb-table-move-handle" title="Drag freely"><span style="opacity:0.6;letter-spacing:-1px;">&#x283F;</span> Move</div>
+      <button type="button" class="nb-block-action-btn" data-block-move="-1" title="Move Up in Document">&#8593;</button>
+      <button type="button" class="nb-block-action-btn" data-block-move="1" title="Move Down in Document">&#8595;</button>
+      <button type="button" class="nb-block-delete-btn" data-block-delete="1" title="Delete ${labelText}">&#10005;</button>
     `;
     wrap.appendChild(toolbar);
   }

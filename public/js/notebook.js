@@ -431,12 +431,12 @@ function initEmbeddedBlockControls() {
   if (typeof document === 'undefined' || document.getElementById('nbEmbedBlockToolbar')) return;
   const bar = document.createElement('div');
   bar.id = 'nbEmbedBlockToolbar';
-  bar.style.cssText = 'display:none; position:fixed; z-index:1100; align-items:center; gap:2px; background:#2563eb; color:#ffffff; border-radius:6px; padding:2px 4px; box-shadow:0 4px 12px rgba(15,23,42,0.22); font-size:11px; font-weight:700; user-select:none;';
+  bar.style.cssText = 'display:none; position:fixed; z-index:1100; align-items:center; gap:2px; background:#ffffff; color:#475569; border:1px solid #e2e8f0; border-radius:999px; padding:2px 4px; box-shadow:0 2px 8px rgba(15,23,42,0.08); font-size:11px; font-weight:600; user-select:none;';
   bar.innerHTML = `
-    <span id="nbEmbedBlockLabel" style="padding:0 6px; font-size:10.5px;">Block</span>
-    <button type="button" data-embed-move="-1" title="Move Up" style="border:none; border-left:1px solid rgba(255,255,255,0.25); background:transparent; color:#fff; cursor:pointer; padding:2px 7px; font-weight:700;">↑</button>
-    <button type="button" data-embed-move="1" title="Move Down" style="border:none; border-left:1px solid rgba(255,255,255,0.25); background:transparent; color:#fff; cursor:pointer; padding:2px 7px; font-weight:700;">↓</button>
-    <button type="button" data-embed-delete="1" title="Delete" style="border:none; border-left:1px solid rgba(255,255,255,0.25); background:transparent; color:#fecaca; cursor:pointer; padding:2px 7px; font-weight:700;">✕</button>
+    <span id="nbEmbedBlockLabel" style="padding:0 6px; font-size:10.5px; color:#64748b;">Block</span>
+    <button type="button" data-embed-move="-1" title="Move Up" style="border:none; border-radius:999px; background:transparent; color:#475569; cursor:pointer; width:22px; height:22px; font-weight:600;">&#8593;</button>
+    <button type="button" data-embed-move="1" title="Move Down" style="border:none; border-radius:999px; background:transparent; color:#475569; cursor:pointer; width:22px; height:22px; font-weight:600;">&#8595;</button>
+    <button type="button" data-embed-delete="1" title="Delete" style="border:none; border-radius:999px; background:transparent; color:#dc2626; cursor:pointer; width:22px; height:22px; font-weight:600;">&#10005;</button>
   `;
   document.body.appendChild(bar);
 
@@ -450,12 +450,13 @@ function initEmbeddedBlockControls() {
     activeEmbedBlockEl = block;
     activeEmbedBlockEditor = editor;
     const rect = block.getBoundingClientRect();
-    const label = block.classList.contains('nb-toc') ? 'Table of Contents' : 'Table';
+    const label = block.classList.contains('nb-toc') ? 'TOC' : 'Table';
     const lblEl = document.getElementById('nbEmbedBlockLabel');
     if (lblEl) lblEl.textContent = label;
     bar.style.display = 'inline-flex';
-    bar.style.top = Math.max(8, Math.round(rect.top - 28)) + 'px';
-    bar.style.left = Math.max(8, Math.round(rect.left)) + 'px';
+    const barW = bar.offsetWidth || 120;
+    bar.style.top = Math.max(8, Math.round(rect.top - 30)) + 'px';
+    bar.style.left = Math.max(8, Math.round(rect.right - barW)) + 'px';
   }
 
   bar.addEventListener('pointerdown', (e) => {
