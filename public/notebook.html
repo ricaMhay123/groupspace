@@ -624,32 +624,76 @@
 
     .nb-canvas-container {
       flex: 1;
-      overflow-y: auto;
+      overflow: auto;
       padding: 24px 32px;
       display: flex;
       flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .nb-zoom-slot {
+      flex: 0 0 auto;
+      margin: 0.75rem auto;
+      position: relative;
     }
 
     .nb-canvas {
       flex: 0 0 auto;
       display: flex;
       flex-direction: column;
-      padding: 40px 48px;
-      max-width: 900px;
-      width: 100%;
-      margin: 0 auto;
+      padding: 96px;
+      width: 816px;
+      max-width: 816px;
+      min-height: 1056px;
+      margin: 0;
       background: var(--nb-canvas-bg);
       border: 1px solid var(--nb-canvas-border);
       border-radius: 12px;
       box-shadow: var(--nb-canvas-shadow);
-      min-height: 620px;
       position: relative !important;
       overflow: visible;
-      transition: max-width 0.2s ease, padding 0.2s ease;
+      box-sizing: border-box;
+      transform-origin: top left;
+      transition: box-shadow 0.2s ease, padding 0.2s ease;
     }
     .nb-canvas.orientation-landscape {
-      max-width: 1140px;
-      min-height: 520px;
+      width: 1056px;
+      max-width: 1056px;
+      min-height: 816px;
+    }
+
+    /* Microsoft Word-style Dynamic Margin Alignment Guides (shown only during drag/resize near margins) */
+    .nb-margin-guide {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 42;
+      transition: opacity 0.1s ease;
+    }
+    .nb-margin-guide.visible {
+      opacity: 1;
+    }
+    .nb-margin-guide.top,
+    .nb-margin-guide.bottom,
+    .nb-margin-guide.center-y {
+      left: 0;
+      right: 0;
+      height: 0;
+      border-top: 1.5px dashed #10b981;
+    }
+    .nb-margin-guide.left,
+    .nb-margin-guide.right,
+    .nb-margin-guide.center-x {
+      top: 0;
+      bottom: 0;
+      width: 0;
+      border-left: 1.5px dashed #10b981;
+    }
+    .nb-margin-guide.center-x {
+      border-left-color: #0ea5e9;
+    }
+    .nb-margin-guide.center-y {
+      border-top-color: #0ea5e9;
     }
     .nb-canvas.columns-2 .nb-canvas-editor {
       column-count: 2;
@@ -1441,7 +1485,7 @@
         overflow-x: auto;
       }
       .nb-canvas-container { padding: 16px 12px 28px !important; }
-      .nb-canvas { padding: 20px 18px; min-height: 480px; margin: 8px auto; }
+      .nb-zoom-slot { margin: 8px auto; }
       .nb-status-bar {
         padding: 8px 16px;
         flex-wrap: wrap;
@@ -1607,13 +1651,6 @@
       padding-right: 0 !important;
       border-right: none !important;
       overflow: hidden !important;
-    }
-    .nb-layout.sidebar-collapsed .nb-canvas,
-    .nb-sidebar.sidebar-collapsed ~ .nb-editor-area .nb-canvas,
-    .nb-sidebar.desktop-collapsed ~ .nb-editor-area .nb-canvas,
-    body.sidebar-collapsed .nb-canvas {
-      max-width: 100% !important;
-      width: 100% !important;
     }
     .nb-sidebar-resizer {
       width: 6px;
@@ -2270,18 +2307,14 @@
     .nb-canvas-container {
       background: var(--nb-bg, #f8fafc);
       padding: 24px 32px 40px 32px !important;
-      align-items: center;
+      align-items: flex-start;
+      overflow: auto;
     }
     html.dark .nb-canvas-container {
       background: var(--nb-bg, #111215);
     }
     .nb-canvas {
       position: relative !important;
-      width: 100%;
-      max-width: 816px;
-      min-height: 900px;
-      margin: 1.5rem auto;
-      padding: 2.5rem 3rem;
       background-color: var(--nb-canvas-bg, #ffffff);
       color: var(--nb-canvas-text, #16181d);
       text-align: left !important;
@@ -2290,7 +2323,7 @@
       border-radius: 10px;
       border: 1px solid var(--nb-canvas-border, #e5e4df);
       box-shadow: var(--nb-canvas-shadow, 0 2px 12px rgba(20, 22, 27, 0.05));
-      transform-origin: top center;
+      transform-origin: top left;
     }
     .nb-canvas-editor {
       text-align: left !important;
@@ -2311,10 +2344,8 @@
       .nb-canvas-container {
         padding: 12px !important;
       }
-      .nb-canvas {
-        margin: 0.75rem auto;
-        padding: 1.25rem 1.25rem;
-        min-height: 480px;
+      .nb-zoom-slot {
+        margin: 0.5rem auto;
       }
     }
     .pdf-canvas-stack {
@@ -2946,10 +2977,22 @@
             <div class="nb-ribbon-row">
               <label for="nbPageMargins">Margins:</label>
               <select id="nbPageMargins" class="nb-edit-ctrl" onchange="applyPageMargins(this.value)">
-                <option value="normal" selected>Normal</option>
-                <option value="narrow">Narrow</option>
-                <option value="wide">Wide</option>
+                <option value="normal" selected>Normal (1")</option>
+                <option value="narrow">Narrow (0.5")</option>
+                <option value="wide">Wide (1" / 1.5")</option>
+                <option value="custom">Custom margins...</option>
               </select>
+              <span id="nbCustomMarginFields" style="display:none; align-items:center; gap:0.35rem;">
+                <label for="nbMarginTop" style="font-size:11px;">T:</label>
+                <input type="number" id="nbMarginTop" class="nb-edit-ctrl" min="0" max="4" step="0.05" value="1" title="Top margin" style="width:54px;" oninput="applyCustomMargins(false)" onchange="applyCustomMargins(true)">
+                <label for="nbMarginBottom" style="font-size:11px;">B:</label>
+                <input type="number" id="nbMarginBottom" class="nb-edit-ctrl" min="0" max="4" step="0.05" value="1" title="Bottom margin" style="width:54px;" oninput="applyCustomMargins(false)" onchange="applyCustomMargins(true)">
+                <label for="nbMarginLeft" style="font-size:11px;">L:</label>
+                <input type="number" id="nbMarginLeft" class="nb-edit-ctrl" min="0" max="4" step="0.05" value="1" title="Left margin" style="width:54px;" oninput="applyCustomMargins(false)" onchange="applyCustomMargins(true)">
+                <label for="nbMarginRight" style="font-size:11px;">R:</label>
+                <input type="number" id="nbMarginRight" class="nb-edit-ctrl" min="0" max="4" step="0.05" value="1" title="Right margin" style="width:54px;" oninput="applyCustomMargins(false)" onchange="applyCustomMargins(true)">
+                <span id="nbMarginUnitLabel" style="font-size:11px; color:var(--nb-text-muted, #64748b);">in</span>
+              </span>
               <label for="nbPageOrientation">Orientation:</label>
               <select id="nbPageOrientation" class="nb-edit-ctrl" onchange="applyPageOrientation(this.value)">
                 <option value="portrait" selected>Portrait</option>
@@ -3292,18 +3335,20 @@
 
     <!-- Canvas Container (Editable Page Title Bar + Hybrid Auto-Title System) -->
     <div class="nb-canvas-container" id="nbCanvasContainer" onclick="handleCanvasContainerClick(event)">
-      <div class="nb-canvas" id="nbCanvas">
-        <!-- Interactive Shapes, Lines & Text Boxes Overlay -->
-        <div id="nbShapesLayer" class="nb-shapes-layer"></div>
+      <div class="nb-zoom-slot" id="nbPrimaryZoomSlot">
+        <div class="nb-canvas" id="nbCanvas">
+          <!-- Interactive Shapes, Lines & Text Boxes Overlay -->
+          <div id="nbShapesLayer" class="nb-shapes-layer"></div>
 
-        <!-- Digital Inking HTML5 Canvas Overlay -->
-        <canvas id="nbInkCanvas" class="nb-ink-canvas"></canvas>
+          <!-- Digital Inking HTML5 Canvas Overlay -->
+          <canvas id="nbInkCanvas" class="nb-ink-canvas"></canvas>
 
-        <!-- Rich Text Canvas Editor -->
-        <div id="nbPageContent" class="nb-canvas-editor" contenteditable="true" spellcheck="true"
-             data-placeholder="Welcome to your centralized team notebook. Start typing here..."></div>
+          <!-- Rich Text Canvas Editor -->
+          <div id="nbPageContent" class="nb-canvas-editor" contenteditable="true" spellcheck="true"
+               data-placeholder="Welcome to your centralized team notebook. Start typing here..."></div>
+        </div>
       </div>
-      <button type="button" id="nbAddSheetBtn" class="nb-add-sheet-btn nb-edit-ctrl" onclick="appendBlankSheet()" title="Append a blank editable page sheet below">+ New Page</button>
+      <button type="button" id="nbAddSheetBtn" class="nb-add-sheet-btn nb-edit-ctrl" onclick="appendBlankSheet()" title="Append a blank editable page sheet below" style="margin:8px auto 0; align-self:center;">+ New Page</button>
     </div>
 
     <!-- Mobile Floating Touch Object Action Pill -->
@@ -3448,6 +3493,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.manualTitleInput = manualTitleInput;
   initNotebookSidebarResizer();
   initMobileObjectPillControls();
+  initNotebookPaperZoomObserver();
+  applyPageSetup(null);
   if (window.FlowchartSymbols) {
     window.FlowchartSymbols.populateSelectElement(document.getElementById('nbShapeSelect'));
   }
@@ -4240,7 +4287,10 @@ function serializePageContent() {
     size: currentPageSetup.size,
     unit: currentPageSetup.unit,
     w: currentPageSetup.w,
-    h: currentPageSetup.h
+    h: currentPageSetup.h,
+    orientation: currentPageSetup.orientation,
+    margins: currentPageSetup.margins,
+    marginInsets: currentPageSetup.marginInsets
   });
   return `<!--GS_SHAPES_JSON:${shapesJson}--><!--GS_PAGE_SETUP:${setupJson}-->` + htmlContent;
 }
@@ -4770,10 +4820,53 @@ function initNotebookSidebarResizer() {
 }
 
 let currentZoomPct = 100;
+let _nbSheetResizeObserver = null;
+
+function syncZoomSlotLayout(slot) {
+  if (!slot) return;
+  const sheet = slot.querySelector('.nb-canvas');
+  if (!sheet) return;
+  const scale = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+  const rawW = sheet.offsetWidth || parseFloat(sheet.style.width) || 816;
+  const rawH = sheet.offsetHeight || parseFloat(sheet.style.minHeight) || 1056;
+  slot.style.width = Math.round(rawW * scale) + 'px';
+  slot.style.height = Math.round(rawH * scale) + 'px';
+  sheet.style.transformOrigin = 'top left';
+  sheet.style.transform = scale === 1 ? '' : `scale(${scale})`;
+  sheet.style.margin = '0';
+}
+
+function nbSyncAllZoomSlots() {
+  document.querySelectorAll('#nbCanvasContainer .nb-zoom-slot').forEach(syncZoomSlotLayout);
+}
+
+function nbObserveSheetSize(sheet) {
+  if (!sheet || sheet.dataset.nbObserved === '1') return;
+  sheet.dataset.nbObserved = '1';
+  if (_nbSheetResizeObserver) {
+    _nbSheetResizeObserver.observe(sheet);
+  }
+}
+
+function initNotebookPaperZoomObserver() {
+  if (typeof ResizeObserver === 'function' && !_nbSheetResizeObserver) {
+    _nbSheetResizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const sheet = entry.target;
+        const slot = sheet && sheet.closest('.nb-zoom-slot');
+        if (slot) syncZoomSlotLayout(slot);
+      }
+      if (typeof window.syncNotebookInkCanvasSize === 'function') {
+        window.syncNotebookInkCanvasSize();
+      }
+    });
+  }
+  document.querySelectorAll('#nbCanvasContainer .nb-canvas').forEach(nbObserveSheetSize);
+}
+
 function setCanvasZoom(pct) {
   currentZoomPct = Math.max(60, Math.min(150, Number(pct) || 100));
-  const canvas = document.getElementById('nbCanvas');
-  if (canvas) canvas.style.zoom = (currentZoomPct / 100);
+  nbSyncAllZoomSlots();
   const lbl = document.getElementById('nbZoomLabel');
   if (lbl) lbl.textContent = currentZoomPct + '%';
   const slider = document.getElementById('nbZoomSlider');
@@ -4962,72 +5055,298 @@ function applyLineHeight(lh) {
   scheduleAutoSave();
 }
 
-/* ── LAYOUT TAB: PAGE SETUP (MARGINS, ORIENTATION & COLUMNS) ── */
-function applyPageMargins(preset) {
-  const canvas = document.getElementById('nbCanvas');
-  if (!canvas) return;
-  if (preset === 'narrow') {
-    canvas.style.padding = '18px 24px';
-  } else if (preset === 'wide') {
-    canvas.style.padding = '60px 72px';
-  } else {
-    canvas.style.padding = '40px 48px';
-  }
-}
-
-function applyPageOrientation(orientation) {
-  const canvas = document.getElementById('nbCanvas');
-  if (!canvas) return;
-  canvas.classList.toggle('orientation-landscape', orientation === 'landscape');
-}
-
-function applyPageColumns(cols) {
-  const canvas = document.getElementById('nbCanvas');
-  if (!canvas) return;
-  canvas.classList.toggle('columns-2', String(cols) === '2');
-  canvas.classList.toggle('columns-3', String(cols) === '3');
-}
-
-/* ── Page Setup: paper size (Letter / A4 / Legal / Custom in in, cm or mm), saved with each document ── */
+/* ── LAYOUT TAB: PAGE SETUP (MARGINS, ORIENTATION, PAPER SIZE & WORD GUIDES) ── */
 const NB_PAPER_PRESETS = {
-  letter: { maxWidth: 850, minHeight: 1100, unit: 'in', w: 8.5, h: 11 },
-  a4: { maxWidth: 800, minHeight: 1130, unit: 'mm', w: 210, h: 297 },
-  legal: { maxWidth: 850, minHeight: 1400, unit: 'in', w: 8.5, h: 14 }
+  letter: { widthPx: 816, heightPx: 1056, unit: 'in', w: 8.5, h: 11 },
+  a4:     { widthPx: 794, heightPx: 1123, unit: 'mm', w: 210, h: 297 },
+  legal:  { widthPx: 816, heightPx: 1344, unit: 'in', w: 8.5, h: 14 }
+};
+const NB_MARGIN_PRESETS_IN = {
+  normal: { top: 1, right: 1, bottom: 1, left: 1 },
+  narrow: { top: 0.5, right: 0.5, bottom: 0.5, left: 0.5 },
+  wide:   { top: 1, right: 1.5, bottom: 1, left: 1.5 }
 };
 const NB_UNIT_TO_PX = { in: 96, cm: 96 / 2.54, mm: 96 / 25.4 };
 const NB_UNIT_DECIMALS = { in: 2, cm: 1, mm: 0 };
 const NB_PAPER_LIMITS_PX = { minW: 300, maxW: 2000, minH: 300, maxH: 6000 };
-const NB_DEFAULT_PAGE_SETUP = { size: 'letter', unit: 'in', w: 8.5, h: 11 };
-let currentPageSetup = { ...NB_DEFAULT_PAGE_SETUP };
+const NB_DEFAULT_PAGE_SETUP = {
+  size: 'letter',
+  unit: 'in',
+  w: 8.5,
+  h: 11,
+  orientation: 'portrait',
+  margins: 'normal',
+  marginInsets: { top: 1, right: 1, bottom: 1, left: 1 }
+};
+let currentPageSetup = {
+  ...NB_DEFAULT_PAGE_SETUP,
+  marginInsets: { ...NB_DEFAULT_PAGE_SETUP.marginInsets }
+};
 
 function nbRoundUnit(value, unit) {
   const d = NB_UNIT_DECIMALS[unit] != null ? NB_UNIT_DECIMALS[unit] : 2;
   return Number(Number(value).toFixed(d));
 }
 
-function nbCustomPxFromSetup(setup) {
+function nbConvertMarginInsets(insets, fromUnit, toUnit) {
+  const factor = (NB_UNIT_TO_PX[fromUnit] || NB_UNIT_TO_PX.in) / (NB_UNIT_TO_PX[toUnit] || NB_UNIT_TO_PX.in);
+  return {
+    top: nbRoundUnit((Number(insets?.top) || 0) * factor, toUnit),
+    right: nbRoundUnit((Number(insets?.right) || 0) * factor, toUnit),
+    bottom: nbRoundUnit((Number(insets?.bottom) || 0) * factor, toUnit),
+    left: nbRoundUnit((Number(insets?.left) || 0) * factor, toUnit)
+  };
+}
+
+function nbGetEffectivePaperPx(setup = currentPageSetup) {
+  let rawW, rawH;
+  if (setup.size === 'custom') {
+    const factor = NB_UNIT_TO_PX[setup.unit] || NB_UNIT_TO_PX.in;
+    rawW = Math.max(NB_PAPER_LIMITS_PX.minW, Math.min(NB_PAPER_LIMITS_PX.maxW, Math.round((Number(setup.w) || 0) * factor)));
+    rawH = Math.max(NB_PAPER_LIMITS_PX.minH, Math.min(NB_PAPER_LIMITS_PX.maxH, Math.round((Number(setup.h) || 0) * factor)));
+  } else {
+    const preset = NB_PAPER_PRESETS[setup.size] || NB_PAPER_PRESETS.letter;
+    rawW = preset.widthPx;
+    rawH = preset.heightPx;
+  }
+  const isLandscape = setup.orientation === 'landscape';
+  return {
+    wPx: isLandscape ? rawH : rawW,
+    hPx: isLandscape ? rawW : rawH
+  };
+}
+
+function nbGetEffectiveMarginsPx(setup = currentPageSetup, paperPx = null) {
+  const dims = paperPx || nbGetEffectivePaperPx(setup);
   const factor = NB_UNIT_TO_PX[setup.unit] || NB_UNIT_TO_PX.in;
-  const wPx = Math.max(NB_PAPER_LIMITS_PX.minW, Math.min(NB_PAPER_LIMITS_PX.maxW, Math.round((Number(setup.w) || 0) * factor)));
-  const hPx = Math.max(NB_PAPER_LIMITS_PX.minH, Math.min(NB_PAPER_LIMITS_PX.maxH, Math.round((Number(setup.h) || 0) * factor)));
-  return { wPx, hPx };
+  const maxHoriz = Math.max(48, Math.floor((dims.wPx - 140) / 2));
+  const maxVert = Math.max(48, Math.floor((dims.hPx - 140) / 2));
+
+  let rawInsets;
+  if (setup.margins === 'custom' && setup.marginInsets) {
+    rawInsets = {
+      top: Math.round((Number(setup.marginInsets.top) || 0) * factor),
+      right: Math.round((Number(setup.marginInsets.right) || 0) * factor),
+      bottom: Math.round((Number(setup.marginInsets.bottom) || 0) * factor),
+      left: Math.round((Number(setup.marginInsets.left) || 0) * factor)
+    };
+  } else {
+    const presetIn = NB_MARGIN_PRESETS_IN[setup.margins] || NB_MARGIN_PRESETS_IN.normal;
+    rawInsets = {
+      top: Math.round(presetIn.top * 96),
+      right: Math.round(presetIn.right * 96),
+      bottom: Math.round(presetIn.bottom * 96),
+      left: Math.round(presetIn.left * 96)
+    };
+  }
+  return {
+    top: Math.max(0, Math.min(maxVert, rawInsets.top)),
+    right: Math.max(0, Math.min(maxHoriz, rawInsets.right)),
+    bottom: Math.max(0, Math.min(maxVert, rawInsets.bottom)),
+    left: Math.max(0, Math.min(maxHoriz, rawInsets.left))
+  };
+}
+
+function ensureSheetMarginGuides(sheet) {
+  if (!sheet) return {};
+  const names = ['top', 'bottom', 'left', 'right', 'center-x', 'center-y'];
+  const map = {};
+  names.forEach(cls => {
+    let el = sheet.querySelector(':scope > .nb-margin-guide.' + cls);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'nb-margin-guide ' + cls;
+      el.setAttribute('aria-hidden', 'true');
+      sheet.appendChild(el);
+    }
+    map[cls] = el;
+  });
+  return map;
+}
+
+function getSheetMarginMetrics(sheet) {
+  const cs = sheet ? getComputedStyle(sheet) : null;
+  const w = sheet ? (sheet.clientWidth || parseFloat(sheet.style.width) || 816) : 816;
+  const h = sheet ? (sheet.clientHeight || parseFloat(sheet.style.minHeight) || 1056) : 1056;
+  const mTop = cs ? (parseFloat(cs.paddingTop) || 0) : 96;
+  const mRight = cs ? (parseFloat(cs.paddingRight) || 0) : 96;
+  const mBottom = cs ? (parseFloat(cs.paddingBottom) || 0) : 96;
+  const mLeft = cs ? (parseFloat(cs.paddingLeft) || 0) : 96;
+  return {
+    w, h, mTop, mRight, mBottom, mLeft,
+    rightLine: Math.max(mLeft + 40, w - mRight),
+    bottomLine: Math.max(mTop + 40, h - mBottom),
+    centerX: Math.round(w / 2),
+    centerY: Math.round(h / 2)
+  };
+}
+
+function setVisibleMarginGuides(sheet, activeMap) {
+  if (!sheet) return;
+  const m = getSheetMarginMetrics(sheet);
+  const guides = ensureSheetMarginGuides(sheet);
+
+  if (guides.top) {
+    guides.top.style.top = m.mTop + 'px';
+    guides.top.classList.toggle('visible', Boolean(activeMap && activeMap.top));
+  }
+  if (guides.bottom) {
+    guides.bottom.style.top = m.bottomLine + 'px';
+    guides.bottom.classList.toggle('visible', Boolean(activeMap && activeMap.bottom));
+  }
+  if (guides.left) {
+    guides.left.style.left = m.mLeft + 'px';
+    guides.left.classList.toggle('visible', Boolean(activeMap && activeMap.left));
+  }
+  if (guides.right) {
+    guides.right.style.left = m.rightLine + 'px';
+    guides.right.classList.toggle('visible', Boolean(activeMap && activeMap.right));
+  }
+  if (guides['center-x']) {
+    guides['center-x'].style.left = m.centerX + 'px';
+    guides['center-x'].classList.toggle('visible', Boolean(activeMap && activeMap.centerX));
+  }
+  if (guides['center-y']) {
+    guides['center-y'].style.top = m.centerY + 'px';
+    guides['center-y'].classList.toggle('visible', Boolean(activeMap && activeMap.centerY));
+  }
+}
+
+function hideAllMarginGuides(sheet) {
+  const scope = sheet || document;
+  scope.querySelectorAll('.nb-margin-guide.visible').forEach(el => el.classList.remove('visible'));
+}
+
+function snapAndShowMarginGuides(sheet, rawX, rawY, elW, elH, snapThreshold = 10) {
+  const m = getSheetMarginMetrics(sheet);
+  const maxX = Math.max(0, m.w - elW);
+  const maxY = Math.max(0, m.h - elH);
+  let x = Math.max(0, Math.min(maxX, rawX));
+  let y = Math.max(0, Math.min(maxY, rawY));
+  const active = { top: false, bottom: false, left: false, right: false, centerX: false, centerY: false };
+
+  // Horizontal margin / center alignment check
+  const dLeft = Math.abs(x - m.mLeft);
+  const dRight = Math.abs((x + elW) - m.rightLine);
+  const dCenterX = Math.abs((x + elW / 2) - m.centerX);
+  const minDx = Math.min(dLeft, dRight, dCenterX);
+  if (minDx <= snapThreshold) {
+    if (minDx === dLeft) {
+      x = m.mLeft;
+      active.left = true;
+    } else if (minDx === dRight) {
+      x = m.rightLine - elW;
+      active.right = true;
+    } else {
+      x = Math.round(m.centerX - elW / 2);
+      active.centerX = true;
+    }
+  }
+
+  // Vertical margin / center alignment check
+  const dTop = Math.abs(y - m.mTop);
+  const dBottom = Math.abs((y + elH) - m.bottomLine);
+  const dCenterY = Math.abs((y + elH / 2) - m.centerY);
+  const minDy = Math.min(dTop, dBottom, dCenterY);
+  if (minDy <= snapThreshold) {
+    if (minDy === dTop) {
+      y = m.mTop;
+      active.top = true;
+    } else if (minDy === dBottom) {
+      y = m.bottomLine - elH;
+      active.bottom = true;
+    } else {
+      y = Math.round(m.centerY - elH / 2);
+      active.centerY = true;
+    }
+  }
+
+  x = Math.round(Math.max(0, Math.min(maxX, x)));
+  y = Math.round(Math.max(0, Math.min(maxY, y)));
+  setVisibleMarginGuides(sheet, active);
+  return { x, y };
+}
+
+function resizeSnapAndShowMarginGuides(sheet, corner, box, keepAspect, aspect, snapThreshold = 10) {
+  const m = getSheetMarginMetrics(sheet);
+  let { x, y, w, h } = box;
+  const active = { top: false, bottom: false, left: false, right: false };
+
+  const movesLeft = corner === 'ml' || corner === 'tl' || corner === 'bl';
+  const movesRight = corner === 'mr' || corner === 'tr' || corner === 'br';
+  const movesTop = corner === 'tc' || corner === 'tl' || corner === 'tr';
+  const movesBottom = corner === 'bc' || corner === 'bl' || corner === 'br';
+
+  if (movesLeft && Math.abs(x - m.mLeft) <= snapThreshold) {
+    const rightEdge = x + w;
+    if (rightEdge - m.mLeft >= 40) {
+      x = m.mLeft;
+      w = rightEdge - x;
+      if (keepAspect && aspect > 0) {
+        const nextH = Math.max(24, w / aspect);
+        if (movesTop) y = (y + h) - nextH;
+        h = nextH;
+      }
+      active.left = true;
+    }
+  }
+  if (movesRight && Math.abs((x + w) - m.rightLine) <= snapThreshold) {
+    if (m.rightLine - x >= 40) {
+      w = m.rightLine - x;
+      if (keepAspect && aspect > 0) {
+        const nextH = Math.max(24, w / aspect);
+        if (movesTop) y = (y + h) - nextH;
+        h = nextH;
+      }
+      active.right = true;
+    }
+  }
+  if (movesTop && Math.abs(y - m.mTop) <= snapThreshold) {
+    const bottomEdge = y + h;
+    if (bottomEdge - m.mTop >= 24) {
+      y = m.mTop;
+      h = bottomEdge - y;
+      active.top = true;
+    }
+  }
+  if (movesBottom && Math.abs((y + h) - m.bottomLine) <= snapThreshold) {
+    if (m.bottomLine - y >= 24) {
+      h = m.bottomLine - y;
+      active.bottom = true;
+    }
+  }
+
+  x = Math.max(0, x);
+  y = Math.max(0, y);
+  w = Math.min(w, Math.max(40, m.w - x));
+  h = Math.min(h, Math.max(24, m.h - y));
+  setVisibleMarginGuides(sheet, active);
+  return { x, y, w, h };
 }
 
 function nbApplyPaperDimsToCanvas(canvas) {
   if (!canvas) return;
-  const setup = currentPageSetup;
-  if (setup.size === 'custom') {
-    const { wPx, hPx } = nbCustomPxFromSetup(setup);
-    canvas.style.maxWidth = wPx + 'px';
-    canvas.style.minHeight = hPx + 'px';
-    return;
-  }
-  const preset = NB_PAPER_PRESETS[setup.size] || NB_PAPER_PRESETS.letter;
-  canvas.style.maxWidth = preset.maxWidth + 'px';
-  canvas.style.minHeight = preset.minHeight + 'px';
+  const paperPx = nbGetEffectivePaperPx(currentPageSetup);
+  const marginsPx = nbGetEffectiveMarginsPx(currentPageSetup, paperPx);
+  canvas.classList.toggle('orientation-landscape', currentPageSetup.orientation === 'landscape');
+  canvas.style.width = paperPx.wPx + 'px';
+  canvas.style.maxWidth = paperPx.wPx + 'px';
+  canvas.style.minWidth = paperPx.wPx + 'px';
+  canvas.style.minHeight = paperPx.hPx + 'px';
+  canvas.style.paddingTop = marginsPx.top + 'px';
+  canvas.style.paddingRight = marginsPx.right + 'px';
+  canvas.style.paddingBottom = marginsPx.bottom + 'px';
+  canvas.style.paddingLeft = marginsPx.left + 'px';
+  ensureSheetMarginGuides(canvas);
+  nbObserveSheetSize(canvas);
 }
 
 function nbApplyPaperToAllSheets() {
   document.querySelectorAll('#nbCanvasContainer .nb-canvas').forEach(nbApplyPaperDimsToCanvas);
+  nbSyncAllZoomSlots();
+  if (typeof window.syncNotebookInkCanvasSize === 'function') {
+    window.syncNotebookInkCanvasSize();
+  }
 }
 
 function nbSyncPaperControls() {
@@ -5037,14 +5356,36 @@ function nbSyncPaperControls() {
   const unitSel = document.getElementById('nbCustomPaperUnit');
   const wEl = document.getElementById('nbCustomPaperW');
   const hEl = document.getElementById('nbCustomPaperH');
+  const orientSel = document.getElementById('nbPageOrientation');
+  const marginSel = document.getElementById('nbPageMargins');
+  const customMarginFields = document.getElementById('nbCustomMarginFields');
+  const marginUnitLbl = document.getElementById('nbMarginUnitLabel');
+
   if (sizeSel) sizeSel.value = setup.size;
   if (fields) fields.style.display = setup.size === 'custom' ? 'inline-flex' : 'none';
   if (unitSel) unitSel.value = setup.unit;
+  if (orientSel) orientSel.value = setup.orientation || 'portrait';
+  if (marginSel) marginSel.value = setup.margins || 'normal';
+  if (customMarginFields) customMarginFields.style.display = setup.margins === 'custom' ? 'inline-flex' : 'none';
+  if (marginUnitLbl) marginUnitLbl.textContent = setup.unit;
+
   const decimals = NB_UNIT_DECIMALS[setup.unit] != null ? NB_UNIT_DECIMALS[setup.unit] : 2;
   const step = decimals === 0 ? '1' : (decimals === 1 ? '0.1' : '0.01');
   [wEl, hEl].forEach(el => { if (el) el.step = step; });
   if (wEl) wEl.value = nbRoundUnit(setup.w, setup.unit);
   if (hEl) hEl.value = nbRoundUnit(setup.h, setup.unit);
+
+  const mTopEl = document.getElementById('nbMarginTop');
+  const mBotEl = document.getElementById('nbMarginBottom');
+  const mLeftEl = document.getElementById('nbMarginLeft');
+  const mRightEl = document.getElementById('nbMarginRight');
+  const insets = setup.marginInsets || NB_MARGIN_PRESETS_IN.normal;
+  [mTopEl, mBotEl, mLeftEl, mRightEl].forEach(el => { if (el) el.step = step; });
+  if (mTopEl) mTopEl.value = nbRoundUnit(insets.top, setup.unit);
+  if (mBotEl) mBotEl.value = nbRoundUnit(insets.bottom, setup.unit);
+  if (mLeftEl) mLeftEl.value = nbRoundUnit(insets.left, setup.unit);
+  if (mRightEl) mRightEl.value = nbRoundUnit(insets.right, setup.unit);
+
   nbUpdateCustomSizeBounds();
 }
 
@@ -5061,48 +5402,155 @@ function nbUpdateCustomSizeBounds() {
     hEl.min = nbRoundUnit(NB_PAPER_LIMITS_PX.minH / factor, unit);
     hEl.max = nbRoundUnit(NB_PAPER_LIMITS_PX.maxH / factor, unit);
   }
+  const mMax = nbRoundUnit((4 * 96) / factor, unit);
+  ['nbMarginTop', 'nbMarginBottom', 'nbMarginLeft', 'nbMarginRight'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.min = '0';
+      el.max = String(mMax);
+    }
+  });
 }
 
 function applyPageSetup(setup) {
   const next = setup && typeof setup === 'object' ? setup : NB_DEFAULT_PAGE_SETUP;
   const size = (next.size === 'custom' || NB_PAPER_PRESETS[next.size]) ? next.size : 'letter';
-  const unit = NB_UNIT_TO_PX[next.unit] ? next.unit : 'in';
+  const unit = NB_UNIT_TO_PX[next.unit] ? next.unit : (NB_PAPER_PRESETS[size]?.unit || 'in');
   const preset = NB_PAPER_PRESETS[size];
+  const orientation = next.orientation === 'landscape' ? 'landscape' : 'portrait';
+  const margins = (next.margins === 'custom' || NB_MARGIN_PRESETS_IN[next.margins]) ? next.margins : 'normal';
+
+  let resolvedUnit = unit;
+  let w = Number(next.w) > 0 ? Number(next.w) : (preset ? preset.w : NB_DEFAULT_PAGE_SETUP.w);
+  let h = Number(next.h) > 0 ? Number(next.h) : (preset ? preset.h : NB_DEFAULT_PAGE_SETUP.h);
+  if (size !== 'custom' && preset) {
+    resolvedUnit = preset.unit;
+    w = preset.w;
+    h = preset.h;
+  }
+
+  let marginInsets;
+  if (margins === 'custom' && next.marginInsets && typeof next.marginInsets === 'object') {
+    const srcUnit = NB_UNIT_TO_PX[next.unit] ? next.unit : resolvedUnit;
+    marginInsets = srcUnit === resolvedUnit
+      ? {
+          top: Math.max(0, Number(next.marginInsets.top) || 0),
+          right: Math.max(0, Number(next.marginInsets.right) || 0),
+          bottom: Math.max(0, Number(next.marginInsets.bottom) || 0),
+          left: Math.max(0, Number(next.marginInsets.left) || 0)
+        }
+      : nbConvertMarginInsets(next.marginInsets, srcUnit, resolvedUnit);
+  } else {
+    marginInsets = nbConvertMarginInsets(NB_MARGIN_PRESETS_IN[margins] || NB_MARGIN_PRESETS_IN.normal, 'in', resolvedUnit);
+  }
+
   currentPageSetup = {
     size,
-    unit,
-    w: Number(next.w) > 0 ? Number(next.w) : (preset ? preset.w : NB_DEFAULT_PAGE_SETUP.w),
-    h: Number(next.h) > 0 ? Number(next.h) : (preset ? preset.h : NB_DEFAULT_PAGE_SETUP.h)
+    unit: resolvedUnit,
+    w,
+    h,
+    orientation,
+    margins,
+    marginInsets
   };
-  if (size !== 'custom' && preset) {
-    currentPageSetup.unit = preset.unit;
-    currentPageSetup.w = preset.w;
-    currentPageSetup.h = preset.h;
-  }
   nbSyncPaperControls();
   nbApplyPaperToAllSheets();
 }
 
+function applyPageMargins(preset) {
+  const unit = currentPageSetup.unit;
+  if (preset === 'custom') {
+    const curInsets = currentPageSetup.margins === 'custom' && currentPageSetup.marginInsets
+      ? currentPageSetup.marginInsets
+      : nbConvertMarginInsets(NB_MARGIN_PRESETS_IN[currentPageSetup.margins] || NB_MARGIN_PRESETS_IN.normal, 'in', unit);
+    currentPageSetup = { ...currentPageSetup, margins: 'custom', marginInsets: curInsets };
+  } else {
+    const chosen = NB_MARGIN_PRESETS_IN[preset] ? preset : 'normal';
+    currentPageSetup = {
+      ...currentPageSetup,
+      margins: chosen,
+      marginInsets: nbConvertMarginInsets(NB_MARGIN_PRESETS_IN[chosen], 'in', unit)
+    };
+  }
+  nbSyncPaperControls();
+  nbApplyPaperToAllSheets();
+  scheduleAutoSave();
+}
+
+function applyCustomMargins(isFinal) {
+  const t = parseFloat(document.getElementById('nbMarginTop')?.value);
+  const b = parseFloat(document.getElementById('nbMarginBottom')?.value);
+  const l = parseFloat(document.getElementById('nbMarginLeft')?.value);
+  const r = parseFloat(document.getElementById('nbMarginRight')?.value);
+  if ([t, b, l, r].some(v => Number.isNaN(v) || v < 0)) return;
+  currentPageSetup = {
+    ...currentPageSetup,
+    margins: 'custom',
+    marginInsets: { top: t, right: r, bottom: b, left: l }
+  };
+  nbApplyPaperToAllSheets();
+  if (isFinal) {
+    const factor = NB_UNIT_TO_PX[currentPageSetup.unit] || NB_UNIT_TO_PX.in;
+    const marginsPx = nbGetEffectiveMarginsPx(currentPageSetup);
+    currentPageSetup.marginInsets = {
+      top: nbRoundUnit(marginsPx.top / factor, currentPageSetup.unit),
+      right: nbRoundUnit(marginsPx.right / factor, currentPageSetup.unit),
+      bottom: nbRoundUnit(marginsPx.bottom / factor, currentPageSetup.unit),
+      left: nbRoundUnit(marginsPx.left / factor, currentPageSetup.unit)
+    };
+    nbSyncPaperControls();
+  }
+  scheduleAutoSave();
+}
+
+function applyPageOrientation(orientation) {
+  currentPageSetup = {
+    ...currentPageSetup,
+    orientation: orientation === 'landscape' ? 'landscape' : 'portrait'
+  };
+  nbApplyPaperToAllSheets();
+  scheduleAutoSave();
+}
+
+function applyPageColumns(cols) {
+  document.querySelectorAll('#nbCanvasContainer .nb-canvas').forEach(canvas => {
+    canvas.classList.toggle('columns-2', String(cols) === '2');
+    canvas.classList.toggle('columns-3', String(cols) === '3');
+  });
+}
+
 function applyPaperSize(size) {
   if (size !== 'custom') {
-    applyPageSetup({ size });
+    const preset = NB_PAPER_PRESETS[size] || NB_PAPER_PRESETS.letter;
+    const oldUnit = currentPageSetup.unit;
+    const newUnit = preset.unit;
+    const marginInsets = currentPageSetup.margins === 'custom'
+      ? nbConvertMarginInsets(currentPageSetup.marginInsets, oldUnit, newUnit)
+      : nbConvertMarginInsets(NB_MARGIN_PRESETS_IN[currentPageSetup.margins] || NB_MARGIN_PRESETS_IN.normal, 'in', newUnit);
+    currentPageSetup = {
+      ...currentPageSetup,
+      size,
+      unit: newUnit,
+      w: preset.w,
+      h: preset.h,
+      marginInsets
+    };
+    nbSyncPaperControls();
+    nbApplyPaperToAllSheets();
     scheduleAutoSave();
     return;
   }
   // Start from the paper currently shown (like Word), then let the user edit the numbers
   const cur = currentPageSetup;
   const preset = NB_PAPER_PRESETS[cur.size];
-  currentPageSetup = {
-    size: 'custom',
-    unit: cur.unit,
-    w: cur.w,
-    h: cur.h
-  };
+  let w = cur.w;
+  let h = cur.h;
   if (preset && cur.size !== 'custom') {
     const factor = NB_UNIT_TO_PX[cur.unit];
-    currentPageSetup.w = nbRoundUnit((preset.w * NB_UNIT_TO_PX[preset.unit]) / factor, cur.unit);
-    currentPageSetup.h = nbRoundUnit((preset.h * NB_UNIT_TO_PX[preset.unit]) / factor, cur.unit);
+    w = nbRoundUnit((preset.w * NB_UNIT_TO_PX[preset.unit]) / factor, cur.unit);
+    h = nbRoundUnit((preset.h * NB_UNIT_TO_PX[preset.unit]) / factor, cur.unit);
   }
+  currentPageSetup = { ...currentPageSetup, size: 'custom', w, h };
   nbSyncPaperControls();
   nbApplyPaperToAllSheets();
   scheduleAutoSave();
@@ -5114,14 +5562,14 @@ function applyCustomPaperSize(isFinal) {
   const w = parseFloat(wEl && wEl.value);
   const h = parseFloat(hEl && hEl.value);
   if (!(w > 0) || !(h > 0)) return;
-  currentPageSetup = { size: 'custom', unit: currentPageSetup.unit, w, h };
+  currentPageSetup = { ...currentPageSetup, size: 'custom', w, h };
   nbApplyPaperToAllSheets();
   if (isFinal) {
-    // Snap the boxes to the allowed range once the user finishes typing
-    const { wPx, hPx } = nbCustomPxFromSetup(currentPageSetup);
-    const factor = NB_UNIT_TO_PX[currentPageSetup.unit];
-    currentPageSetup.w = nbRoundUnit(wPx / factor, currentPageSetup.unit);
-    currentPageSetup.h = nbRoundUnit(hPx / factor, currentPageSetup.unit);
+    const factor = NB_UNIT_TO_PX[currentPageSetup.unit] || NB_UNIT_TO_PX.in;
+    const rawW = Math.max(NB_PAPER_LIMITS_PX.minW, Math.min(NB_PAPER_LIMITS_PX.maxW, Math.round(w * factor)));
+    const rawH = Math.max(NB_PAPER_LIMITS_PX.minH, Math.min(NB_PAPER_LIMITS_PX.maxH, Math.round(h * factor)));
+    currentPageSetup.w = nbRoundUnit(rawW / factor, currentPageSetup.unit);
+    currentPageSetup.h = nbRoundUnit(rawH / factor, currentPageSetup.unit);
     nbSyncPaperControls();
   }
   scheduleAutoSave();
@@ -5132,10 +5580,11 @@ function changeCustomPaperUnit(newUnit) {
   const oldUnit = currentPageSetup.unit;
   const ratio = NB_UNIT_TO_PX[oldUnit] / NB_UNIT_TO_PX[newUnit];
   currentPageSetup = {
-    size: currentPageSetup.size,
+    ...currentPageSetup,
     unit: newUnit,
     w: nbRoundUnit(currentPageSetup.w * ratio, newUnit),
-    h: nbRoundUnit(currentPageSetup.h * ratio, newUnit)
+    h: nbRoundUnit(currentPageSetup.h * ratio, newUnit),
+    marginInsets: nbConvertMarginInsets(currentPageSetup.marginInsets || NB_MARGIN_PRESETS_IN.normal, oldUnit, newUnit)
   };
   nbSyncPaperControls();
   nbApplyPaperToAllSheets();
@@ -5157,7 +5606,7 @@ function getActiveCanvasEditor() {
 }
 
 function clearExtraSheets() {
-  document.querySelectorAll('#nbCanvasContainer .nb-extra-sheet').forEach(el => el.remove());
+  document.querySelectorAll('#nbCanvasContainer .nb-zoom-slot:not(#nbPrimaryZoomSlot), #nbCanvasContainer .nb-extra-sheet').forEach(el => el.remove());
   activeCanvasEditor = document.getElementById('nbPageContent');
 }
 
@@ -5165,6 +5614,9 @@ function appendBlankSheet(initialHtml = '<p><br></p>', shouldFocus = true) {
   if (shouldFocus && !nbCanEditNow()) return null;
   const container = document.getElementById('nbCanvasContainer');
   if (!container) return null;
+
+  const slot = document.createElement('div');
+  slot.className = 'nb-zoom-slot';
 
   const sheet = document.createElement('div');
   sheet.className = 'nb-canvas nb-extra-sheet';
@@ -5182,19 +5634,22 @@ function appendBlankSheet(initialHtml = '<p><br></p>', shouldFocus = true) {
   });
 
   sheet.appendChild(sheetEditor);
+  slot.appendChild(sheet);
   nbApplyPaperDimsToCanvas(sheet);
+
   const addBtn = document.getElementById('nbAddSheetBtn');
   if (addBtn && addBtn.parentNode === container) {
-    container.insertBefore(sheet, addBtn);
+    container.insertBefore(slot, addBtn);
   } else {
-    container.appendChild(sheet);
+    container.appendChild(slot);
   }
+  syncZoomSlotLayout(slot);
 
   if (shouldFocus) {
     activeCanvasEditor = sheetEditor;
     sheetEditor.focus();
-    if (typeof sheet.scrollIntoView === 'function') {
-      sheet.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (typeof slot.scrollIntoView === 'function') {
+      slot.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     scheduleAutoSave();
   }
@@ -6192,10 +6647,25 @@ function initInkCanvas() {
   function resizeInkCanvas() {
     const canvasContainer = document.getElementById('nbCanvas');
     if (!canvasContainer || !inkCanvas) return;
-    inkCanvas.width = canvasContainer.offsetWidth;
-    inkCanvas.height = canvasContainer.offsetHeight;
+    const nextW = canvasContainer.offsetWidth;
+    const nextH = canvasContainer.offsetHeight;
+    if (!nextW || !nextH || (inkCanvas.width === nextW && inkCanvas.height === nextH)) return;
+    let snapshot = null;
+    if (inkCanvas.width > 0 && inkCanvas.height > 0) {
+      snapshot = document.createElement('canvas');
+      snapshot.width = inkCanvas.width;
+      snapshot.height = inkCanvas.height;
+      const sCtx = snapshot.getContext('2d');
+      if (sCtx) sCtx.drawImage(inkCanvas, 0, 0);
+    }
+    inkCanvas.width = nextW;
+    inkCanvas.height = nextH;
+    if (snapshot && inkCtx) {
+      inkCtx.drawImage(snapshot, 0, 0);
+    }
   }
 
+  window.syncNotebookInkCanvasSize = resizeInkCanvas;
   resizeInkCanvas();
   window.addEventListener('resize', resizeInkCanvas);
 
@@ -7163,15 +7633,12 @@ function bindShapeInteractions(shapeEl, shapeData) {
       if (isDragging) {
         moveEvent.preventDefault();
         const sheet = shapeEl.closest('.nb-canvas') || document.getElementById('nbCanvas');
-        const sheetW = sheet ? sheet.clientWidth : 800;
-        const sheetH = sheet ? sheet.clientHeight : 900;
         const elW = shapeEl.offsetWidth || Number(shapeData.w) || 100;
         const elH = shapeEl.offsetHeight || Number(shapeData.h) || 60;
-        const maxX = Math.max(0, sheetW - elW);
-        const maxY = Math.max(0, sheetH - elH);
+        const snapped = snapAndShowMarginGuides(sheet, initialX + dx, initialY + dy, elW, elH, 10);
 
-        shapeData.x = Math.round(Math.max(0, Math.min(maxX, initialX + dx)));
-        shapeData.y = Math.round(Math.max(0, Math.min(maxY, initialY + dy)));
+        shapeData.x = snapped.x;
+        shapeData.y = snapped.y;
 
         shapeEl.style.left = shapeData.x + 'px';
         shapeEl.style.top = shapeData.y + 'px';
@@ -7185,6 +7652,7 @@ function bindShapeInteractions(shapeEl, shapeData) {
       window.removeEventListener('pointercancel', onPointerUp, true);
       shapeEl.classList.remove('is-dragging');
       document.body.style.cursor = '';
+      hideAllMarginGuides(shapeEl.closest('.nb-canvas') || document.getElementById('nbCanvas'));
 
       try {
         shapeEl.releasePointerCapture(pointerId);
@@ -7329,12 +7797,18 @@ function bindShapeInteractions(shapeEl, shapeData) {
         }
 
         const sheet = shapeEl.closest('.nb-canvas') || document.getElementById('nbCanvas');
-        const sheetW = sheet ? sheet.clientWidth : 900;
-        const sheetH = sheet ? sheet.clientHeight : 900;
-        newX = Math.max(0, newX);
-        newY = Math.max(0, newY);
-        newW = Math.min(newW, Math.max(40, sheetW - newX));
-        newH = Math.min(newH, Math.max(24, sheetH - newY));
+        const snappedBox = resizeSnapAndShowMarginGuides(
+          sheet,
+          corner,
+          { x: newX, y: newY, w: newW, h: newH },
+          keepAspect && !moveEvent.shiftKey,
+          aspect,
+          10
+        );
+        newX = snappedBox.x;
+        newY = snappedBox.y;
+        newW = snappedBox.w;
+        newH = snappedBox.h;
 
         shapeData.w = Math.round(newW);
         shapeData.h = Math.round(newH);
@@ -7359,6 +7833,7 @@ function bindShapeInteractions(shapeEl, shapeData) {
         window.removeEventListener('pointermove', onResizeMove, true);
         window.removeEventListener('pointerup', onResizeUp, true);
         window.removeEventListener('pointercancel', onResizeUp, true);
+        hideAllMarginGuides(shapeEl.closest('.nb-canvas') || document.getElementById('nbCanvas'));
         if (handle.releasePointerCapture) {
           try { handle.releasePointerCapture(pointerId); } catch (_) {}
         }
@@ -8407,17 +8882,38 @@ async function exportPage(format) {
 
     deselectAllShapes();
     deselectMobileTable();
+    hideAllMarginGuides();
     showToast('Generating PDF document...', 'info');
 
     const canvasEl = document.getElementById('nbCanvas');
-    const isLandscape = canvasEl ? canvasEl.classList.contains('orientation-landscape') : false;
-    const stageWidthPx = isLandscape ? 1050 : 794;
+    const paperPx = nbGetEffectivePaperPx(currentPageSetup);
+    const marginsPx = nbGetEffectiveMarginsPx(currentPageSetup, paperPx);
+    const maxShapeRight = currentShapes.reduce((maxR, s) => {
+      const right = isLineType(s.type)
+        ? Math.max(Number(s.x1) || 0, Number(s.x2) || 0) + 12
+        : (Number(s.x) || 0) + (Number(s.w) || 0) + 12;
+      return Math.max(maxR, right);
+    }, 0);
+    const maxShapeBottom = currentShapes.reduce((maxB, s) => {
+      const bottom = isLineType(s.type)
+        ? Math.max(Number(s.y1) || 0, Number(s.y2) || 0) + 12
+        : (Number(s.y) || 0) + (Number(s.h) || 0) + 12;
+      return Math.max(maxB, bottom);
+    }, 0);
+
+    const exportW = Math.max(paperPx.wPx, Math.ceil(maxShapeRight));
+    const exportBaseH = Math.max(paperPx.hPx, Math.ceil(maxShapeBottom));
+    const isLandscape = currentPageSetup.orientation === 'landscape' || exportW > exportBaseH;
+    const pdfWMm = Number(((exportW / 96) * 25.4).toFixed(2));
+    const pdfHMm = Number(((paperPx.hPx / 96) * 25.4).toFixed(2));
+    const pdfFormat = [Math.min(pdfWMm, pdfHMm), Math.max(pdfWMm, pdfHMm)];
+
     const stage = document.createElement('div');
     stage.style.cssText = [
       'position:fixed',
       'left:0',
       'top:0',
-      `width:${stageWidthPx}px`,
+      `width:${exportW}px`,
       'background:#ffffff',
       'color:#0f172a',
       '--nb-canvas-bg:#ffffff',
@@ -8426,7 +8922,8 @@ async function exportPage(format) {
       'z-index:-1',
       'opacity:1',
       'pointer-events:none',
-      'padding:28px 34px',
+      'padding:0',
+      'margin:0',
       'box-sizing:border-box',
       `font-family:${font}`,
       `line-height:${lh}`,
@@ -8434,15 +8931,10 @@ async function exportPage(format) {
     ].join(';');
 
     try {
-      const titleHeading = document.createElement('h1');
-      titleHeading.textContent = title;
-      titleHeading.style.cssText = 'margin:0 0 16px 0; padding-bottom:10px; border-bottom:2px solid #cbd5e1; font-size:22px; font-weight:800; color:#0f172a;';
-      stage.appendChild(titleHeading);
-
       const sheets = [canvasEl, ...Array.from(document.querySelectorAll('#nbCanvasContainer .nb-extra-sheet'))].filter(Boolean);
       sheets.forEach((sheet, idx) => {
         const clone = sheet.cloneNode(true);
-        clone.querySelectorAll('.shape-handle, .shape-delete-btn, .shape-rotate-handle, .shape-action-btn, .shape-resize-handle, .shape-rot-handle, .textbox-drag-bar, .shape-port, .nb-crop-handle, .nb-connector-handle, .nb-connector-delete-btn, .nb-table-move-handle, .nb-table-resize-handle, .nb-table-resize-e, .nb-table-resize-s').forEach(el => el.remove());
+        clone.querySelectorAll('.nb-margin-guide, .shape-handle, .shape-delete-btn, .shape-rotate-handle, .shape-action-btn, .shape-resize-handle, .shape-rot-handle, .textbox-drag-bar, .shape-port, .nb-crop-handle, .nb-connector-handle, .nb-connector-delete-btn, .nb-table-move-handle, .nb-table-resize-handle, .nb-table-resize-e, .nb-table-resize-s').forEach(el => el.remove());
 
         // Copy drawn ink canvas pixels onto the cloned canvas element
         const liveInk = sheet.querySelector('canvas.nb-ink-canvas');
@@ -8473,17 +8965,51 @@ async function exportPage(format) {
           });
         });
 
-        clone.style.cssText = `position:relative; width:100%; max-width:none; min-height:0; padding:${idx > 0 ? '20px 0 0' : '0'}; margin:${idx > 0 ? '18px 0 0' : '0'}; border:none; border-top:${idx > 0 ? '1px dashed #cbd5e1' : 'none'}; border-radius:0; box-shadow:none; background:#ffffff; color:#0f172a; font-family:${font}; line-height:${lh}; overflow:visible;`;
+        // Prepend document title inside the printable area of the first sheet without shifting absolute shape coords
+        if (idx === 0 && title) {
+          const clonedEditor = clone.querySelector('.nb-canvas-editor');
+          if (clonedEditor) {
+            const titleHeading = document.createElement('h1');
+            titleHeading.textContent = title;
+            titleHeading.style.cssText = 'margin:0 0 14px 0; padding-bottom:8px; border-bottom:2px solid #cbd5e1; font-size:22px; font-weight:800; color:#0f172a;';
+            clonedEditor.insertBefore(titleHeading, clonedEditor.firstChild);
+          }
+        }
+
+        const sheetMinH = idx === 0
+          ? Math.max(exportBaseH, sheet.scrollHeight || sheet.offsetHeight || paperPx.hPx)
+          : Math.max(paperPx.hPx, sheet.scrollHeight || sheet.offsetHeight || paperPx.hPx);
+
+        clone.style.cssText = [
+          'position:relative',
+          `width:${exportW}px`,
+          `max-width:${exportW}px`,
+          `min-width:${exportW}px`,
+          `min-height:${sheetMinH}px`,
+          `padding:${marginsPx.top}px ${marginsPx.right}px ${marginsPx.bottom}px ${marginsPx.left}px`,
+          'margin:0',
+          'box-sizing:border-box',
+          'border:none',
+          'border-radius:0',
+          'box-shadow:none',
+          'transform:none',
+          'background:#ffffff',
+          'color:#0f172a',
+          `font-family:${font}`,
+          `line-height:${lh}`,
+          'overflow:visible',
+          idx > 0 ? 'page-break-before:always; break-before:page;' : ''
+        ].join(';');
         stage.appendChild(clone);
       });
 
       document.body.appendChild(stage);
       await html2pdf().set({
-        margin: [10, 10, 10, 10],
+        margin: 0,
         filename: safeName + '.pdf',
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff', windowWidth: stageWidthPx },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: isLandscape ? 'landscape' : 'portrait' },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff', width: exportW, windowWidth: exportW },
+        jsPDF: { unit: 'mm', format: pdfFormat, orientation: isLandscape ? 'landscape' : 'portrait' },
         pagebreak: { mode: ['css', 'legacy'] }
       }).from(stage).save();
       showToast('Downloaded .pdf', 'success');
