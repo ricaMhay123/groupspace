@@ -753,9 +753,26 @@
       outline: 1px dashed rgba(148, 163, 184, 0.38);
       outline-offset: -1px;
     }
-    .nb-block-toolbar {
+    .nb-table-wrap::before,
+    .nb-toc-wrap::before {
+      content: '';
       position: absolute;
       top: -30px;
+      left: 0;
+      right: 0;
+      height: 30px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .nb-table-wrap:hover::before,
+    .nb-toc-wrap:hover::before,
+    .nb-table-wrap.is-table-active::before,
+    .nb-toc-wrap.is-table-active::before {
+      pointer-events: auto;
+    }
+    .nb-block-toolbar {
+      position: absolute;
+      top: -26px;
       right: 0;
       height: 24px;
       padding: 0 3px;
@@ -773,14 +790,6 @@
       z-index: 27;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
       user-select: none;
-    }
-    .nb-block-toolbar::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -10px;
-      height: 10px;
     }
     html.dark .nb-block-toolbar {
       background: rgba(30, 41, 59, 0.96);
@@ -6756,8 +6765,30 @@ function deleteActiveTable() {
   showToast('Table deleted', 'info');
 }
 
+function activateBlockWrap(wrap, tableEl, isTouch) {
+  if (!wrap) return;
+  if (isTouch) {
+    selectMobileTableWrap(wrap, tableEl || null);
+    return;
+  }
+  document.querySelectorAll('.nb-table-wrap, .nb-toc-wrap').forEach(w => {
+    if (w !== wrap) w.classList.remove('is-table-active', 'nb-table-text-editing');
+  });
+  wrap.classList.add('is-table-active');
+  if (tableEl) {
+    activeTableElement = tableEl;
+    if (typeof syncTableNoBorderBtnState === 'function') syncTableNoBorderBtnState(tableEl);
+    const tabBtn = document.getElementById('nbTabTableDesign');
+    if (tabBtn) tabBtn.style.display = 'inline-flex';
+  }
+}
+
 function ensureBlockControls(wrap, labelText) {
   let toolbar = wrap.querySelector('.nb-block-toolbar');
+  if (toolbar && !toolbar.querySelector('[data-block-delete]')) {
+    toolbar.remove();
+    toolbar = null;
+  }
   if (!toolbar) {
     // Migrate legacy standalone move handle if present in saved HTML
     const legacyMove = wrap.querySelector('.nb-table-move-handle');
@@ -6800,6 +6831,7 @@ function wrapTableElement(tableEl) {
       wrap.appendChild(tableEl);
     }
   }
+  wrap.removeAttribute('data-table-bound');
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   const canEdit = currentPageObj ? canCurrentUserEditPage(currentPageObj) : true;
   tableEl.querySelectorAll('th, td').forEach(cell => {
@@ -6813,8 +6845,8 @@ function wrapTableElement(tableEl) {
     resizeS.title = 'Drag middle-bottom edge to shrink or heighten table';
     wrap.appendChild(resizeS);
   }
-  if (!wrap.dataset.tableBound) {
-    wrap.dataset.tableBound = '1';
+  if (!wrap._nbBlockBound) {
+    wrap._nbBlockBound = true;
     bindTableWrapInteractions(wrap, tableEl);
   }
   return wrap;
@@ -6832,10 +6864,11 @@ function wrapTocElement(tocEl) {
       wrap.appendChild(tocEl);
     }
   }
+  wrap.removeAttribute('data-toc-bound');
   tocEl.setAttribute('contenteditable', 'false');
   ensureBlockControls(wrap, 'Move TOC');
-  if (!wrap.dataset.tocBound) {
-    wrap.dataset.tocBound = '1';
+  if (!wrap._nbBlockBound) {
+    wrap._nbBlockBound = true;
     bindTocWrapInteractions(wrap, tocEl);
   }
   return wrap;
@@ -6883,8 +6916,7 @@ function bindTocWrapInteractions(wrap, tocEl) {
     const touchMode = isTouchMobile(e);
     e.preventDefault();
     e.stopPropagation();
-    if (touchMode) selectMobileTableWrap(wrap, null);
-    else wrap.classList.add('is-table-active');
+    activateBlockWrap(wrap, null, touchMode);
 
     const startX = e.clientX;
     const startY = e.clientY;
@@ -6913,7 +6945,6 @@ function bindTocWrapInteractions(wrap, tocEl) {
       if (captureTarget && captureTarget.releasePointerCapture) {
         try { captureTarget.releasePointerCapture(pointerId); } catch (_) {}
       }
-      if (!touchMode) wrap.classList.remove('is-table-active');
       if (moved) scheduleAutoSave();
     }
     window.addEventListener('pointermove', onMove, true);
@@ -6925,9 +6956,7 @@ function bindTocWrapInteractions(wrap, tocEl) {
 
   tocEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    if (isTouchMobile(e)) {
-      selectMobileTableWrap(wrap, null);
-    }
+    activateBlockWrap(wrap, null, isTouchMobile(e));
   });
 
   [wrap.querySelector('.nb-table-resize-handle'), wrap.querySelector('.nb-table-resize-e')].forEach(handleEl => {
@@ -6939,8 +6968,7 @@ function bindTocWrapInteractions(wrap, tocEl) {
       const touchMode = isTouchMobile(e);
       e.preventDefault();
       e.stopPropagation();
-      if (touchMode) selectMobileTableWrap(wrap, null);
-      else wrap.classList.add('is-table-active');
+      activateBlockWrap(wrap, null, touchMode);
       const startX = e.clientX;
       const initW = wrap.offsetWidth || 400;
       const editor = wrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
@@ -6955,7 +6983,6 @@ function bindTocWrapInteractions(wrap, tocEl) {
         window.removeEventListener('pointermove', onResizeMove, true);
         window.removeEventListener('pointerup', onResizeUp, true);
         window.removeEventListener('pointercancel', onResizeUp, true);
-        if (!touchMode) wrap.classList.remove('is-table-active');
         scheduleAutoSave();
       }
       window.addEventListener('pointermove', onResizeMove, true);
@@ -7002,11 +7029,7 @@ function bindTableWrapInteractions(wrap, tableEl) {
     }
     e.stopPropagation();
     activeTableElement = tableEl;
-    if (touchMode) {
-      selectMobileTableWrap(wrap, tableEl);
-    } else {
-      wrap.classList.add('is-table-active');
-    }
+    activateBlockWrap(wrap, tableEl, touchMode);
 
     const startX = e.clientX;
     const startY = e.clientY;
@@ -7050,9 +7073,7 @@ function bindTableWrapInteractions(wrap, tableEl) {
       if (captureTarget && captureTarget.releasePointerCapture) {
         try { captureTarget.releasePointerCapture(pointerId); } catch (_) {}
       }
-      if (!touchMode) {
-        wrap.classList.remove('is-table-active');
-      } else if (!moved && requireThreshold) {
+      if (touchMode && !moved && requireThreshold) {
         const now = Date.now();
         const key = wrap.dataset.tableUid || (wrap.dataset.tableUid = 'tbl_' + Math.random().toString(36).slice(2, 8));
         if (lastMobileTapTargetKey === key && (now - lastMobileTapTs) < 360) {
@@ -7097,6 +7118,9 @@ function bindTableWrapInteractions(wrap, tableEl) {
 
     const hit = getHoveredInnerColDivider(e);
     const touchMode = isTouchMobile(e);
+    if (!touchMode) {
+      activateBlockWrap(wrap, tableEl, false);
+    }
     const allowColDrag = !!hit && (!touchMode || wrap.classList.contains('is-table-active'));
 
     if (allowColDrag) {
@@ -7106,11 +7130,7 @@ function bindTableWrapInteractions(wrap, tableEl) {
       e.preventDefault();
       e.stopPropagation();
       activeTableElement = tableEl;
-      if (touchMode) {
-        selectMobileTableWrap(wrap, tableEl);
-      } else {
-        wrap.classList.add('is-table-active');
-      }
+      activateBlockWrap(wrap, tableEl, touchMode);
 
       const colIdx = hit.colIndex;
       const refRow = tableEl.rows[0];
@@ -7157,7 +7177,6 @@ function bindTableWrapInteractions(wrap, tableEl) {
         if (tableEl.releasePointerCapture) {
           try { tableEl.releasePointerCapture(pointerId); } catch (_) {}
         }
-        if (!touchMode) wrap.classList.remove('is-table-active');
         scheduleAutoSave();
       }
 
@@ -7217,11 +7236,7 @@ function bindTableWrapInteractions(wrap, tableEl) {
       e.preventDefault();
       e.stopPropagation();
       activeTableElement = tableEl;
-      if (touchMode) {
-        selectMobileTableWrap(wrap, tableEl);
-      } else {
-        wrap.classList.add('is-table-active');
-      }
+      activateBlockWrap(wrap, tableEl, touchMode);
 
       const pointerId = e.pointerId;
       if (handleEl.setPointerCapture) {
@@ -7257,7 +7272,6 @@ function bindTableWrapInteractions(wrap, tableEl) {
         if (handleEl.releasePointerCapture) {
           try { handleEl.releasePointerCapture(pointerId); } catch (_) {}
         }
-        if (!touchMode) wrap.classList.remove('is-table-active');
         scheduleAutoSave();
       }
 
