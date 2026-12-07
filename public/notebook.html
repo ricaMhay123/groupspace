@@ -1416,10 +1416,17 @@
       cursor: text;
       user-select: text;
       overflow-y: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
       font-size: 14px;
       line-height: 1.45;
       color: #0f172a;
       word-break: break-word;
+    }
+    .textbox-editable::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
     }
     .textbox-editable:empty::before {
       content: "Type text here...";
@@ -10004,7 +10011,7 @@ function createShapeElement(shapeData) {
        <div class="shape-resize-handle ml" data-corner="ml"></div>
        <div class="shape-resize-handle mr" data-corner="mr"></div>`;
 
-  const portsHtml = t === 'picture'
+  const portsHtml = (t === 'picture' || t === 'textbox')
     ? ''
     : `<div class="shape-port top" data-port="top" title="Drag to connect arrow"></div>
        <div class="shape-port right" data-port="right" title="Drag to connect arrow"></div>
