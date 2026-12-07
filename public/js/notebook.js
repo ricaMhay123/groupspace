@@ -419,6 +419,96 @@ function renderEmbeddedExtraRibbonSections(targetArg, toolbarId) {
       <button type="button" style="${btn}" onclick="arrangeEmbeddedShape('align', ${targetArg})">Align Center</button>
     </div>
   `;
+  if (typeof initEmbeddedBlockControls === 'function') {
+    initEmbeddedBlockControls();
+  }
+}
+
+let activeEmbedBlockEl = null;
+let activeEmbedBlockEditor = null;
+
+function initEmbeddedBlockControls() {
+  if (typeof document === 'undefined' || document.getElementById('nbEmbedBlockToolbar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'nbEmbedBlockToolbar';
+  bar.style.cssText = 'display:none; position:fixed; z-index:1100; align-items:center; gap:2px; background:#2563eb; color:#ffffff; border-radius:6px; padding:2px 4px; box-shadow:0 4px 12px rgba(15,23,42,0.22); font-size:11px; font-weight:700; user-select:none;';
+  bar.innerHTML = `
+    <span id="nbEmbedBlockLabel" style="padding:0 6px; font-size:10.5px;">Block</span>
+    <button type="button" data-embed-move="-1" title="Move Up" style="border:none; border-left:1px solid rgba(255,255,255,0.25); background:transparent; color:#fff; cursor:pointer; padding:2px 7px; font-weight:700;">↑</button>
+    <button type="button" data-embed-move="1" title="Move Down" style="border:none; border-left:1px solid rgba(255,255,255,0.25); background:transparent; color:#fff; cursor:pointer; padding:2px 7px; font-weight:700;">↓</button>
+    <button type="button" data-embed-delete="1" title="Delete" style="border:none; border-left:1px solid rgba(255,255,255,0.25); background:transparent; color:#fecaca; cursor:pointer; padding:2px 7px; font-weight:700;">✕</button>
+  `;
+  document.body.appendChild(bar);
+
+  function positionEmbedBar(block, editor) {
+    if (!block || !editor || !document.body.contains(block)) {
+      bar.style.display = 'none';
+      activeEmbedBlockEl = null;
+      activeEmbedBlockEditor = null;
+      return;
+    }
+    activeEmbedBlockEl = block;
+    activeEmbedBlockEditor = editor;
+    const rect = block.getBoundingClientRect();
+    const label = block.classList.contains('nb-toc') ? 'Table of Contents' : 'Table';
+    const lblEl = document.getElementById('nbEmbedBlockLabel');
+    if (lblEl) lblEl.textContent = label;
+    bar.style.display = 'inline-flex';
+    bar.style.top = Math.max(8, Math.round(rect.top - 28)) + 'px';
+    bar.style.left = Math.max(8, Math.round(rect.left)) + 'px';
+  }
+
+  bar.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  });
+
+  bar.querySelectorAll('[data-embed-move]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!activeEmbedBlockEl || !activeEmbedBlockEl.parentNode) return;
+      const dir = Number(btn.getAttribute('data-embed-move'));
+      const parent = activeEmbedBlockEl.parentNode;
+      const sibling = dir < 0 ? activeEmbedBlockEl.previousElementSibling : activeEmbedBlockEl.nextElementSibling;
+      if (!sibling) return;
+      if (dir < 0) parent.insertBefore(activeEmbedBlockEl, sibling);
+      else parent.insertBefore(activeEmbedBlockEl, sibling.nextSibling);
+      if (activeEmbedBlockEditor) embeddedFinish(activeEmbedBlockEditor);
+      positionEmbedBar(activeEmbedBlockEl, activeEmbedBlockEditor);
+    });
+  });
+
+  const delBtn = bar.querySelector('[data-embed-delete]');
+  if (delBtn) {
+    delBtn.addEventListener('click', () => {
+      if (!activeEmbedBlockEl) return;
+      const editor = activeEmbedBlockEditor;
+      activeEmbedBlockEl.remove();
+      bar.style.display = 'none';
+      activeEmbedBlockEl = null;
+      activeEmbedBlockEditor = null;
+      if (editor) embeddedFinish(editor);
+    });
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    if (e.target.closest && e.target.closest('#nbEmbedBlockToolbar')) return;
+    const block = e.target.closest ? e.target.closest('table, .nb-toc') : null;
+    if (!block || block.closest('#nbCanvasContainer')) {
+      bar.style.display = 'none';
+      activeEmbedBlockEl = null;
+      activeEmbedBlockEditor = null;
+      return;
+    }
+    const editor = block.closest('[contenteditable="true"]');
+    if (!editor) return;
+    positionEmbedBar(block, editor);
+  });
+
+  window.addEventListener('scroll', () => {
+    if (bar.style.display !== 'none' && activeEmbedBlockEl && activeEmbedBlockEditor) {
+      positionEmbedBar(activeEmbedBlockEl, activeEmbedBlockEditor);
+    }
+  }, true);
 }
 
 function embeddedFinish(editor) {

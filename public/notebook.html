@@ -6186,7 +6186,10 @@ function buildTocHtml(editor) {
 function insertTableOfContents() {
   const editor = document.getElementById('nbPageContent');
   if (!editor) return;
-  nbInsertHtml('<div class="nb-toc" contenteditable="false" style="border:1px solid #cbd5e1;border-radius:8px;padding:14px 18px;margin:12px 0;">' + buildTocHtml(editor) + '</div><p><br></p>');
+  if (typeof recordUndoSnapshot === 'function') recordUndoSnapshot();
+  nbInsertHtml('<div class="nb-toc-wrap" contenteditable="false"><div class="nb-toc" contenteditable="false" style="border:1px solid #cbd5e1;border-radius:8px;padding:14px 18px;margin:12px 0;">' + buildTocHtml(editor) + '</div></div><p><br></p>');
+  initAllTableWrappers();
+  scheduleAutoSave();
 }
 
 function updateTableOfContents() {
@@ -6618,11 +6621,55 @@ function deleteCurrentTableColumn() {
   }
 }
 
+function moveWrappedBlockInFlow(wrap, dir) {
+  if (!wrap || !wrap.parentNode) return;
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+  const parent = wrap.parentNode;
+  const target = dir < 0 ? wrap.previousElementSibling : wrap.nextElementSibling;
+  if (!target) {
+    showToast(dir < 0 ? 'Already at the top of this section' : 'Already at the bottom of this section', 'info');
+    return;
+  }
+  if (typeof recordUndoSnapshot === 'function') recordUndoSnapshot();
+  wrap.style.top = '';
+  if (dir < 0) {
+    parent.insertBefore(wrap, target);
+  } else {
+    parent.insertBefore(wrap, target.nextSibling);
+  }
+  scheduleAutoSave();
+  if (wrap.scrollIntoView) wrap.scrollIntoView({ block: 'nearest' });
+}
+
+function deleteWrappedBlock(wrap) {
+  if (!wrap) return;
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+  const isToc = wrap.classList.contains('nb-toc-wrap');
+  if (typeof recordUndoSnapshot === 'function') recordUndoSnapshot();
+  if (!isToc && activeTableElement && wrap.contains(activeTableElement)) {
+    activeTableElement = null;
+    activeTableCell = null;
+    const tabBtn = document.getElementById('nbTabTableDesign');
+    if (tabBtn) tabBtn.style.display = 'none';
+    switchNotebookRibbonTab('home');
+  }
+  wrap.remove();
+  deselectMobileTable();
+  scheduleAutoSave();
+  showToast(isToc ? 'Table of Contents deleted' : 'Table deleted', 'info');
+}
+
 function deleteActiveTable() {
   if (!activeTableElement) return;
   const wrap = activeTableElement.closest('.nb-table-wrap');
-  if (wrap) wrap.remove();
-  else activeTableElement.remove();
+  if (wrap) {
+    deleteWrappedBlock(wrap);
+    return;
+  }
+  if (typeof recordUndoSnapshot === 'function') recordUndoSnapshot();
+  activeTableElement.remove();
   activeTableElement = null;
   activeTableCell = null;
   deselectMobileTable();
@@ -6631,6 +6678,38 @@ function deleteActiveTable() {
   switchNotebookRibbonTab('home');
   scheduleAutoSave();
   showToast('Table deleted', 'info');
+}
+
+function ensureBlockControls(wrap, labelText) {
+  let toolbar = wrap.querySelector('.nb-block-toolbar');
+  if (!toolbar) {
+    // Migrate legacy standalone move handle if present in saved HTML
+    const legacyMove = wrap.querySelector('.nb-table-move-handle');
+    if (legacyMove && !legacyMove.closest('.nb-block-toolbar')) {
+      legacyMove.remove();
+    }
+    toolbar = document.createElement('div');
+    toolbar.className = 'nb-block-toolbar';
+    toolbar.innerHTML = `
+      <div class="nb-table-move-handle" title="Drag freely">✥ ${labelText}</div>
+      <button type="button" class="nb-block-action-btn" data-block-move="-1" title="Move Up in Document">↑</button>
+      <button type="button" class="nb-block-action-btn" data-block-move="1" title="Move Down in Document">↓</button>
+      <button type="button" class="nb-block-delete-btn" data-block-delete="1" title="Delete ${labelText}">✕</button>
+    `;
+    wrap.appendChild(toolbar);
+  }
+  if (!wrap.querySelector('.nb-table-resize-handle')) {
+    const resizeHandle = document.createElement('div');
+    resizeHandle.className = 'nb-table-resize-handle';
+    resizeHandle.title = `Drag corner to shrink or resize ${labelText.toLowerCase()}`;
+    wrap.appendChild(resizeHandle);
+  }
+  if (!wrap.querySelector('.nb-table-resize-e')) {
+    const resizeE = document.createElement('div');
+    resizeE.className = 'nb-table-resize-e';
+    resizeE.title = `Drag middle-right edge to shrink or widen ${labelText.toLowerCase()}`;
+    wrap.appendChild(resizeE);
+  }
 }
 
 function wrapTableElement(tableEl) {
@@ -6651,25 +6730,7 @@ function wrapTableElement(tableEl) {
     cell.setAttribute('contenteditable', canEdit ? 'true' : 'false');
   });
 
-  if (!wrap.querySelector('.nb-table-move-handle')) {
-    const moveHandle = document.createElement('div');
-    moveHandle.className = 'nb-table-move-handle';
-    moveHandle.title = 'Drag to move table';
-    moveHandle.textContent = '✥ Move Table';
-    wrap.appendChild(moveHandle);
-  }
-  if (!wrap.querySelector('.nb-table-resize-handle')) {
-    const resizeHandle = document.createElement('div');
-    resizeHandle.className = 'nb-table-resize-handle';
-    resizeHandle.title = 'Drag corner to shrink or resize table';
-    wrap.appendChild(resizeHandle);
-  }
-  if (!wrap.querySelector('.nb-table-resize-e')) {
-    const resizeE = document.createElement('div');
-    resizeE.className = 'nb-table-resize-e';
-    resizeE.title = 'Drag middle-right edge to shrink or widen table';
-    wrap.appendChild(resizeE);
-  }
+  ensureBlockControls(wrap, 'Move Table');
   if (!wrap.querySelector('.nb-table-resize-s')) {
     const resizeS = document.createElement('div');
     resizeS.className = 'nb-table-resize-s';
@@ -6681,6 +6742,151 @@ function wrapTableElement(tableEl) {
     bindTableWrapInteractions(wrap, tableEl);
   }
   return wrap;
+}
+
+function wrapTocElement(tocEl) {
+  if (!tocEl) return null;
+  let wrap = tocEl.closest('.nb-toc-wrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.className = 'nb-toc-wrap';
+    wrap.setAttribute('contenteditable', 'false');
+    if (tocEl.parentNode) {
+      tocEl.parentNode.insertBefore(wrap, tocEl);
+      wrap.appendChild(tocEl);
+    }
+  }
+  tocEl.setAttribute('contenteditable', 'false');
+  ensureBlockControls(wrap, 'Move TOC');
+  if (!wrap.dataset.tocBound) {
+    wrap.dataset.tocBound = '1';
+    bindTocWrapInteractions(wrap, tocEl);
+  }
+  return wrap;
+}
+
+function bindSharedBlockToolbarActions(wrap, innerEl, onSelect) {
+  const toolbar = wrap.querySelector('.nb-block-toolbar');
+  if (!toolbar) return;
+  toolbar.querySelectorAll('[data-block-move]').forEach(btn => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      moveWrappedBlockInFlow(wrap, Number(btn.getAttribute('data-block-move')));
+    });
+  });
+  const delBtn = toolbar.querySelector('[data-block-delete]');
+  if (delBtn) {
+    delBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    delBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      deleteWrappedBlock(wrap);
+    });
+  }
+  const moveHandle = wrap.querySelector('.nb-table-move-handle');
+  if (moveHandle && onSelect) {
+    moveHandle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      onSelect(e, moveHandle);
+    });
+  }
+}
+
+function bindTocWrapInteractions(wrap, tocEl) {
+  function startTocMove(e, captureTarget) {
+    const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+    if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+    const touchMode = isTouchMobile(e);
+    e.preventDefault();
+    e.stopPropagation();
+    if (touchMode) selectMobileTableWrap(wrap, null);
+    else wrap.classList.add('is-table-active');
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const initLeft = parseFloat(wrap.style.left) || 0;
+    const initTop = parseFloat(wrap.style.top) || 0;
+    const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+    const pointerId = e.pointerId;
+    let moved = false;
+    if (captureTarget && captureTarget.setPointerCapture) {
+      try { captureTarget.setPointerCapture(pointerId); } catch (_) {}
+    }
+
+    function onMove(ev) {
+      const dx = (ev.clientX - startX) / zoomFactor;
+      const dy = (ev.clientY - startY) / zoomFactor;
+      if (Math.hypot(dx, dy) > 2) moved = true;
+      const editor = wrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
+      const maxLeft = editor ? Math.max(0, editor.clientWidth - wrap.offsetWidth) : 400;
+      wrap.style.left = Math.round(Math.max(0, Math.min(maxLeft, initLeft + dx))) + 'px';
+      wrap.style.top = Math.round(Math.max(-40, initTop + dy)) + 'px';
+    }
+    function onUp() {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+      if (captureTarget && captureTarget.releasePointerCapture) {
+        try { captureTarget.releasePointerCapture(pointerId); } catch (_) {}
+      }
+      if (!touchMode) wrap.classList.remove('is-table-active');
+      if (moved) scheduleAutoSave();
+    }
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
+  }
+
+  bindSharedBlockToolbarActions(wrap, tocEl, startTocMove);
+
+  tocEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (isTouchMobile(e)) {
+      selectMobileTableWrap(wrap, null);
+    }
+  });
+
+  [wrap.querySelector('.nb-table-resize-handle'), wrap.querySelector('.nb-table-resize-e')].forEach(handleEl => {
+    if (!handleEl) return;
+    handleEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+      if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+      const touchMode = isTouchMobile(e);
+      e.preventDefault();
+      e.stopPropagation();
+      if (touchMode) selectMobileTableWrap(wrap, null);
+      else wrap.classList.add('is-table-active');
+      const startX = e.clientX;
+      const initW = wrap.offsetWidth || 400;
+      const editor = wrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
+      const maxW = editor ? editor.clientWidth : 800;
+      const minW = touchMode ? 120 : 180;
+      const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+      function onResizeMove(ev) {
+        const dx = (ev.clientX - startX) / zoomFactor;
+        wrap.style.width = Math.round(Math.max(minW, Math.min(maxW, initW + dx))) + 'px';
+      }
+      function onResizeUp() {
+        window.removeEventListener('pointermove', onResizeMove, true);
+        window.removeEventListener('pointerup', onResizeUp, true);
+        window.removeEventListener('pointercancel', onResizeUp, true);
+        if (!touchMode) wrap.classList.remove('is-table-active');
+        scheduleAutoSave();
+      }
+      window.addEventListener('pointermove', onResizeMove, true);
+      window.addEventListener('pointerup', onResizeUp, true);
+      window.addEventListener('pointercancel', onResizeUp, true);
+    });
+  });
 }
 
 function bindTableWrapInteractions(wrap, tableEl) {
@@ -6915,6 +7121,8 @@ function bindTableWrapInteractions(wrap, tableEl) {
     }
   });
 
+  bindSharedBlockToolbarActions(wrap, tableEl, null);
+
   if (moveHandle) {
     moveHandle.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
@@ -6991,6 +7199,9 @@ function bindTableWrapInteractions(wrap, tableEl) {
 function initAllTableWrappers() {
   document.querySelectorAll('#nbCanvasContainer .nb-canvas-editor table.nb-table-resizer').forEach(tbl => {
     wrapTableElement(tbl);
+  });
+  document.querySelectorAll('#nbCanvasContainer .nb-canvas-editor .nb-toc').forEach(toc => {
+    wrapTocElement(toc);
   });
 }
 
@@ -8432,7 +8643,7 @@ function isTouchMobile(pointerEvent) {
 }
 
 function deselectMobileTable() {
-  document.querySelectorAll('.nb-table-wrap').forEach(w => {
+  document.querySelectorAll('.nb-table-wrap, .nb-toc-wrap').forEach(w => {
     w.classList.remove('is-table-active', 'nb-table-text-editing');
   });
   activeMobileTableWrap = null;
@@ -8442,18 +8653,36 @@ function deselectMobileTable() {
 function selectMobileTableWrap(wrap, tableEl) {
   if (!wrap) return;
   deselectAllShapes(true);
-  document.querySelectorAll('.nb-table-wrap').forEach(w => {
+  document.querySelectorAll('.nb-table-wrap, .nb-toc-wrap').forEach(w => {
     if (w !== wrap) w.classList.remove('is-table-active', 'nb-table-text-editing');
   });
   wrap.classList.add('is-table-active');
   activeMobileTableWrap = wrap;
+  const tabBtn = document.getElementById('nbTabTableDesign');
   if (tableEl) {
     activeTableElement = tableEl;
     if (typeof syncTableNoBorderBtnState === 'function') syncTableNoBorderBtnState(tableEl);
+    if (tabBtn) tabBtn.style.display = 'inline-flex';
+  } else {
+    if (tabBtn) tabBtn.style.display = 'none';
   }
-  const tabBtn = document.getElementById('nbTabTableDesign');
-  if (tabBtn) tabBtn.style.display = 'inline-flex';
   updateMobileObjectPill();
+}
+
+function moveActiveBlockInFlow(dir) {
+  if (activeMobileTableWrap) {
+    moveWrappedBlockInFlow(activeMobileTableWrap, dir);
+  }
+}
+
+function deleteSelectedMobileObject() {
+  if (activeSelectedShapeId) {
+    deleteActiveSelectedShape();
+    return;
+  }
+  if (activeMobileTableWrap) {
+    deleteWrappedBlock(activeMobileTableWrap);
+  }
 }
 
 function updateMobileObjectPill() {
@@ -8472,13 +8701,20 @@ function updateMobileObjectPill() {
   const hasTarget = !!(shape || activeMobileTableWrap);
   pill.classList.toggle('visible', hasTarget);
 
+  const upBtn = document.getElementById('nbMopBlockUpBtn');
+  const downBtn = document.getElementById('nbMopBlockDownBtn');
+  const showFlowBtns = !!activeMobileTableWrap;
+  if (upBtn) upBtn.style.display = showFlowBtns ? 'inline-flex' : 'none';
+  if (downBtn) downBtn.style.display = showFlowBtns ? 'inline-flex' : 'none';
+
+  const isTableWrap = !!(activeMobileTableWrap && activeMobileTableWrap.classList.contains('nb-table-wrap'));
   const editBtn = document.getElementById('nbMopEditTextBtn');
   const cropBtn = document.getElementById('nbMopCropBtn');
   if (editBtn) {
-    const canEditText = !!(activeMobileTableWrap || (shape && (window.FlowchartSymbols ? window.FlowchartSymbols.isTextEditable(shape.type) : (shape.type === 'textbox' || shape.type === 'callout'))));
+    const canEditText = !!(isTableWrap || (shape && (window.FlowchartSymbols ? window.FlowchartSymbols.isTextEditable(shape.type) : (shape.type === 'textbox' || shape.type === 'callout'))));
     editBtn.style.display = canEditText ? 'inline-flex' : 'none';
     let isEditing = false;
-    if (activeMobileTableWrap) {
+    if (isTableWrap) {
       isEditing = activeMobileTableWrap.classList.contains('nb-table-text-editing');
     } else if (shape) {
       const shapeEl = document.getElementById(shape.id);
@@ -8649,7 +8885,7 @@ function resizeSelectedObjectStep(deltaPx = 16) {
 }
 
 function finishMobileObjectSelection() {
-  if (document.activeElement && document.activeElement.closest('.interactive-shape, .nb-table-wrap')) {
+  if (document.activeElement && document.activeElement.closest('.interactive-shape, .nb-table-wrap, .nb-toc-wrap')) {
     document.activeElement.blur();
   }
   deselectAllShapes();
@@ -8986,7 +9222,7 @@ function deleteShape(id) {
 function handleCanvasContainerClick(event) {
   if (event.target.closest('#nbMobileObjectPill')) return;
   const editor = document.getElementById('nbPageContent');
-  if (!event.target.closest('.nb-table-wrap')) {
+  if (!event.target.closest('.nb-table-wrap, .nb-toc-wrap')) {
     deselectMobileTable();
   }
   if (
@@ -9414,7 +9650,7 @@ async function exportPage(format) {
       const sheets = [canvasEl, ...Array.from(document.querySelectorAll('#nbCanvasContainer .nb-extra-sheet'))].filter(Boolean);
       sheets.forEach((sheet, idx) => {
         const clone = sheet.cloneNode(true);
-        clone.querySelectorAll('.nb-margin-guide, .shape-handle, .shape-delete-btn, .shape-rotate-handle, .shape-action-btn, .shape-resize-handle, .shape-rot-handle, .textbox-drag-bar, .shape-port, .nb-crop-handle, .nb-connector-handle, .nb-connector-delete-btn, .nb-table-move-handle, .nb-table-resize-handle, .nb-table-resize-e, .nb-table-resize-s').forEach(el => el.remove());
+        clone.querySelectorAll('.nb-margin-guide, .shape-handle, .shape-delete-btn, .shape-rotate-handle, .shape-action-btn, .shape-resize-handle, .shape-rot-handle, .textbox-drag-bar, .shape-port, .nb-crop-handle, .nb-connector-handle, .nb-connector-delete-btn, .nb-block-toolbar, .nb-table-move-handle, .nb-table-resize-handle, .nb-table-resize-e, .nb-table-resize-s').forEach(el => el.remove());
 
         // Copy drawn ink canvas pixels onto the cloned canvas element
         const liveInk = sheet.querySelector('canvas.nb-ink-canvas');
