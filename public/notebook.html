@@ -9365,6 +9365,11 @@ function renderAllShapes() {
     const hit = document.createElementNS(svgNS, 'path');
     hit.setAttribute('class', 'nb-connector-hit');
     hit.setAttribute('d', d);
+    // Round caps make zero-length / tiny stray arrows still hittable (and therefore selectable & deletable)
+    hit.setAttribute('stroke-linecap', 'round');
+    hit.setAttribute('stroke-linejoin', 'round');
+    const connLen = Math.hypot((Number(c.x2) || 0) - (Number(c.x1) || 0), (Number(c.y2) || 0) - (Number(c.y1) || 0));
+    if (connLen < 24) hit.style.strokeWidth = '30px';
 
     const vis = document.createElementNS(svgNS, 'path');
     vis.setAttribute('class', 'nb-connector-path');
@@ -11091,6 +11096,15 @@ function handleCanvasContainerClick(event) {
 }
 
 document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Delete' || e.key === 'Backspace') && activeSelectedShapeId) {
+    const t = e.target;
+    const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if (!typing) {
+      e.preventDefault();
+      deleteActiveSelectedShape();
+      return;
+    }
+  }
   if (!activeCroppingPictureId) return;
   if (e.key === 'Escape' || e.key === 'Enter') {
     e.preventDefault();
