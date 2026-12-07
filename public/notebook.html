@@ -1677,6 +1677,158 @@
     html.dark .nb-mini-table-actions {
       border-left-color: #334155;
     }
+
+    /* ── Right-Click Arrow / Connector Style Context Menu ── */
+    .nb-conn-context-menu {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1095;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      width: 244px;
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--nb-surface, #ffffff);
+      border: 1px solid var(--nb-border, #cbd5e1);
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22), 0 3px 8px rgba(15, 23, 42, 0.08);
+      user-select: none;
+      max-width: calc(100vw - 16px);
+    }
+    .nb-conn-context-menu.open {
+      display: flex;
+      animation: nbMiniBarPop 0.13s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .nb-conn-ctx-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--nb-text-muted, #64748b);
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--nb-border, #e2e8f0);
+    }
+    .nb-conn-ctx-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nb-conn-ctx-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--nb-text-muted, #64748b);
+    }
+    .nb-conn-ctx-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .nb-conn-ctx-btn {
+      flex: 1 1 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 28px;
+      min-height: 28px !important;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid var(--nb-border, #cbd5e1);
+      background: var(--nb-tb-surface, #ffffff);
+      color: var(--nb-text, #0f172a);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      white-space: nowrap;
+    }
+    .nb-conn-ctx-btn:hover {
+      background: rgba(37, 99, 235, 0.08);
+      border-color: #93c5fd;
+    }
+    .nb-conn-ctx-btn.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+    .nb-conn-ctx-btn.danger {
+      color: #dc2626;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .nb-conn-ctx-btn.danger:hover {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: #ef4444;
+    }
+    .nb-conn-ctx-swatch {
+      width: 22px;
+      height: 22px;
+      min-height: 22px !important;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .nb-conn-ctx-swatch:hover {
+      transform: scale(1.1);
+    }
+    .nb-conn-ctx-swatch.active {
+      border-color: #0f172a;
+      box-shadow: 0 0 0 2px #ffffff inset;
+    }
+    .nb-conn-ctx-color-pick {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1px dashed var(--nb-border, #94a3b8);
+      background: conic-gradient(#ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ef4444);
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .nb-conn-ctx-color-pick input[type="color"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .nb-conn-ctx-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-top: 5px;
+      border-top: 1px solid var(--nb-border, #e2e8f0);
+    }
+    html.dark .nb-conn-context-menu {
+      background: #0f172a;
+      border-color: #334155;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+    }
+    html.dark .nb-conn-ctx-header,
+    html.dark .nb-conn-ctx-footer {
+      border-color: #334155;
+    }
+    html.dark .nb-conn-ctx-btn {
+      background: #1e293b;
+      border-color: #334155;
+      color: #f8fafc;
+    }
+    html.dark .nb-conn-ctx-btn.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+    html.dark .nb-conn-ctx-swatch.active {
+      border-color: #ffffff;
+    }
     html.dark .nb-wordart-block {
       color: var(--nb-canvas-text, #f4f5f7) !important;
       text-shadow: none !important;
@@ -3901,6 +4053,77 @@
       <button type="button" id="nbMopCropBtn" class="nb-mop-btn" style="display:none;" onclick="togglePictureCropMode()">Crop</button>
       <button type="button" id="nbMopDeleteBtn" class="nb-mop-btn danger" onclick="deleteSelectedMobileObject()" title="Delete Selected Object">Delete</button>
       <button type="button" class="nb-mop-btn primary" onclick="finishMobileObjectSelection()">Done</button>
+    </div>
+
+    <!-- Right-Click Flowchart Arrow / Connector Style Context Menu -->
+    <div id="nbConnectorContextMenu" class="nb-conn-context-menu" role="menu" aria-label="Arrow Style Options">
+      <div class="nb-conn-ctx-header">
+        <span>Arrow Style</span>
+        <button type="button" onclick="closeConnectorContextMenu()" title="Close menu" style="background:none; border:none; color:inherit; cursor:pointer; font-size:13px; padding:0 2px;">&times;</button>
+      </div>
+      <div class="nb-conn-ctx-group">
+        <span class="nb-conn-ctx-label">Routing</span>
+        <div class="nb-conn-ctx-row">
+          <button type="button" class="nb-conn-ctx-btn" data-conn-routing="straight" onclick="applyConnectorCtxProp('routing', 'straight')">Straight</button>
+          <button type="button" class="nb-conn-ctx-btn" data-conn-routing="elbow" onclick="applyConnectorCtxProp('routing', 'elbow')">Elbow (90&deg;)</button>
+        </div>
+      </div>
+      <div class="nb-conn-ctx-group">
+        <span class="nb-conn-ctx-label">Line Style</span>
+        <div class="nb-conn-ctx-row">
+          <button type="button" class="nb-conn-ctx-btn" data-conn-stroke-style="solid" onclick="applyConnectorCtxProp('strokeStyle', 'solid')">
+            <svg width="20" height="8" viewBox="0 0 20 8"><line x1="1" y1="4" x2="19" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>Solid</span>
+          </button>
+          <button type="button" class="nb-conn-ctx-btn" data-conn-stroke-style="dashed" onclick="applyConnectorCtxProp('strokeStyle', 'dashed')">
+            <svg width="20" height="8" viewBox="0 0 20 8"><line x1="1" y1="4" x2="19" y2="4" stroke="currentColor" stroke-width="2" stroke-dasharray="4,3" stroke-linecap="round"/></svg>
+            <span>Dashed</span>
+          </button>
+          <button type="button" class="nb-conn-ctx-btn" data-conn-stroke-style="dotted" onclick="applyConnectorCtxProp('strokeStyle', 'dotted')">
+            <svg width="20" height="8" viewBox="0 0 20 8"><line x1="2" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="2.2" stroke-dasharray="1.5,3.5" stroke-linecap="round"/></svg>
+            <span>Dotted</span>
+          </button>
+        </div>
+      </div>
+      <div class="nb-conn-ctx-group">
+        <span class="nb-conn-ctx-label">Arrowheads</span>
+        <div class="nb-conn-ctx-row">
+          <button type="button" class="nb-conn-ctx-btn" data-conn-arrow-mode="end" onclick="applyConnectorCtxProp('arrowMode', 'end')" title="Single arrow (&rarr;)">&rarr;</button>
+          <button type="button" class="nb-conn-ctx-btn" data-conn-arrow-mode="both" onclick="applyConnectorCtxProp('arrowMode', 'both')" title="Two-way arrow (&harr;)">&harr;</button>
+          <button type="button" class="nb-conn-ctx-btn" data-conn-arrow-mode="none" onclick="applyConnectorCtxProp('arrowMode', 'none')" title="Plain line (no arrow)">&mdash;</button>
+          <button type="button" class="nb-conn-ctx-btn" onclick="reverseActiveConnectorFromCtx()" title="Reverse arrow direction">&#8644; Reverse</button>
+        </div>
+      </div>
+      <div class="nb-conn-ctx-group">
+        <span class="nb-conn-ctx-label">Thickness</span>
+        <div class="nb-conn-ctx-row">
+          <button type="button" class="nb-conn-ctx-btn" data-conn-width="1" onclick="applyConnectorCtxProp('strokeWidth', 1)">1px</button>
+          <button type="button" class="nb-conn-ctx-btn" data-conn-width="2" onclick="applyConnectorCtxProp('strokeWidth', 2)">2px</button>
+          <button type="button" class="nb-conn-ctx-btn" data-conn-width="3" onclick="applyConnectorCtxProp('strokeWidth', 3)">3px</button>
+          <button type="button" class="nb-conn-ctx-btn" data-conn-width="4" onclick="applyConnectorCtxProp('strokeWidth', 4)">4px</button>
+        </div>
+      </div>
+      <div class="nb-conn-ctx-group">
+        <span class="nb-conn-ctx-label">Color</span>
+        <div class="nb-conn-ctx-row">
+          <button type="button" class="nb-conn-ctx-swatch" data-conn-color="#2563eb" style="background:#2563eb;" title="Blue" onclick="applyConnectorCtxProp('strokeColor', '#2563eb')"></button>
+          <button type="button" class="nb-conn-ctx-swatch" data-conn-color="#0f172a" style="background:#0f172a;" title="Slate" onclick="applyConnectorCtxProp('strokeColor', '#0f172a')"></button>
+          <button type="button" class="nb-conn-ctx-swatch" data-conn-color="#dc2626" style="background:#dc2626;" title="Red" onclick="applyConnectorCtxProp('strokeColor', '#dc2626')"></button>
+          <button type="button" class="nb-conn-ctx-swatch" data-conn-color="#16a34a" style="background:#16a34a;" title="Green" onclick="applyConnectorCtxProp('strokeColor', '#16a34a')"></button>
+          <button type="button" class="nb-conn-ctx-swatch" data-conn-color="#d97706" style="background:#d97706;" title="Amber" onclick="applyConnectorCtxProp('strokeColor', '#d97706')"></button>
+          <button type="button" class="nb-conn-ctx-swatch" data-conn-color="#7c3aed" style="background:#7c3aed;" title="Violet" onclick="applyConnectorCtxProp('strokeColor', '#7c3aed')"></button>
+          <label class="nb-conn-ctx-color-pick" title="Custom color">
+            <input type="color" id="nbConnCtxCustomColor" value="#2563eb" oninput="applyConnectorCtxProp('strokeColor', this.value)" onchange="applyConnectorCtxProp('strokeColor', this.value)">
+          </label>
+        </div>
+      </div>
+      <div class="nb-conn-ctx-footer">
+        <button type="button" class="nb-conn-ctx-btn" onclick="saveCurrentConnectorAsDefault()">Use as Default for New Arrows</button>
+        <div class="nb-conn-ctx-row">
+          <button type="button" class="nb-conn-ctx-btn" onclick="duplicateConnectorFromCtx()">Duplicate</button>
+          <button type="button" class="nb-conn-ctx-btn danger" onclick="deleteConnectorFromCtx()">Delete</button>
+        </div>
+      </div>
     </div>
 
     <!-- MS Word Style Bottom Status Bar -->
@@ -8899,6 +9122,12 @@ function ensureConnectorProps(c) {
     c.y2 = Math.round(cy + halfW * Math.sin(rad));
   }
   if (!c.routing) c.routing = 'straight';
+  if (!c.borderStyle) {
+    c.borderStyle = (c.type === 'dashed_line' || c.type === 'dashed_arrow_line' || c.type === 'broken_arrow_line') ? 'dashed' : 'solid';
+  }
+  if (!c.arrowMode) {
+    c.arrowMode = ['arrow', 'arrow_line', 'straight_arrow_line', 'dashed_arrow_line', 'broken_arrow_line'].includes(c.type) ? 'end' : 'none';
+  }
   if (c.startConn === undefined) c.startConn = null;
   if (c.endConn === undefined) c.endConn = null;
   return c;
@@ -9072,12 +9301,16 @@ function renderAllShapes() {
     const sw = Number(c.strokeWidth != null ? c.strokeWidth : 2);
     const isNoOutline = c.noOutline === true || c.strokeColor === 'none' || sw === 0;
     const stroke = isNoOutline ? 'none' : (c.strokeColor || '#2563eb');
-    const isDashed = c.type === 'dashed_line' || c.type === 'dashed_arrow_line' || c.type === 'broken_arrow_line' || c.borderStyle === 'dashed';
-    const isDotted = c.borderStyle === 'dotted';
-    const hasArrow = ['arrow', 'arrow_line', 'straight_arrow_line', 'dashed_arrow_line', 'broken_arrow_line'].includes(c.type);
+    const strokeStyle = c.borderStyle || ((c.type === 'dashed_line' || c.type === 'dashed_arrow_line' || c.type === 'broken_arrow_line') ? 'dashed' : 'solid');
+    const isDashed = strokeStyle === 'dashed';
+    const isDotted = strokeStyle === 'dotted';
+    const arrowMode = c.arrowMode || (['arrow', 'arrow_line', 'straight_arrow_line', 'dashed_arrow_line', 'broken_arrow_line'].includes(c.type) ? 'end' : 'none');
+    const hasEndArrow = arrowMode === 'end' || arrowMode === 'both';
+    const hasStartArrow = arrowMode === 'start' || arrowMode === 'both';
 
     const markerId = 'conn_ah_' + c.id;
-    if (hasArrow && !isNoOutline) {
+    const startMarkerId = 'conn_ahs_' + c.id;
+    if (hasEndArrow && !isNoOutline) {
       const marker = document.createElementNS(svgNS, 'marker');
       marker.setAttribute('id', markerId);
       marker.setAttribute('markerWidth', '10');
@@ -9091,6 +9324,21 @@ function renderAllShapes() {
       poly.setAttribute('fill', stroke);
       marker.appendChild(poly);
       defs.appendChild(marker);
+    }
+    if (hasStartArrow && !isNoOutline) {
+      const sMarker = document.createElementNS(svgNS, 'marker');
+      sMarker.setAttribute('id', startMarkerId);
+      sMarker.setAttribute('markerWidth', '10');
+      sMarker.setAttribute('markerHeight', '8');
+      sMarker.setAttribute('refX', '0.5');
+      sMarker.setAttribute('refY', '4');
+      sMarker.setAttribute('orient', 'auto');
+      sMarker.setAttribute('markerUnits', 'strokeWidth');
+      const sPoly = document.createElementNS(svgNS, 'polygon');
+      sPoly.setAttribute('points', '9 0.8, 0 4, 9 7.2');
+      sPoly.setAttribute('fill', stroke);
+      sMarker.appendChild(sPoly);
+      defs.appendChild(sMarker);
     }
 
     const g = document.createElementNS(svgNS, 'g');
@@ -9112,7 +9360,8 @@ function renderAllShapes() {
     vis.setAttribute('stroke-linejoin', 'round');
     if (isDashed) vis.setAttribute('stroke-dasharray', '8,6');
     else if (isDotted) vis.setAttribute('stroke-dasharray', '2,5');
-    if (hasArrow && !isNoOutline) vis.setAttribute('marker-end', `url(#${markerId})`);
+    if (hasEndArrow && !isNoOutline) vis.setAttribute('marker-end', `url(#${markerId})`);
+    if (hasStartArrow && !isNoOutline) vis.setAttribute('marker-start', `url(#${startMarkerId})`);
 
     g.appendChild(hit);
     g.appendChild(vis);
@@ -9129,18 +9378,20 @@ function renderAllShapes() {
     const hStart = document.createElement('div');
     hStart.id = 'nbConnHandleStart';
     hStart.className = 'nb-connector-handle visible' + (selectedConn.startConn ? ' is-connected' : '');
-    hStart.title = 'Drag start point (snaps to shape ports)';
+    hStart.title = 'Drag start point (Right-click for arrow styles)';
     hStart.style.left = selectedConn.x1 + 'px';
     hStart.style.top = selectedConn.y1 + 'px';
     hStart.addEventListener('pointerdown', (e) => startConnectorEndpointDrag(selectedConn, 'start', e));
+    hStart.addEventListener('contextmenu', (e) => openConnectorContextMenu(selectedConn.id, e));
 
     const hEnd = document.createElement('div');
     hEnd.id = 'nbConnHandleEnd';
     hEnd.className = 'nb-connector-handle visible' + (selectedConn.endConn ? ' is-connected' : '');
-    hEnd.title = 'Drag end point (snaps to shape ports)';
+    hEnd.title = 'Drag end point (Right-click for arrow styles)';
     hEnd.style.left = selectedConn.x2 + 'px';
     hEnd.style.top = selectedConn.y2 + 'px';
     hEnd.addEventListener('pointerdown', (e) => startConnectorEndpointDrag(selectedConn, 'end', e));
+    hEnd.addEventListener('contextmenu', (e) => openConnectorContextMenu(selectedConn.id, e));
 
     const delBtn = document.createElement('div');
     delBtn.id = 'nbConnDeleteBtn';
@@ -9161,6 +9412,7 @@ function renderAllShapes() {
 }
 
 function bindConnectorBodyInteraction(hitEl, connData) {
+  hitEl.addEventListener('contextmenu', (e) => openConnectorContextMenu(connData.id, e));
   hitEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
@@ -9304,6 +9556,215 @@ function startConnectorEndpointDrag(connData, whichEnd, e) {
   window.addEventListener('pointercancel', onUp, true);
 }
 
+const NB_DEFAULT_ARROW_STYLE_KEY = 'gs_nb_default_arrow_style_v1';
+let _nbCtxConnectorId = null;
+
+function getDefaultConnectorStyle() {
+  const fallbackStrokeW = Number(document.getElementById('nbStrokeWidth')?.value || 2);
+  const fallbackStrokeColor = document.getElementById('nbShapeStrokeColor')?.value || '#2563eb';
+  const base = {
+    type: 'arrow_line',
+    borderStyle: 'solid',
+    routing: 'straight',
+    arrowMode: 'end',
+    strokeWidth: fallbackStrokeW,
+    strokeColor: fallbackStrokeColor
+  };
+  try {
+    const saved = localStorage.getItem(NB_DEFAULT_ARROW_STYLE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed === 'object') {
+        return { ...base, ...parsed };
+      }
+    }
+  } catch (_) {}
+  return base;
+}
+
+function saveCurrentConnectorAsDefault() {
+  if (!_nbCtxConnectorId) return;
+  const conn = currentShapes.find(s => s.id === _nbCtxConnectorId && isLineType(s.type));
+  if (!conn) return;
+  ensureConnectorProps(conn);
+  const preset = {
+    type: conn.type,
+    borderStyle: conn.borderStyle || 'solid',
+    routing: conn.routing || 'straight',
+    arrowMode: conn.arrowMode || 'end',
+    strokeWidth: Number(conn.strokeWidth != null ? conn.strokeWidth : 2),
+    strokeColor: conn.strokeColor || '#2563eb'
+  };
+  try {
+    localStorage.setItem(NB_DEFAULT_ARROW_STYLE_KEY, JSON.stringify(preset));
+  } catch (_) {}
+  const ribSw = document.getElementById('nbStrokeWidth');
+  const ribSc = document.getElementById('nbShapeStrokeColor');
+  if (ribSw) ribSw.value = String(preset.strokeWidth);
+  if (ribSc && preset.strokeColor.startsWith('#')) ribSc.value = preset.strokeColor;
+  showToast('Saved as default style for new arrows', 'success');
+}
+
+function initConnectorContextMenu() {
+  const menu = document.getElementById('nbConnectorContextMenu');
+  if (!menu || menu.dataset.bound === '1') return;
+  menu.dataset.bound = '1';
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!menu.classList.contains('open')) return;
+    if (e.target.closest('#nbConnectorContextMenu')) return;
+    closeConnectorContextMenu();
+  }, true);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu.classList.contains('open')) {
+      closeConnectorContextMenu();
+    }
+  });
+
+  const container = document.getElementById('nbCanvasContainer');
+  if (container) {
+    container.addEventListener('scroll', () => closeConnectorContextMenu(), { passive: true });
+  }
+}
+
+function closeConnectorContextMenu() {
+  const menu = document.getElementById('nbConnectorContextMenu');
+  if (menu) menu.classList.remove('open');
+  _nbCtxConnectorId = null;
+}
+
+function syncConnectorContextMenuUI(conn) {
+  const menu = document.getElementById('nbConnectorContextMenu');
+  if (!menu || !conn) return;
+  ensureConnectorProps(conn);
+  const routing = conn.routing || 'straight';
+  const strokeStyle = conn.borderStyle || 'solid';
+  const arrowMode = conn.arrowMode || 'end';
+  const strokeWidth = Number(conn.strokeWidth != null ? conn.strokeWidth : 2);
+  const strokeColor = (conn.strokeColor || '#2563eb').toLowerCase();
+
+  menu.querySelectorAll('[data-conn-routing]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-conn-routing') === routing);
+  });
+  menu.querySelectorAll('[data-conn-stroke-style]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-conn-stroke-style') === strokeStyle);
+  });
+  menu.querySelectorAll('[data-conn-arrow-mode]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-conn-arrow-mode') === arrowMode);
+  });
+  menu.querySelectorAll('[data-conn-width]').forEach(btn => {
+    btn.classList.toggle('active', Number(btn.getAttribute('data-conn-width')) === strokeWidth);
+  });
+  menu.querySelectorAll('[data-conn-color]').forEach(sw => {
+    sw.classList.toggle('active', (sw.getAttribute('data-conn-color') || '').toLowerCase() === strokeColor);
+  });
+  const customInput = document.getElementById('nbConnCtxCustomColor');
+  if (customInput && strokeColor.startsWith('#') && strokeColor.length === 7) {
+    customInput.value = strokeColor;
+  }
+}
+
+function openConnectorContextMenu(connId, e) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+  const conn = currentShapes.find(s => s.id === connId && isLineType(s.type));
+  if (!conn) return;
+
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  initConnectorContextMenu();
+  selectShapeById(conn.id);
+  _nbCtxConnectorId = conn.id;
+
+  const menu = document.getElementById('nbConnectorContextMenu');
+  if (!menu) return;
+  syncConnectorContextMenuUI(conn);
+  menu.classList.add('open');
+
+  const rect = menu.getBoundingClientRect();
+  const mw = rect.width || 244;
+  const mh = rect.height || 300;
+  const x = (e && typeof e.clientX === 'number') ? e.clientX : Math.round(window.innerWidth / 2);
+  const y = (e && typeof e.clientY === 'number') ? e.clientY : Math.round(window.innerHeight / 2);
+  const left = Math.max(8, Math.min(window.innerWidth - mw - 8, x + 6));
+  const top = Math.max(8, Math.min(window.innerHeight - mh - 8, y + 6));
+  menu.style.left = Math.round(left) + 'px';
+  menu.style.top = Math.round(top) + 'px';
+}
+
+function applyConnectorCtxProp(prop, val) {
+  if (!_nbCtxConnectorId) return;
+  const conn = currentShapes.find(s => s.id === _nbCtxConnectorId && isLineType(s.type));
+  if (!conn) return;
+  ensureConnectorProps(conn);
+
+  if (prop === 'routing') {
+    conn.routing = val;
+  } else if (prop === 'strokeStyle') {
+    conn.borderStyle = val;
+    const isArrow = (conn.arrowMode || 'end') !== 'none';
+    conn.type = val === 'dashed'
+      ? (isArrow ? 'dashed_arrow_line' : 'dashed_line')
+      : (isArrow ? 'arrow_line' : 'straight_line');
+  } else if (prop === 'arrowMode') {
+    conn.arrowMode = val;
+    const isDashed = conn.borderStyle === 'dashed';
+    conn.type = val === 'none'
+      ? (isDashed ? 'dashed_line' : 'straight_line')
+      : (isDashed ? 'dashed_arrow_line' : 'arrow_line');
+  } else if (prop === 'strokeWidth') {
+    conn.strokeWidth = Number(val) || 2;
+    conn.noOutline = false;
+  } else if (prop === 'strokeColor') {
+    conn.strokeColor = val;
+    conn.noOutline = false;
+  }
+
+  const keepCtxId = conn.id;
+  renderAllShapes();
+  selectShapeById(keepCtxId);
+  _nbCtxConnectorId = keepCtxId;
+  syncConnectorContextMenuUI(conn);
+  scheduleAutoSave();
+}
+
+function reverseActiveConnectorFromCtx() {
+  if (!_nbCtxConnectorId) return;
+  const conn = currentShapes.find(s => s.id === _nbCtxConnectorId && isLineType(s.type));
+  if (!conn) return;
+  ensureConnectorProps(conn);
+  const tmpX = conn.x1, tmpY = conn.y1, tmpStart = conn.startConn;
+  conn.x1 = conn.x2;
+  conn.y1 = conn.y2;
+  conn.startConn = conn.endConn;
+  conn.x2 = tmpX;
+  conn.y2 = tmpY;
+  conn.endConn = tmpStart;
+
+  const keepCtxId = conn.id;
+  renderAllShapes();
+  selectShapeById(keepCtxId);
+  _nbCtxConnectorId = keepCtxId;
+  syncConnectorContextMenuUI(conn);
+  scheduleAutoSave();
+}
+
+function duplicateConnectorFromCtx() {
+  if (!_nbCtxConnectorId) return;
+  const conn = currentShapes.find(s => s.id === _nbCtxConnectorId && isLineType(s.type));
+  closeConnectorContextMenu();
+  if (conn) pasteShapeFromClipboard(conn);
+}
+
+function deleteConnectorFromCtx() {
+  const id = _nbCtxConnectorId;
+  closeConnectorContextMenu();
+  if (id) deleteShape(id);
+}
+
 function startPortConnectorDrag(sourceShape, port, e) {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
@@ -9312,22 +9773,23 @@ function startPortConnectorDrag(sourceShape, port, e) {
   e.stopPropagation();
 
   const pt = getShapePortCoords(sourceShape, port);
-  const strokeWidth = Number(document.getElementById('nbStrokeWidth')?.value || 2);
-  const strokeColor = document.getElementById('nbShapeStrokeColor')?.value || '#2563eb';
+  const defStyle = getDefaultConnectorStyle();
   const id = 'shape_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
   const newConn = {
     id,
-    type: 'arrow_line',
+    type: defStyle.type || 'arrow_line',
     x1: pt.x,
     y1: pt.y,
     x2: pt.x,
     y2: pt.y,
-    routing: 'straight',
+    routing: defStyle.routing || 'straight',
+    borderStyle: defStyle.borderStyle || 'solid',
+    arrowMode: defStyle.arrowMode || 'end',
     startConn: { shapeId: sourceShape.id, port },
     endConn: null,
-    strokeWidth,
+    strokeWidth: defStyle.strokeWidth || 2,
     fillColor: '#dbeafe',
-    strokeColor
+    strokeColor: defStyle.strokeColor || '#2563eb'
   };
 
   currentShapes.push(newConn);
@@ -10359,6 +10821,7 @@ function selectShapeById(id) {
 }
 
 function deselectAllShapes(skipPillUpdate) {
+  if (typeof closeConnectorContextMenu === 'function') closeConnectorContextMenu();
   const wasCropping = !!activeCroppingPictureId;
   activeCroppingPictureId = null;
   activeSelectedShapeId = null;
