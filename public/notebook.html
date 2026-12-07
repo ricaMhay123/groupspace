@@ -1429,22 +1429,21 @@
       color: rgba(148, 163, 184, 0.65);
     }
 
-    /* ── Word-Style Floating Text Selection Formatting Toolbar ── */
+    /* ── Word-Style Two-Row Floating Text Selection Formatting Toolbar ── */
     .nb-text-selection-toolbar {
       position: fixed;
       top: 0;
       left: 0;
       z-index: 1080;
       display: none;
-      align-items: center;
-      gap: 4px;
-      padding: 5px 8px;
+      align-items: stretch;
+      gap: 6px;
+      padding: 6px 8px;
       border-radius: 10px;
       background: var(--nb-surface, #ffffff);
       border: 1px solid var(--nb-border, #cbd5e1);
-      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
       max-width: calc(100vw - 16px);
-      flex-wrap: wrap;
       user-select: none;
     }
     .nb-text-selection-toolbar.visible {
@@ -1455,28 +1454,44 @@
       from { opacity: 0; transform: translateY(4px) scale(0.97); }
       to   { opacity: 1; transform: translateY(0) scale(1); }
     }
+    .nb-mini-main {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .nb-mini-row {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
     .nb-mini-fmt-btn {
+      position: relative;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 28px;
-      height: 28px;
-      min-height: 28px !important;
-      padding: 0 7px;
-      border-radius: 6px;
+      gap: 3px;
+      min-width: 26px;
+      height: 26px;
+      min-height: 26px !important;
+      padding: 0 6px;
+      border-radius: 5px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--nb-text, #0f172a);
-      font-size: 13px;
+      font-size: 12px;
+      font-weight: 600;
       cursor: pointer;
       transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      white-space: nowrap;
     }
     .nb-mini-fmt-btn:hover {
       background: rgba(37, 99, 235, 0.1);
     }
     .nb-mini-fmt-btn.active {
       background: rgba(37, 99, 235, 0.16);
-      border-color: rgba(37, 99, 235, 0.4);
+      border-color: rgba(37, 99, 235, 0.42);
       color: #2563eb;
     }
     .nb-mini-fmt-divider {
@@ -1484,47 +1499,158 @@
       height: 18px;
       background: var(--nb-border, #e2e8f0);
       margin: 0 2px;
+      flex-shrink: 0;
     }
     .nb-mini-fmt-select {
-      height: 28px !important;
-      min-height: 28px !important;
-      padding: 0 6px !important;
-      border-radius: 6px;
+      height: 26px !important;
+      min-height: 26px !important;
+      padding: 0 5px !important;
+      border-radius: 5px;
       border: 1px solid var(--nb-border, #cbd5e1);
       background: var(--nb-tb-surface, #ffffff);
       color: var(--nb-text, #0f172a);
       font-size: 12px !important;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
+      max-width: 132px;
     }
     .nb-mini-color-wrap {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      height: 28px;
+      justify-content: center;
+      gap: 3px;
+      height: 26px;
       padding: 0 6px;
-      border-radius: 6px;
-      border: 1px solid var(--nb-border, #cbd5e1);
-      background: var(--nb-tb-surface, #ffffff);
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
       color: var(--nb-text, #0f172a);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .nb-mini-color-wrap:hover {
+      background: rgba(37, 99, 235, 0.1);
+    }
+    .nb-mini-color-icon {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+      gap: 1px;
+    }
+    .nb-mini-color-bar {
+      width: 14px;
+      height: 3px;
+      border-radius: 1px;
+      display: block;
     }
     .nb-mini-color-wrap input[type="color"] {
-      width: 18px;
-      height: 18px;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
       border: none;
       padding: 0;
-      background: transparent;
       cursor: pointer;
+    }
+    .nb-mini-menu-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .nb-mini-caret {
+      width: 10px;
+      height: 10px;
+      opacity: 0.7;
+      flex-shrink: 0;
+    }
+    .nb-mini-popover {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      z-index: 1090;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 146px;
+      padding: 4px;
+      border-radius: 8px;
+      background: var(--nb-surface, #ffffff);
+      border: 1px solid var(--nb-border, #cbd5e1);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+    }
+    .nb-mini-popover.open {
+      display: flex;
+    }
+    .nb-mini-popover-right {
+      left: auto;
+      right: 0;
+    }
+    .nb-mini-popover-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 6px 8px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--nb-text, #0f172a);
+      font-size: 12px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+    }
+    .nb-mini-popover-item:hover {
+      background: rgba(37, 99, 235, 0.1);
+      color: #2563eb;
+    }
+    .nb-mini-popover-item.danger:hover {
+      background: rgba(239, 68, 68, 0.1);
+      color: #dc2626;
+    }
+    .nb-mini-table-actions {
+      display: none;
+      align-items: stretch;
+      gap: 4px;
+      padding-left: 6px;
+      border-left: 1px solid var(--nb-border, #e2e8f0);
+    }
+    .nb-mini-table-actions.visible {
+      display: inline-flex;
+    }
+    .nb-mini-tall-btn {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-width: 46px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--nb-text, #0f172a);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .nb-mini-tall-btn:hover {
+      background: rgba(37, 99, 235, 0.1);
     }
     html.dark .nb-text-selection-toolbar {
       background: #0f172a;
       border-color: #334155;
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
     }
-    html.dark .nb-mini-fmt-btn {
+    html.dark .nb-mini-fmt-btn,
+    html.dark .nb-mini-color-wrap,
+    html.dark .nb-mini-tall-btn {
       color: #f8fafc;
     }
     html.dark .nb-mini-fmt-btn.active {
@@ -1532,11 +1658,24 @@
       border-color: #60a5fa;
       color: #93c5fd;
     }
-    html.dark .nb-mini-fmt-select,
-    html.dark .nb-mini-color-wrap {
+    html.dark .nb-mini-fmt-select {
       background: #1e293b;
       border-color: #334155;
       color: #f8fafc;
+    }
+    html.dark .nb-mini-popover {
+      background: #0f172a;
+      border-color: #334155;
+    }
+    html.dark .nb-mini-popover-item {
+      color: #f8fafc;
+    }
+    html.dark .nb-mini-popover-item:hover {
+      background: rgba(59, 130, 246, 0.2);
+      color: #93c5fd;
+    }
+    html.dark .nb-mini-table-actions {
+      border-left-color: #334155;
     }
     html.dark .nb-wordart-block {
       color: var(--nb-canvas-text, #f4f5f7) !important;
@@ -2896,7 +3035,7 @@
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 <span>Copy</span>
               </button>
-              <button type="button" id="nbFormatPainterBtn" class="btn-toolbar-fmt nb-edit-ctrl" title="Format Painter" onclick="toggleFormatPainter()">
+              <button type="button" id="nbFormatPainterBtn" class="btn-toolbar-fmt nb-edit-ctrl" title="Format Painter" onmousedown="event.preventDefault()" onclick="toggleFormatPainter()">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 3a3 3 0 0 0-3 3v4H6a2 2 0 0 0-2 2v3h16V6a3 3 0 0 0-2-3z"/><path d="M10 15v5a2 2 0 0 0 4 0v-5"/></svg>
                 <span>Painter</span>
               </button>
@@ -2909,7 +3048,7 @@
         <div class="nb-toolbar-group" data-ribbon-group="home">
           <div class="nb-ribbon-group-content">
             <div class="nb-ribbon-row">
-              <select id="nbFontFamily" class="nb-edit-ctrl" onchange="applyFont(this.value)" title="Font Family" style="width:136px;">
+              <select id="nbFontFamily" class="nb-edit-ctrl" onmousedown="captureFloatingSelectionRange()" onchange="applyFont(this.value)" title="Font Family" style="width:136px;">
                 <option value="'Aptos', Calibri, sans-serif" selected>Aptos (Body)</option>
                 <option value="Arial, sans-serif">Arial</option>
                 <option value="Calibri, sans-serif">Calibri</option>
@@ -2918,7 +3057,7 @@
                 <option value="Georgia, serif">Georgia</option>
                 <option value="'Courier New', monospace">Courier New</option>
               </select>
-              <select id="nbFontSize" class="nb-edit-ctrl" onchange="applyFontSize(this.value)" title="Font Size" style="width:66px;">
+              <select id="nbFontSize" class="nb-edit-ctrl" onmousedown="captureFloatingSelectionRange()" onchange="applyFontSize(this.value)" title="Font Size" style="width:66px;">
                 <option value="12px">12px</option>
                 <option value="14px">14px</option>
                 <option value="16px" selected>16px</option>
@@ -2929,22 +3068,22 @@
                 <option value="32px">32px</option>
                 <option value="36px">36px</option>
               </select>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Increase Font Size" onclick="stepFontSize(1)">A<sup style="font-size:8px;">&#9650;</sup></button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Decrease Font Size" onclick="stepFontSize(-1)">A<sub style="font-size:8px;">&#9660;</sub></button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Clear All Formatting" onclick="execFmt('removeFormat')">Tx</button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Increase Font Size" onmousedown="event.preventDefault()" onclick="stepFontSize(1)">A<sup style="font-size:8px;">&#9650;</sup></button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Decrease Font Size" onmousedown="event.preventDefault()" onclick="stepFontSize(-1)">A<sub style="font-size:8px;">&#9660;</sup></button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Clear All Formatting" onmousedown="event.preventDefault()" onclick="execFmt('removeFormat')">Tx</button>
             </div>
             <div class="nb-ribbon-row">
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Bold (Ctrl+B)" onclick="execFmt('bold')"><b>B</b></button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Italic (Ctrl+I)" onclick="execFmt('italic')"><i>I</i></button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Underline (Ctrl+U)" onclick="execFmt('underline')"><u>U</u></button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Strikethrough" onclick="execFmt('strikeThrough')"><s>ab</s></button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Subscript (X₂)" onclick="execFmt('subscript')">x<sub>2</sub></button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Superscript (X²)" onclick="execFmt('superscript')">x<sup>2</sup></button>
-              <div class="nb-color-picker-wrap" title="Text Highlight Color" style="height:26px; padding:0 5px;">
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="bold" title="Bold (Ctrl+B)" onmousedown="event.preventDefault()" onclick="execFmt('bold')"><b>B</b></button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="italic" title="Italic (Ctrl+I)" onmousedown="event.preventDefault()" onclick="execFmt('italic')"><i>I</i></button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="underline" title="Underline (Ctrl+U)" onmousedown="event.preventDefault()" onclick="execFmt('underline')"><u>U</u></button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="strikeThrough" title="Strikethrough" onmousedown="event.preventDefault()" onclick="execFmt('strikeThrough')"><s>ab</s></button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="subscript" title="Subscript (X₂)" onmousedown="event.preventDefault()" onclick="execFmt('subscript')">x<sub>2</sub></button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="superscript" title="Superscript (X²)" onmousedown="event.preventDefault()" onclick="execFmt('superscript')">x<sup>2</sup></button>
+              <div class="nb-color-picker-wrap" title="Text Highlight Color" style="height:26px; padding:0 5px;" onmousedown="captureFloatingSelectionRange()">
                 <span style="font-weight:700; border-bottom:3px solid #facc15; line-height:1;">ab</span>
                 <input type="color" id="nbHighlightColor" class="nb-edit-ctrl" value="#fef08a" onchange="applyHighlightColor(this.value)">
               </div>
-              <div class="nb-color-picker-wrap" title="Font Color" style="height:26px; padding:0 5px;">
+              <div class="nb-color-picker-wrap" title="Font Color" style="height:26px; padding:0 5px;" onmousedown="captureFloatingSelectionRange()">
                 <span style="font-weight:800; border-bottom:3px solid #ef4444; line-height:1;">A</span>
                 <input type="color" id="nbTextColor" class="nb-edit-ctrl" value="#0f172a" onchange="applyTextColor(this.value)">
               </div>
@@ -2957,23 +3096,23 @@
         <div class="nb-toolbar-group" data-ribbon-group="home">
           <div class="nb-ribbon-group-content">
             <div class="nb-ribbon-row">
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Bullets" onclick="execFmt('insertUnorderedList')">&#8226;&#8801;</button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Numbering" onclick="execFmt('insertOrderedList')">1&#8801;</button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Decrease Indent" onclick="execFmt('outdent')">&#8676;</button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Increase Indent" onclick="execFmt('indent')">&#8677;</button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="insertUnorderedList" title="Bullets" onmousedown="event.preventDefault()" onclick="execFmt('insertUnorderedList')">&#8226;&#8801;</button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="insertOrderedList" title="Numbering" onmousedown="event.preventDefault()" onclick="execFmt('insertOrderedList')">1&#8801;</button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Decrease Indent" onmousedown="event.preventDefault()" onclick="execFmt('outdent')">&#8676;</button>
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Increase Indent" onmousedown="event.preventDefault()" onclick="execFmt('indent')">&#8677;</button>
               <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Sort Paragraphs A to Z" onclick="sortParagraphs()">A&#8595;Z</button>
             </div>
             <div class="nb-ribbon-row">
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Align Left" onclick="execFmt('justifyLeft')">
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="justifyLeft" title="Align Left" onmousedown="event.preventDefault()" onclick="execFmt('justifyLeft')">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="17" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="17" y1="18" x2="3" y2="18"/></svg>
               </button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Align Center" onclick="execFmt('justifyCenter')">
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="justifyCenter" title="Align Center" onmousedown="event.preventDefault()" onclick="execFmt('justifyCenter')">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="10" x2="6" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="18" y1="18" x2="6" y2="18"/></svg>
               </button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Align Right" onclick="execFmt('justifyRight')">
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="justifyRight" title="Align Right" onmousedown="event.preventDefault()" onclick="execFmt('justifyRight')">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="21" y1="10" x2="7" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="21" y1="18" x2="7" y2="18"/></svg>
               </button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Justify" onclick="execFmt('justifyFull')">
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" data-fmt-cmd="justifyFull" title="Justify" onmousedown="event.preventDefault()" onclick="execFmt('justifyFull')">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="21" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="21" y1="18" x2="3" y2="18"/></svg>
               </button>
               <select id="nbLineHeight" class="nb-edit-ctrl" onchange="applyLineHeight(this.value)" title="Line and Paragraph Spacing" style="width:60px;">
@@ -3612,29 +3751,135 @@
       <button type="button" id="nbAddSheetBtn" class="nb-add-sheet-btn nb-edit-ctrl" onclick="appendBlankSheet()" title="Append a blank editable page sheet below" style="margin:8px auto 0; align-self:center;">+ New Page</button>
     </div>
 
-    <!-- Word-Style Floating Text Selection Formatting Bar -->
+    <!-- Word-Style Two-Row Floating Text Selection Formatting Bar -->
     <div id="nbTextSelectionToolbar" class="nb-text-selection-toolbar" role="toolbar" aria-label="Text Formatting Bar">
-      <button type="button" class="nb-mini-fmt-btn" data-mini-cmd="bold" title="Bold (Ctrl+B)" onmousedown="event.preventDefault()" onclick="execFloatingMiniFmt('bold')"><strong>B</strong></button>
-      <button type="button" class="nb-mini-fmt-btn" data-mini-cmd="italic" title="Italic (Ctrl+I)" onmousedown="event.preventDefault()" onclick="execFloatingMiniFmt('italic')"><em>I</em></button>
-      <button type="button" class="nb-mini-fmt-btn" data-mini-cmd="underline" title="Underline (Ctrl+U)" onmousedown="event.preventDefault()" onclick="execFloatingMiniFmt('underline')"><u>U</u></button>
-      <span class="nb-mini-fmt-divider"></span>
-      <select id="nbMiniFontSize" class="nb-mini-fmt-select" title="Font Size" aria-label="Selected text font size" onmousedown="captureFloatingSelectionRange()" onchange="applyFloatingFontSize(this.value)">
-        <option value="12px">12</option>
-        <option value="14px" selected>14</option>
-        <option value="16px">16</option>
-        <option value="18px">18</option>
-        <option value="20px">20</option>
-        <option value="24px">24</option>
-        <option value="28px">28</option>
-      </select>
-      <label class="nb-mini-color-wrap" title="Text Color" onmousedown="captureFloatingSelectionRange()">
-        <span>A</span>
-        <input type="color" id="nbMiniTextColor" value="#0f172a" oninput="applyFloatingTextColor(this.value)" onchange="applyFloatingTextColor(this.value)">
-      </label>
-      <label class="nb-mini-color-wrap" title="Highlight Color" onmousedown="captureFloatingSelectionRange()">
-        <span>Hi</span>
-        <input type="color" id="nbMiniHighlightColor" value="#fef08a" oninput="applyFloatingHighlightColor(this.value)" onchange="applyFloatingHighlightColor(this.value)">
-      </label>
+      <div class="nb-mini-main">
+        <!-- Row 1: Font Family, Font Size, Increase/Decrease Font Size, Bullets, Numbering -->
+        <div class="nb-mini-row">
+          <select id="nbMiniFontFamily" class="nb-mini-fmt-select" title="Font Family" aria-label="Selected text font family" style="width:124px;" onmousedown="captureFloatingSelectionRange()" onchange="applyFloatingFontFamily(this.value)">
+            <option value="'Aptos', Calibri, sans-serif">Aptos (Body)</option>
+            <option value="Arial, sans-serif">Arial</option>
+            <option value="Calibri, sans-serif">Calibri</option>
+            <option value="'Times New Roman', serif">Times New Roman</option>
+            <option value="Inter, sans-serif">Inter</option>
+            <option value="Georgia, serif">Georgia</option>
+            <option value="'Courier New', monospace">Courier New</option>
+          </select>
+          <select id="nbMiniFontSize" class="nb-mini-fmt-select" title="Font Size" aria-label="Selected text font size" style="width:54px;" onmousedown="captureFloatingSelectionRange()" onchange="applyFloatingFontSize(this.value)">
+            <option value="12px">12</option>
+            <option value="14px" selected>14</option>
+            <option value="16px">16</option>
+            <option value="18px">18</option>
+            <option value="20px">20</option>
+            <option value="24px">24</option>
+            <option value="28px">28</option>
+            <option value="32px">32</option>
+            <option value="36px">36</option>
+          </select>
+          <button type="button" class="nb-mini-fmt-btn" title="Increase Font Size" onmousedown="event.preventDefault()" onclick="stepFloatingFontSize(1)">A<sup style="font-size:8px;">&#9650;</sup></button>
+          <button type="button" class="nb-mini-fmt-btn" title="Decrease Font Size" onmousedown="event.preventDefault()" onclick="stepFloatingFontSize(-1)">A<sub style="font-size:8px;">&#9660;</sub></button>
+          <span class="nb-mini-fmt-divider"></span>
+          <button type="button" class="nb-mini-fmt-btn" data-mini-cmd="insertUnorderedList" title="Bullets" onmousedown="event.preventDefault()" onclick="execFloatingMiniFmt('insertUnorderedList')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4" cy="6" r="1.5" fill="#2563eb" stroke="none"/><circle cx="4" cy="12" r="1.5" fill="#2563eb" stroke="none"/><circle cx="4" cy="18" r="1.5" fill="#2563eb" stroke="none"/></svg>
+          </button>
+          <button type="button" class="nb-mini-fmt-btn" data-mini-cmd="insertOrderedList" title="Numbering" onmousedown="event.preventDefault()" onclick="execFloatingMiniFmt('insertOrderedList')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4" stroke="#2563eb"/><path d="M4 10h2" stroke="#2563eb"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" stroke="#2563eb"/></svg>
+          </button>
+        </div>
+
+        <!-- Row 2: B, I, U, Alignment, Highlight, Font Color, Context Shading, Context Borders, Format Painter -->
+        <div class="nb-mini-row">
+          <button type="button" class="nb-mini-fmt-btn" data-mini-cmd="bold" title="Bold (Ctrl+B)" onmousedown="event.preventDefault()" onclick="execFloatingMiniFmt('bold')"><strong>B</strong></button>
+          <button type="button" class="nb-mini-fmt-btn" data-mini-cmd="italic" title="Italic (Ctrl+I)" onmousedown="event.preventDefault()" onclick="execFloatingMiniFmt('italic')"><em>I</em></button>
+          <button type="button" class="nb-mini-fmt-btn" data-mini-cmd="underline" title="Underline (Ctrl+U)" onmousedown="event.preventDefault()" onclick="execFloatingMiniFmt('underline')"><u>U</u></button>
+          <div class="nb-mini-menu-wrap">
+            <button type="button" id="nbMiniAlignBtn" class="nb-mini-fmt-btn" title="Alignment" onmousedown="event.preventDefault()" onclick="toggleFloatingMiniMenu('nbMiniAlignMenu', event)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="10" x2="6" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="18" y1="18" x2="6" y2="18"/></svg>
+              <svg class="nb-mini-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4.5l3 3 3-3"/></svg>
+            </button>
+            <div id="nbMiniAlignMenu" class="nb-mini-popover" role="menu">
+              <button type="button" class="nb-mini-popover-item" data-mini-cmd="justifyLeft" onmousedown="event.preventDefault()" onclick="execFloatingAlign('justifyLeft')">Align Left</button>
+              <button type="button" class="nb-mini-popover-item" data-mini-cmd="justifyCenter" onmousedown="event.preventDefault()" onclick="execFloatingAlign('justifyCenter')">Center</button>
+              <button type="button" class="nb-mini-popover-item" data-mini-cmd="justifyRight" onmousedown="event.preventDefault()" onclick="execFloatingAlign('justifyRight')">Align Right</button>
+              <button type="button" class="nb-mini-popover-item" data-mini-cmd="justifyFull" onmousedown="event.preventDefault()" onclick="execFloatingAlign('justifyFull')">Justify</button>
+            </div>
+          </div>
+          <span class="nb-mini-fmt-divider"></span>
+          <label class="nb-mini-color-wrap" title="Text Highlight Color" onmousedown="captureFloatingSelectionRange()">
+            <span class="nb-mini-color-icon">
+              <svg width="13" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span id="nbMiniHighlightBar" class="nb-mini-color-bar" style="background:#facc15;"></span>
+            </span>
+            <svg class="nb-mini-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4.5l3 3 3-3"/></svg>
+            <input type="color" id="nbMiniHighlightColor" value="#fef08a" oninput="applyFloatingHighlightColor(this.value)" onchange="applyFloatingHighlightColor(this.value)">
+          </label>
+          <label class="nb-mini-color-wrap" title="Font Color" onmousedown="captureFloatingSelectionRange()">
+            <span class="nb-mini-color-icon">
+              <span style="font-size:12px; font-weight:800; line-height:11px;">A</span>
+              <span id="nbMiniTextBar" class="nb-mini-color-bar" style="background:#ef4444;"></span>
+            </span>
+            <svg class="nb-mini-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4.5l3 3 3-3"/></svg>
+            <input type="color" id="nbMiniTextColor" value="#0f172a" oninput="applyFloatingTextColor(this.value)" onchange="applyFloatingTextColor(this.value)">
+          </label>
+
+          <!-- Contextual Shading & Borders (Visible inside Table cells OR Shapes/Textboxes) -->
+          <span id="nbMiniContextDivider" class="nb-mini-fmt-divider" style="display:none;"></span>
+          <label id="nbMiniShadingWrap" class="nb-mini-color-wrap" style="display:none;" title="Shading / Fill Color" onmousedown="captureFloatingSelectionRange()">
+            <span class="nb-mini-color-icon">
+              <svg width="13" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11l-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="M2 20h10"/><path d="M20 14c1 1.5 2 2.8 2 4a2 2 0 0 1-4 0c0-1.2 1-2.5 2-4Z" fill="#2563eb" stroke="none"/></svg>
+              <span id="nbMiniShadingBar" class="nb-mini-color-bar" style="background:#dbeafe;"></span>
+            </span>
+            <svg class="nb-mini-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4.5l3 3 3-3"/></svg>
+            <input type="color" id="nbMiniShadingColor" value="#dbeafe" oninput="applyFloatingContextShading(this.value)" onchange="applyFloatingContextShading(this.value)">
+          </label>
+          <div id="nbMiniBordersWrap" class="nb-mini-menu-wrap" style="display:none;">
+            <button type="button" id="nbMiniBordersBtn" class="nb-mini-fmt-btn" title="Borders" onmousedown="event.preventDefault()" onclick="toggleFloatingMiniMenu('nbMiniBordersMenu', event)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="1"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+              <svg class="nb-mini-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4.5l3 3 3-3"/></svg>
+            </button>
+            <div id="nbMiniBordersMenu" class="nb-mini-popover nb-mini-popover-right" role="menu">
+              <button type="button" class="nb-mini-popover-item" onmousedown="event.preventDefault()" onclick="toggleFloatingContextBorders()">Toggle Borders / Outline</button>
+              <label class="nb-mini-popover-item" style="position:relative; cursor:pointer;" onmousedown="captureFloatingSelectionRange()">
+                <span>Border Color...</span>
+                <input type="color" id="nbMiniBorderColor" value="#2563eb" style="position:absolute; inset:0; opacity:0; cursor:pointer;" oninput="applyFloatingContextBorderColor(this.value)" onchange="applyFloatingContextBorderColor(this.value)">
+              </label>
+              <button type="button" id="nbMiniClearShadingBtn" class="nb-mini-popover-item" onmousedown="event.preventDefault()" onclick="clearFloatingContextShading()">Clear Fill / Shading</button>
+            </div>
+          </div>
+
+          <span class="nb-mini-fmt-divider"></span>
+          <button type="button" id="nbMiniPainterBtn" class="nb-mini-fmt-btn" title="Format Painter" onmousedown="event.preventDefault()" onclick="toggleFloatingFormatPainter()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 3a3 3 0 0 0-3 3v4H6a2 2 0 0 0-2 2v3h16V6a3 3 0 0 0-2-3z"/><path d="M10 15v5a2 2 0 0 0 4 0v-5"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Contextual Table Insert / Delete Column (matches MS Word Mini Toolbar inside Tables) -->
+      <div id="nbMiniTableActions" class="nb-mini-table-actions">
+        <div class="nb-mini-menu-wrap">
+          <button type="button" id="nbMiniTblInsertBtn" class="nb-mini-tall-btn" title="Insert Table Rows or Columns" onmousedown="event.preventDefault()" onclick="toggleFloatingMiniMenu('nbMiniTblInsertMenu', event)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="14" rx="1"/><line x1="3" y1="8" x2="21" y2="8"/><line x1="3" y1="13" x2="21" y2="13"/><line x1="9" y1="3" x2="9" y2="17"/><line x1="15" y1="3" x2="15" y2="17"/><path d="M12 16v6m-2.5-2.5L12 22l2.5-2.5" stroke="#2563eb" stroke-width="2"/></svg>
+            <span>Insert</span>
+          </button>
+          <div id="nbMiniTblInsertMenu" class="nb-mini-popover nb-mini-popover-right" role="menu">
+            <button type="button" class="nb-mini-popover-item" onmousedown="event.preventDefault()" onclick="execFloatingTableAction(() => insertTableRow('above'))">Insert Row Above</button>
+            <button type="button" class="nb-mini-popover-item" onmousedown="event.preventDefault()" onclick="execFloatingTableAction(() => insertTableRow('below'))">Insert Row Below</button>
+            <button type="button" class="nb-mini-popover-item" onmousedown="event.preventDefault()" onclick="execFloatingTableAction(() => insertTableColumn('left'))">Insert Col Left</button>
+            <button type="button" class="nb-mini-popover-item" onmousedown="event.preventDefault()" onclick="execFloatingTableAction(() => insertTableColumn('right'))">Insert Col Right</button>
+          </div>
+        </div>
+        <div class="nb-mini-menu-wrap">
+          <button type="button" id="nbMiniTblDeleteBtn" class="nb-mini-tall-btn" title="Delete Table Rows, Columns or Table" onmousedown="event.preventDefault()" onclick="toggleFloatingMiniMenu('nbMiniTblDeleteMenu', event)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="14" rx="1"/><line x1="3" y1="8" x2="21" y2="8"/><line x1="3" y1="13" x2="21" y2="13"/><line x1="9" y1="3" x2="9" y2="17"/><line x1="15" y1="3" x2="15" y2="17"/><path d="M15 15l5 5m0-5l-5 5" stroke="#ef4444" stroke-width="2.2"/></svg>
+            <span>Delete</span>
+          </button>
+          <div id="nbMiniTblDeleteMenu" class="nb-mini-popover nb-mini-popover-right" role="menu">
+            <button type="button" class="nb-mini-popover-item danger" onmousedown="event.preventDefault()" onclick="execFloatingTableAction(() => deleteCurrentTableRow())">Delete Row</button>
+            <button type="button" class="nb-mini-popover-item danger" onmousedown="event.preventDefault()" onclick="execFloatingTableAction(() => deleteCurrentTableColumn())">Delete Column</button>
+            <button type="button" class="nb-mini-popover-item danger" onmousedown="event.preventDefault()" onclick="execFloatingTableAction(() => deleteActiveTable())">Delete Table</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Mobile Floating Touch Object Action Pill -->
@@ -4843,6 +5088,13 @@ function setupEditorListeners() {
     });
   }
 
+  const canvasContainer = document.getElementById('nbCanvasContainer');
+  if (canvasContainer) {
+    canvasContainer.addEventListener('mouseup', applyFormatPainterIfActive);
+    canvasContainer.addEventListener('click', updateActiveTableContext);
+    canvasContainer.addEventListener('keyup', updateActiveTableContext);
+  }
+
   const editor = document.getElementById('nbPageContent');
   if (editor) {
     editor.addEventListener('input', () => {
@@ -4850,12 +5102,12 @@ function setupEditorListeners() {
       updateWordCount();
       scheduleAutoSave();
     });
-    editor.addEventListener('mouseup', applyFormatPainterIfActive);
-    editor.addEventListener('click', updateActiveTableContext);
-    editor.addEventListener('keyup', updateActiveTableContext);
   }
 
-  document.addEventListener('selectionchange', updateActiveTableContext);
+  document.addEventListener('selectionchange', () => {
+    updateActiveTableContext();
+    syncFormattingToolbarStates();
+  });
 
   document.addEventListener('keydown', e => {
     const isMod = e.ctrlKey || e.metaKey;
@@ -4927,11 +5179,17 @@ async function handleClipboardPaste() {
 }
 
 let formatPainterStyles = null;
+function syncFormatPainterBtnStates(isActive) {
+  ['nbFormatPainterBtn', 'nbMiniPainterBtn'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.classList.toggle('active', !!isActive);
+  });
+}
+
 function toggleFormatPainter() {
-  const btn = document.getElementById('nbFormatPainterBtn');
   if (formatPainterStyles) {
     formatPainterStyles = null;
-    if (btn) btn.classList.remove('active');
+    syncFormatPainterBtnStates(false);
     showToast('Format Painter deactivated', 'info');
     return;
   }
@@ -4952,7 +5210,7 @@ function toggleFormatPainter() {
     fontSize: computed.fontSize,
     fontFamily: computed.fontFamily
   };
-  if (btn) btn.classList.add('active');
+  syncFormatPainterBtnStates(true);
   showToast('Format Painter active: select text to apply style', 'info');
 }
 
@@ -4960,8 +5218,10 @@ function applyFormatPainterIfActive() {
   if (!formatPainterStyles) return;
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
-  const editor = document.getElementById('nbPageContent');
-  if (!editor || !editor.contains(sel.anchorNode)) return;
+  const container = document.getElementById('nbCanvasContainer');
+  const targetRoot = getActiveSelectionEditableRoot();
+  if (!container || !targetRoot || !container.contains(sel.anchorNode) || !targetRoot.contains(sel.anchorNode)) return;
+  if (targetRoot.getAttribute('contenteditable') === 'false') return;
 
   const range = sel.getRangeAt(0);
   const span = document.createElement('span');
@@ -4979,13 +5239,17 @@ function applyFormatPainterIfActive() {
     const contents = range.extractContents();
     span.appendChild(contents);
     range.insertNode(span);
+    const nextRange = document.createRange();
+    nextRange.selectNodeContents(span);
     sel.removeAllRanges();
+    sel.addRange(nextRange);
   } catch (e) {
     console.warn('Format painter apply error:', e);
   }
   formatPainterStyles = null;
-  const btn = document.getElementById('nbFormatPainterBtn');
-  if (btn) btn.classList.remove('active');
+  syncFormatPainterBtnStates(false);
+  syncEditableShapeTextAfterFormat(targetRoot);
+  syncFormattingToolbarStates();
   scheduleAutoSave();
   showToast('Format applied', 'success');
 }
@@ -5005,15 +5269,36 @@ function selectStyleCard(styleVal, cardEl) {
   }
 }
 
+const NB_FONT_SIZES = ['12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px', '36px'];
+function getCurrentSelectionFontSizePx() {
+  const sel = window.getSelection();
+  const container = document.getElementById('nbCanvasContainer');
+  if (sel && sel.rangeCount > 0 && container && container.contains(sel.anchorNode)) {
+    const anchorEl = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode;
+    if (anchorEl) {
+      const px = Math.round(parseFloat(getComputedStyle(anchorEl).fontSize) || 14);
+      const nearest = NB_FONT_SIZES.reduce((best, item) => {
+        const v = parseInt(item, 10);
+        return Math.abs(v - px) < Math.abs(parseInt(best, 10) - px) ? item : best;
+      }, '14px');
+      return nearest;
+    }
+  }
+  const ribSel = document.getElementById('nbFontSize');
+  return ribSel ? ribSel.value : '16px';
+}
+
 function stepFontSize(dir) {
-  const sizes = ['12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px', '36px'];
-  const sel = document.getElementById('nbFontSize');
-  const cur = sel ? sel.value : '16px';
-  let idx = sizes.indexOf(cur);
-  if (idx === -1) idx = 2;
-  idx = Math.max(0, Math.min(sizes.length - 1, idx + dir));
-  if (sel) sel.value = sizes[idx];
-  applyFontSize(sizes[idx]);
+  const cur = getCurrentSelectionFontSizePx();
+  let idx = NB_FONT_SIZES.indexOf(cur);
+  if (idx === -1) idx = 1;
+  idx = Math.max(0, Math.min(NB_FONT_SIZES.length - 1, idx + dir));
+  const next = NB_FONT_SIZES[idx];
+  const ribSel = document.getElementById('nbFontSize');
+  const miniSel = document.getElementById('nbMiniFontSize');
+  if (ribSel) ribSel.value = next;
+  if (miniSel) miniSel.value = next;
+  applyFontSize(next);
 }
 
 function sortParagraphs() {
@@ -5291,6 +5576,113 @@ function syncEditableShapeTextAfterFormat(editableRoot) {
   }
 }
 
+function getSelectionOffsetsInRoot(root) {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || !root) return null;
+  const range = sel.getRangeAt(0);
+  if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null;
+  try {
+    const preStart = document.createRange();
+    preStart.selectNodeContents(root);
+    preStart.setEnd(range.startContainer, range.startOffset);
+    const start = preStart.toString().length;
+    const end = start + range.toString().length;
+    return { start, end };
+  } catch (_) {
+    return null;
+  }
+}
+
+function setSelectionOffsetsInRoot(root, offsets) {
+  if (!root || !offsets) return false;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  let node = null;
+  let pos = 0;
+  let startNode = null, startOff = 0, endNode = null, endOff = 0;
+  while ((node = walker.nextNode())) {
+    const len = node.nodeValue.length;
+    if (!startNode && pos + len >= offsets.start) {
+      startNode = node;
+      startOff = Math.max(0, offsets.start - pos);
+    }
+    if (!endNode && pos + len >= offsets.end) {
+      endNode = node;
+      endOff = Math.max(0, offsets.end - pos);
+      break;
+    }
+    pos += len;
+  }
+  if (!startNode || !endNode) return false;
+  const sel = window.getSelection();
+  if (!sel) return false;
+  const range = document.createRange();
+  range.setStart(startNode, startOff);
+  range.setEnd(endNode, endOff);
+  sel.removeAllRanges();
+  sel.addRange(range);
+  return true;
+}
+
+function matchFontFamilySelectValue(computedFontFamily, selectEl) {
+  if (!selectEl || !computedFontFamily) return null;
+  const norm = String(computedFontFamily).toLowerCase();
+  const opts = Array.from(selectEl.options);
+  for (const opt of opts) {
+    const firstFamily = opt.value.split(',')[0].replace(/['"]/g, '').trim().toLowerCase();
+    if (firstFamily && norm.includes(firstFamily)) {
+      return opt.value;
+    }
+  }
+  return null;
+}
+
+function syncFormattingToolbarStates() {
+  const cmds = ['bold', 'italic', 'underline', 'strikeThrough', 'subscript', 'superscript', 'insertUnorderedList', 'insertOrderedList', 'justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull'];
+  const stateMap = {};
+  cmds.forEach(cmd => {
+    try { stateMap[cmd] = document.queryCommandState(cmd); } catch (_) { stateMap[cmd] = false; }
+  });
+
+  document.querySelectorAll('[data-fmt-cmd]').forEach(btn => {
+    const cmd = btn.getAttribute('data-fmt-cmd');
+    btn.classList.toggle('active', !!stateMap[cmd]);
+  });
+
+  const bar = document.getElementById('nbTextSelectionToolbar');
+  if (bar) {
+    bar.querySelectorAll('[data-mini-cmd]').forEach(btn => {
+      const cmd = btn.getAttribute('data-mini-cmd');
+      btn.classList.toggle('active', !!stateMap[cmd]);
+    });
+    const alignBtn = document.getElementById('nbMiniAlignBtn');
+    if (alignBtn) {
+      alignBtn.classList.toggle('active', !!(stateMap.justifyCenter || stateMap.justifyRight || stateMap.justifyFull));
+    }
+  }
+
+  const sel = window.getSelection();
+  const container = document.getElementById('nbCanvasContainer');
+  if (sel && sel.rangeCount > 0 && container && container.contains(sel.anchorNode)) {
+    const anchorEl = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode;
+    if (anchorEl) {
+      const cs = getComputedStyle(anchorEl);
+      const nearestPx = getCurrentSelectionFontSizePx();
+      const ribSize = document.getElementById('nbFontSize');
+      const miniSize = document.getElementById('nbMiniFontSize');
+      if (ribSize) ribSize.value = nearestPx;
+      if (miniSize) miniSize.value = nearestPx;
+
+      const ribFont = document.getElementById('nbFontFamily');
+      const miniFont = document.getElementById('nbMiniFontFamily');
+      const matchedFont = matchFontFamilySelectValue(cs.fontFamily, ribFont || miniFont);
+      if (matchedFont) {
+        if (ribFont) ribFont.value = matchedFont;
+        if (miniFont) miniFont.value = matchedFont;
+      }
+    }
+  }
+}
+
 function execFmt(command, value = null) {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
@@ -5302,6 +5694,7 @@ function execFmt(command, value = null) {
 
   document.execCommand(command, false, value);
   syncEditableShapeTextAfterFormat(targetRoot);
+  syncFormattingToolbarStates();
   updateWordCount();
   scheduleAutoSave();
 }
@@ -5310,6 +5703,7 @@ function applyTextColor(color) {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
+  if (_nbFloatingPickerActive) restoreFloatingSelectionRange();
   const targetRoot = getActiveSelectionEditableRoot();
   if (targetRoot && document.activeElement !== targetRoot && !targetRoot.contains(document.activeElement)) {
     targetRoot.focus();
@@ -5317,6 +5711,13 @@ function applyTextColor(color) {
 
   try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
   document.execCommand('foreColor', false, color);
+  const ribColor = document.getElementById('nbTextColor');
+  const miniColor = document.getElementById('nbMiniTextColor');
+  const miniBar = document.getElementById('nbMiniTextBar');
+  if (ribColor) ribColor.value = color;
+  if (miniColor) miniColor.value = color;
+  if (miniBar) miniBar.style.background = color;
+  _nbFloatingPickerActive = false;
   syncEditableShapeTextAfterFormat(targetRoot);
   scheduleAutoSave();
 }
@@ -5325,6 +5726,7 @@ function applyHighlightColor(color) {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
+  if (_nbFloatingPickerActive) restoreFloatingSelectionRange();
   const targetRoot = getActiveSelectionEditableRoot();
   if (targetRoot && document.activeElement !== targetRoot && !targetRoot.contains(document.activeElement)) {
     targetRoot.focus();
@@ -5334,13 +5736,49 @@ function applyHighlightColor(color) {
   if (!document.execCommand('hiliteColor', false, color)) {
     document.execCommand('backColor', false, color);
   }
+  const ribHi = document.getElementById('nbHighlightColor');
+  const miniHi = document.getElementById('nbMiniHighlightColor');
+  const miniHiBar = document.getElementById('nbMiniHighlightBar');
+  if (ribHi) ribHi.value = color;
+  if (miniHi) miniHi.value = color;
+  if (miniHiBar) miniHiBar.style.background = color;
+  _nbFloatingPickerActive = false;
   syncEditableShapeTextAfterFormat(targetRoot);
   scheduleAutoSave();
 }
 
 function applyFont(fontFamily) {
-  const editor = document.getElementById('nbPageContent');
-  if (editor) editor.style.fontFamily = fontFamily;
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  if (_nbFloatingPickerActive) restoreFloatingSelectionRange();
+  const targetRoot = getActiveSelectionEditableRoot();
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount > 0 && !sel.isCollapsed && targetRoot && targetRoot.contains(sel.anchorNode)) {
+    const offsets = getSelectionOffsetsInRoot(targetRoot);
+    if (document.activeElement !== targetRoot && !targetRoot.contains(document.activeElement)) {
+      targetRoot.focus();
+      setSelectionOffsetsInRoot(targetRoot, offsets);
+    }
+    try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+    document.execCommand('fontName', false, fontFamily);
+    targetRoot.querySelectorAll('font[face]').forEach(f => {
+      const span = document.createElement('span');
+      span.style.fontFamily = fontFamily;
+      span.innerHTML = f.innerHTML;
+      f.parentNode.replaceChild(span, f);
+    });
+    if (offsets) setSelectionOffsetsInRoot(targetRoot, offsets);
+    syncEditableShapeTextAfterFormat(targetRoot);
+  } else if (targetRoot && !targetRoot.classList.contains('textbox-editable')) {
+    targetRoot.style.fontFamily = fontFamily;
+  }
+
+  const ribFont = document.getElementById('nbFontFamily');
+  const miniFont = document.getElementById('nbMiniFontFamily');
+  if (ribFont) ribFont.value = fontFamily;
+  if (miniFont) miniFont.value = fontFamily;
+  _nbFloatingPickerActive = false;
   scheduleAutoSave();
 }
 
@@ -5353,10 +5791,16 @@ function applyFontSize(pixelSize) {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
+  if (_nbFloatingPickerActive) restoreFloatingSelectionRange();
   const targetRoot = getActiveSelectionEditableRoot();
   const sel = window.getSelection();
 
   if (sel && sel.rangeCount > 0 && !sel.isCollapsed && targetRoot && targetRoot.contains(sel.anchorNode)) {
+    const offsets = getSelectionOffsetsInRoot(targetRoot);
+    if (document.activeElement !== targetRoot && !targetRoot.contains(document.activeElement)) {
+      targetRoot.focus();
+      setSelectionOffsetsInRoot(targetRoot, offsets);
+    }
     document.execCommand('fontSize', false, '7');
     const fontElements = targetRoot.querySelectorAll('font[size="7"]');
     fontElements.forEach(fontEl => {
@@ -5365,16 +5809,40 @@ function applyFontSize(pixelSize) {
       span.innerHTML = fontEl.innerHTML;
       fontEl.parentNode.replaceChild(span, fontEl);
     });
+    if (offsets) setSelectionOffsetsInRoot(targetRoot, offsets);
     syncEditableShapeTextAfterFormat(targetRoot);
   } else if (targetRoot && !targetRoot.classList.contains('textbox-editable')) {
     targetRoot.style.fontSize = pixelSize;
   }
+
+  const ribSel = document.getElementById('nbFontSize');
+  const miniSel = document.getElementById('nbMiniFontSize');
+  if (ribSel) ribSel.value = pixelSize;
+  if (miniSel) miniSel.value = pixelSize;
+  _nbFloatingPickerActive = false;
   scheduleAutoSave();
 }
 
-/* ── Word-Style Floating Mini Formatting Bar on Text Selection / Double-Tap ── */
+/* ── Word-Style Two-Row Floating Mini Formatting Bar on Text Selection / Double-Tap ── */
 let _nbSavedFloatingRange = null;
 let _nbFloatingPickerActive = false;
+
+function closeFloatingMiniMenus(exceptMenuId = null) {
+  document.querySelectorAll('#nbTextSelectionToolbar .nb-mini-popover.open').forEach(menu => {
+    if (exceptMenuId && menu.id === exceptMenuId) return;
+    menu.classList.remove('open');
+  });
+}
+
+function toggleFloatingMiniMenu(menuId, event) {
+  if (event) event.stopPropagation();
+  const menu = document.getElementById(menuId);
+  if (!menu) return;
+  const willOpen = !menu.classList.contains('open');
+  closeFloatingMiniMenus(willOpen ? menuId : null);
+  menu.classList.toggle('open', willOpen);
+  _nbFloatingPickerActive = willOpen;
+}
 
 function captureFloatingSelectionRange() {
   const sel = window.getSelection();
@@ -5392,14 +5860,40 @@ function restoreFloatingSelectionRange() {
   if (!_nbSavedFloatingRange) return false;
   const sel = window.getSelection();
   if (!sel) return false;
-  sel.removeAllRanges();
-  sel.addRange(_nbSavedFloatingRange);
-  return true;
+  try {
+    sel.removeAllRanges();
+    sel.addRange(_nbSavedFloatingRange);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 function hideFloatingTextSelectionToolbar() {
+  closeFloatingMiniMenus();
   const bar = document.getElementById('nbTextSelectionToolbar');
   if (bar) bar.classList.remove('visible');
+}
+
+function rgbCssToHex(rgbStr) {
+  if (!rgbStr) return null;
+  if (rgbStr.startsWith('#')) return rgbStr.length === 7 ? rgbStr : null;
+  const m = rgbStr.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (!m) return null;
+  const toHex = n => Number(n).toString(16).padStart(2, '0');
+  return '#' + toHex(m[1]) + toHex(m[2]) + toHex(m[3]);
+}
+
+function getFloatingSelectionContext() {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return { anchorEl: null, cellEl: null, tableEl: null, shapeObj: null };
+  const anchorEl = sel.anchorNode ? (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode) : null;
+  if (!anchorEl || !anchorEl.closest) return { anchorEl: null, cellEl: null, tableEl: null, shapeObj: null };
+  const cellEl = anchorEl.closest('td, th');
+  const tableEl = cellEl ? cellEl.closest('table') : null;
+  const shapeEl = anchorEl.closest('.interactive-shape');
+  const shapeObj = shapeEl ? currentShapes.find(s => s.id === shapeEl.id) : null;
+  return { anchorEl, cellEl, tableEl, shapeObj };
 }
 
 function refreshFloatingTextSelectionToolbar() {
@@ -5419,7 +5913,7 @@ function refreshFloatingTextSelectionToolbar() {
   }
 
   const container = document.getElementById('nbCanvasContainer');
-  const anchorEl = sel.anchorNode ? (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode) : null;
+  const { anchorEl, cellEl, tableEl, shapeObj } = getFloatingSelectionContext();
   if (!container || !anchorEl || !container.contains(anchorEl)) {
     hideFloatingTextSelectionToolbar();
     return;
@@ -5438,30 +5932,46 @@ function refreshFloatingTextSelectionToolbar() {
   }
 
   _nbSavedFloatingRange = range.cloneRange();
+  syncFormattingToolbarStates();
+  syncFormatPainterBtnStates(!!formatPainterStyles);
 
-  // Sync B/I/U active states & computed font size
-  bar.querySelectorAll('[data-mini-cmd]').forEach(btn => {
-    const cmd = btn.getAttribute('data-mini-cmd');
-    let active = false;
-    try { active = document.queryCommandState(cmd); } catch (_) {}
-    btn.classList.toggle('active', active);
-  });
+  // Contextual Table & Shape Controls
+  const tblActions = document.getElementById('nbMiniTableActions');
+  const ctxDivider = document.getElementById('nbMiniContextDivider');
+  const shadingWrap = document.getElementById('nbMiniShadingWrap');
+  const bordersWrap = document.getElementById('nbMiniBordersWrap');
+  const shadingInput = document.getElementById('nbMiniShadingColor');
+  const shadingBar = document.getElementById('nbMiniShadingBar');
 
-  const sizeSel = document.getElementById('nbMiniFontSize');
-  if (sizeSel) {
-    const cs = getComputedStyle(anchorEl);
-    const px = Math.round(parseFloat(cs.fontSize) || 14);
-    const closestOpt = Array.from(sizeSel.options).reduce((best, opt) => {
-      const val = parseInt(opt.value, 10) || 14;
-      return Math.abs(val - px) < Math.abs(best - px) ? val : best;
-    }, 14);
-    sizeSel.value = closestOpt + 'px';
+  if (tableEl) {
+    activeTableElement = tableEl;
+    activeTableCell = cellEl;
+    if (tblActions) tblActions.classList.add('visible');
+    if (ctxDivider) ctxDivider.style.display = '';
+    if (shadingWrap) shadingWrap.style.display = 'inline-flex';
+    if (bordersWrap) bordersWrap.style.display = 'inline-flex';
+    const cellBgHex = rgbCssToHex(getComputedStyle(cellEl).backgroundColor) || '#ffffff';
+    if (shadingInput) shadingInput.value = cellBgHex;
+    if (shadingBar) shadingBar.style.background = cellBgHex;
+  } else if (shapeObj) {
+    if (tblActions) tblActions.classList.remove('visible');
+    if (ctxDivider) ctxDivider.style.display = '';
+    if (shadingWrap) shadingWrap.style.display = 'inline-flex';
+    if (bordersWrap) bordersWrap.style.display = 'inline-flex';
+    const fillHex = (shapeObj.fillColor && shapeObj.fillColor.startsWith('#')) ? shapeObj.fillColor : '#ffffff';
+    if (shadingInput) shadingInput.value = fillHex;
+    if (shadingBar) shadingBar.style.background = shapeObj.noFill ? 'transparent' : fillHex;
+  } else {
+    if (tblActions) tblActions.classList.remove('visible');
+    if (ctxDivider) ctxDivider.style.display = 'none';
+    if (shadingWrap) shadingWrap.style.display = 'none';
+    if (bordersWrap) bordersWrap.style.display = 'none';
   }
 
   bar.classList.add('visible');
   const barRect = bar.getBoundingClientRect();
-  const barW = barRect.width || 270;
-  const barH = barRect.height || 38;
+  const barW = barRect.width || 380;
+  const barH = barRect.height || 66;
 
   const toolbarBottom = document.getElementById('nbMainToolbar')?.getBoundingClientRect().bottom || 56;
   const statusTop = document.querySelector('.nb-status-bar')?.getBoundingClientRect().top || window.innerHeight;
@@ -5483,15 +5993,47 @@ function refreshFloatingTextSelectionToolbar() {
 }
 
 function execFloatingMiniFmt(cmd) {
+  closeFloatingMiniMenus();
   _nbFloatingPickerActive = false;
   restoreFloatingSelectionRange();
   execFmt(cmd);
+  captureFloatingSelectionRange();
+  _nbFloatingPickerActive = false;
   setTimeout(refreshFloatingTextSelectionToolbar, 10);
+}
+
+function execFloatingAlign(cmd) {
+  closeFloatingMiniMenus();
+  _nbFloatingPickerActive = false;
+  restoreFloatingSelectionRange();
+  execFmt(cmd);
+  captureFloatingSelectionRange();
+  _nbFloatingPickerActive = false;
+  setTimeout(refreshFloatingTextSelectionToolbar, 10);
+}
+
+function applyFloatingFontFamily(fontFamily) {
+  restoreFloatingSelectionRange();
+  applyFont(fontFamily);
+  captureFloatingSelectionRange();
+  _nbFloatingPickerActive = false;
+  setTimeout(refreshFloatingTextSelectionToolbar, 20);
 }
 
 function applyFloatingFontSize(pixelSize) {
   restoreFloatingSelectionRange();
   applyFontSize(pixelSize);
+  captureFloatingSelectionRange();
+  _nbFloatingPickerActive = false;
+  setTimeout(refreshFloatingTextSelectionToolbar, 20);
+}
+
+function stepFloatingFontSize(dir) {
+  closeFloatingMiniMenus();
+  _nbFloatingPickerActive = false;
+  restoreFloatingSelectionRange();
+  stepFontSize(dir);
+  captureFloatingSelectionRange();
   _nbFloatingPickerActive = false;
   setTimeout(refreshFloatingTextSelectionToolbar, 20);
 }
@@ -5506,6 +6048,120 @@ function applyFloatingHighlightColor(color) {
   restoreFloatingSelectionRange();
   applyHighlightColor(color);
   captureFloatingSelectionRange();
+}
+
+function toggleFloatingFormatPainter() {
+  closeFloatingMiniMenus();
+  _nbFloatingPickerActive = false;
+  restoreFloatingSelectionRange();
+  toggleFormatPainter();
+  setTimeout(refreshFloatingTextSelectionToolbar, 15);
+}
+
+function mutateSelectedShapeWithoutLosingTextSelection(mutatorFn) {
+  restoreFloatingSelectionRange();
+  const { shapeObj } = getFloatingSelectionContext();
+  if (!shapeObj) return false;
+  const oldRoot = document.getElementById(shapeObj.id)?.querySelector('.textbox-editable');
+  const offsets = oldRoot ? getSelectionOffsetsInRoot(oldRoot) : null;
+  mutatorFn(shapeObj);
+  renderAllShapes();
+  selectShapeById(shapeObj.id);
+  const newRoot = document.getElementById(shapeObj.id)?.querySelector('.textbox-editable');
+  if (newRoot && offsets) {
+    newRoot.focus();
+    setSelectionOffsetsInRoot(newRoot, offsets);
+    captureFloatingSelectionRange();
+  }
+  scheduleAutoSave();
+  return true;
+}
+
+function applyFloatingContextShading(color) {
+  restoreFloatingSelectionRange();
+  const { tableEl, shapeObj } = getFloatingSelectionContext();
+  const shadingBar = document.getElementById('nbMiniShadingBar');
+  if (tableEl) {
+    applyTableCellShading(color);
+    const ribShading = document.getElementById('nbTableCellShading');
+    if (ribShading) ribShading.value = color;
+    if (shadingBar) shadingBar.style.background = color;
+    captureFloatingSelectionRange();
+  } else if (shapeObj) {
+    mutateSelectedShapeWithoutLosingTextSelection(s => {
+      s.fillColor = color;
+      s.noFill = false;
+    });
+    if (shadingBar) shadingBar.style.background = color;
+  }
+}
+
+function clearFloatingContextShading() {
+  closeFloatingMiniMenus();
+  _nbFloatingPickerActive = false;
+  restoreFloatingSelectionRange();
+  const { tableEl, shapeObj } = getFloatingSelectionContext();
+  const shadingBar = document.getElementById('nbMiniShadingBar');
+  if (tableEl) {
+    clearTableShading();
+    if (shadingBar) shadingBar.style.background = 'transparent';
+    setTimeout(refreshFloatingTextSelectionToolbar, 20);
+  } else if (shapeObj) {
+    mutateSelectedShapeWithoutLosingTextSelection(s => {
+      s.fillColor = 'transparent';
+      s.noFill = true;
+    });
+    if (shadingBar) shadingBar.style.background = 'transparent';
+    _nbFloatingPickerActive = false;
+    setTimeout(refreshFloatingTextSelectionToolbar, 20);
+  }
+}
+
+function toggleFloatingContextBorders() {
+  closeFloatingMiniMenus();
+  _nbFloatingPickerActive = false;
+  restoreFloatingSelectionRange();
+  const { tableEl, shapeObj } = getFloatingSelectionContext();
+  if (tableEl) {
+    toggleTableNoBorder();
+    setTimeout(refreshFloatingTextSelectionToolbar, 20);
+  } else if (shapeObj) {
+    mutateSelectedShapeWithoutLosingTextSelection(s => {
+      s.noOutline = !s.noOutline;
+    });
+    _nbFloatingPickerActive = false;
+    setTimeout(refreshFloatingTextSelectionToolbar, 20);
+  }
+}
+
+function applyFloatingContextBorderColor(color) {
+  closeFloatingMiniMenus();
+  _nbFloatingPickerActive = false;
+  restoreFloatingSelectionRange();
+  const { tableEl, shapeObj } = getFloatingSelectionContext();
+  if (tableEl) {
+    applyTableBorderColor(color);
+    const ribBorder = document.getElementById('nbTableBorderColor');
+    if (ribBorder) ribBorder.value = color;
+    captureFloatingSelectionRange();
+    _nbFloatingPickerActive = false;
+    setTimeout(refreshFloatingTextSelectionToolbar, 20);
+  } else if (shapeObj) {
+    mutateSelectedShapeWithoutLosingTextSelection(s => {
+      s.strokeColor = color;
+      s.noOutline = false;
+    });
+    _nbFloatingPickerActive = false;
+    setTimeout(refreshFloatingTextSelectionToolbar, 20);
+  }
+}
+
+function execFloatingTableAction(actionFn) {
+  closeFloatingMiniMenus();
+  _nbFloatingPickerActive = false;
+  restoreFloatingSelectionRange();
+  if (typeof actionFn === 'function') actionFn();
+  setTimeout(refreshFloatingTextSelectionToolbar, 30);
 }
 
 function initFloatingTextSelectionToolbar() {
@@ -5530,7 +6186,7 @@ function initFloatingTextSelectionToolbar() {
     }, { passive: true });
   }
 
-  ['nbMiniTextColor', 'nbMiniHighlightColor', 'nbMiniFontSize'].forEach(id => {
+  ['nbMiniFontFamily', 'nbMiniFontSize', 'nbMiniTextColor', 'nbMiniHighlightColor', 'nbMiniShadingColor', 'nbMiniBorderColor', 'nbFontFamily', 'nbFontSize', 'nbHighlightColor', 'nbTextColor'].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener('blur', () => {
@@ -5541,6 +6197,9 @@ function initFloatingTextSelectionToolbar() {
   });
 
   document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#nbTextSelectionToolbar .nb-mini-menu-wrap')) {
+      closeFloatingMiniMenus();
+    }
     if (e.target.closest('#nbTextSelectionToolbar')) return;
     _nbFloatingPickerActive = false;
     if (!e.target.closest('#nbCanvasContainer')) {
@@ -5550,8 +6209,8 @@ function initFloatingTextSelectionToolbar() {
 }
 
 function applyLineHeight(lh) {
-  const editor = document.getElementById('nbPageContent');
-  if (editor) editor.style.lineHeight = lh;
+  const targetRoot = getActiveSelectionEditableRoot();
+  if (targetRoot) targetRoot.style.lineHeight = lh;
   scheduleAutoSave();
 }
 
@@ -6459,8 +7118,8 @@ function updateActiveTableContext() {
       tabBtn.style.display = 'inline-flex';
     }
   } else {
-    const editor = document.getElementById('nbPageContent');
-    if (editor && editor.contains(node)) {
+    const anchorEl = node.nodeType === 3 ? node.parentNode : node;
+    if (anchorEl && anchorEl.closest && anchorEl.closest('.nb-canvas-editor')) {
       if (tabBtn) {
         tabBtn.style.display = 'none';
         if (tabBtn.classList.contains('active')) {
