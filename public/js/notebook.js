@@ -97,7 +97,7 @@ async function loadNotebookPages(groupId = null) {
               <span style="font-size:10px; padding:2px 7px; background:rgba(82,214,138,0.12); color:#52D68A; border-radius:10px; font-weight:600; white-space:nowrap;">Edit</span>
             </h4>
             ${folderName ? `<div style="font-size:11px; color:#38bdf8; margin-bottom:6px; font-weight:600;">${escapeHtml(folderName)}</div>` : ''}
-            <p style="white-space:pre-wrap;">${escapeHtml((content || '').replace(/^<!--GS_SHAPES_JSON:.*?-->/, '').replace(/<[^>]*>/g, '').trim().slice(0, 200))}${(content || '').length > 200 ? '…' : ''}</p>
+            <p style="white-space:pre-wrap;">${escapeHtml((content || '').replace(/^<!--GS_SHAPES_JSON:.*?-->/s, '').replace(/^<!--GS_PAGE_SETUP:.*?-->/s, '').replace(/<[^>]*>/g, '').trim().slice(0, 200))}${(content || '').length > 200 ? '…' : ''}</p>
           </div>
           <div onclick="event.stopPropagation();">
             ${tags ? `
@@ -136,7 +136,8 @@ async function loadNotebookPages(groupId = null) {
  */
 function extractAutoTitleClient(rawContent = '') {
   const cleaned = String(rawContent || '')
-    .replace(/^<!--GS_SHAPES_JSON:.*?-->/, '')
+    .replace(/^<!--GS_SHAPES_JSON:.*?-->/s, '')
+    .replace(/^<!--GS_PAGE_SETUP:.*?-->/s, '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .trim();
@@ -287,6 +288,7 @@ function renderNotebookRichTextToolbar(targetContainerId = 'notebookToolbarConta
             <option value="oval">Oval (Terminal)</option>
             <option value="callout">Callout Box</option>
           </optgroup>
+          ${window.FlowchartSymbols ? window.FlowchartSymbols.buildOptgroupsHtml() : ''}
           <optgroup label="Connectors &amp; Lines">
             <option value="straight_line">Straight Line</option>
             <option value="dashed_line">Broken/Dashed Line</option>
@@ -640,6 +642,8 @@ function insertEmbeddedNotebookShape(type, editorTargetId = null, toolbarId = 'n
     htmlSnippet = `<div contenteditable="false" data-shape-type="arrow_line" style="display:block; width:200px; height:28px; margin:6px 0;"><svg width="100%" height="28" viewBox="0 0 200 28"><defs><marker id="m_${uid}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="${stroke}"/></marker></defs><line x1="4" y1="14" x2="186" y2="14" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" marker-end="url(#m_${uid})"/></svg></div>`;
   } else if (type === 'dashed_arrow_line') {
     htmlSnippet = `<div contenteditable="false" data-shape-type="dashed_arrow_line" style="display:block; width:200px; height:28px; margin:6px 0;"><svg width="100%" height="28" viewBox="0 0 200 28"><defs><marker id="dm_${uid}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="${stroke}"/></marker></defs><line x1="4" y1="14" x2="186" y2="14" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="8,6" stroke-linecap="round" marker-end="url(#dm_${uid})"/></svg></div>`;
+  } else if (window.FlowchartSymbols && window.FlowchartSymbols.hasDef(type)) {
+    htmlSnippet = window.FlowchartSymbols.buildEmbeddedHtml(type, fill, stroke, sw);
   }
 
   if (editorEl.isContentEditable) {
@@ -778,7 +782,10 @@ async function exportNotebook(format, noteId, title = '', rawContent = '') {
     const editor = document.getElementById('nbPageContent') || document.getElementById('pageContent') || document.getElementById('noteContent');
     content = editor ? (editor.value || editor.innerHTML || '') : '';
   }
-  content = String(content || '').replace(/^<!--GS_SHAPES_JSON:.*?-->/, '');
+  content = String(content || '')
+    .replace(/^<!--GS_SHAPES_JSON:.*?-->/s, '')
+    .replace(/^<!--GS_PAGE_SETUP:.*?-->/s, '')
+    .replace(/<!--GS_SHEET_BREAK-->/g, '<hr style="border:none;border-top:1px dashed #cbd5e1;margin:20px 0;">');
 
   if (!pageTitle || pageTitle === 'Notebook_Page') {
     const titleEl = document.getElementById('nbPageTitle') || document.getElementById('pageTitle') || document.getElementById('noteTitle');
@@ -814,34 +821,74 @@ async function exportNotebook(format, noteId, title = '', rawContent = '') {
         const script = document.createElement('script');
         script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
         script.onload = () => exportNotebook('pdf', noteId, title, rawContent);
+        script.onerror = () => { if (typeof showToast === 'function') showToast('Failed to load PDF generator.', 'error'); };
         document.head.appendChild(script);
         return;
       }
 
       const font = document.getElementById('nbFontFamily')?.value || 'Arial, sans-serif';
       const lineHeight = document.getElementById('nbLineHeight')?.value || '1.5';
+      const isRichHtml = /<\s*(p|div|table|h[1-6]|ul|ol|blockquote|br|hr)\b/i.test(content);
 
       const pdfContainer = document.createElement('div');
-      pdfContainer.style.padding = '24px';
-      pdfContainer.style.fontFamily = font;
-      pdfContainer.style.lineHeight = lineHeight;
-      pdfContainer.style.color = '#111';
-      pdfContainer.style.background = '#fff';
-      pdfContainer.innerHTML = '<h1 style="border-bottom:2px solid #333; padding-bottom:8px; font-size:22px;">' + escapeHtml(pageTitle) + '</h1>' +
-        '<div style="margin-top:16px; font-size:14px; white-space:pre-wrap;">' + content + '</div>';
+      pdfContainer.style.cssText = [
+        'position:fixed',
+        'left:0',
+        'top:0',
+        'width:750px',
+        'padding:28px',
+        'box-sizing:border-box',
+        `font-family:${font}`,
+        `line-height:${lineHeight}`,
+        'color:#0f172a',
+        'background:#ffffff',
+        'z-index:-1',
+        'opacity:1',
+        'pointer-events:none'
+      ].join(';');
 
-      html2pdf().from(pdfContainer).set({
-        margin: [10, 10, 10, 10],
-        filename: safeTitle + '.pdf',
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-      }).save().then(() => {
+      const bodyHtml = isRichHtml ? content : escapeHtml(content);
+      pdfContainer.innerHTML =
+        `<h1 style="border-bottom:2px solid #1e3a8a; padding-bottom:10px; margin:0 0 16px; font-size:22px; font-weight:800; color:#0f172a;">${escapeHtml(pageTitle)}</h1>` +
+        `<div style="font-size:14px; color:#0f172a; ${isRichHtml ? '' : 'white-space:pre-wrap;'}">${bodyHtml}</div>`;
+
+      pdfContainer.querySelectorAll('table').forEach(tbl => {
+        const borderless = tbl.classList.contains('table-preset-borderless') || tbl.classList.contains('nb-table-no-border');
+        tbl.style.borderCollapse = 'collapse';
+        tbl.style.width = '100%';
+        tbl.style.margin = '12px 0';
+        tbl.querySelectorAll('th').forEach(th => {
+          th.style.backgroundColor = th.style.backgroundColor || '#f1f5f9';
+          th.style.color = '#0f172a';
+          th.style.fontWeight = '700';
+          th.style.textAlign = th.style.textAlign || 'left';
+          if (!borderless && !th.style.border) th.style.border = '1px solid #cbd5e1';
+          if (!th.style.padding) th.style.padding = '7px 10px';
+        });
+        tbl.querySelectorAll('td').forEach(td => {
+          td.style.color = '#0f172a';
+          if (!borderless && !td.style.border) td.style.border = '1px solid #cbd5e1';
+          if (!td.style.padding) td.style.padding = '7px 10px';
+        });
+      });
+
+      document.body.appendChild(pdfContainer);
+      try {
+        await html2pdf().from(pdfContainer).set({
+          margin: [10, 10, 10, 10],
+          filename: safeTitle + '.pdf',
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff', windowWidth: 750 },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'] }
+        }).save();
         if (typeof showToast === 'function') showToast('Downloaded .pdf document', 'success');
-      }).catch(err => {
+      } catch (err) {
         console.error('PDF export failed:', err);
         if (typeof showToast === 'function') showToast('Failed to generate PDF.', 'error');
-      });
+      } finally {
+        if (pdfContainer.parentNode) pdfContainer.parentNode.removeChild(pdfContainer);
+      }
       break;
     }
 

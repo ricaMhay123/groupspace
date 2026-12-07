@@ -284,9 +284,9 @@
         <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
           <h3>Workspace Expense Ledger</h3>
           <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-            <button type="button" id="exportExpensesCsvBtn" class="btn-outline btn-sm" style="display:inline-flex; align-items:center; gap:6px;" onclick="exportExpensesReport('csv')" title="Export Expense Ledger as CSV">
+            <button type="button" id="exportExpensesCsvBtn" class="btn-outline btn-sm" style="display:inline-flex; align-items:center; gap:6px;" onclick="exportExpensesReport('excel')" title="Export Expense Ledger as formatted Excel (.xlsx)">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              <span>Export CSV</span>
+              <span>Export Excel</span>
             </button>
             <button type="button" id="exportExpensesPdfBtn" class="btn-outline btn-sm" style="display:inline-flex; align-items:center; gap:6px;" onclick="exportExpensesReport('pdf')" title="Export Expense Ledger & Settlements as PDF report">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
@@ -632,7 +632,7 @@
       <div class="modal-actions-choice" style="display:flex; justify-content:flex-end; gap:8px; margin-top:22px; flex-wrap:wrap;">
         <button type="button" class="btn-outline btn-sm" onclick="closeModal('createNoteModal')">Cancel</button>
         <button type="button" id="savePageBtn" class="btn-outline btn-sm" onclick="handleCreateNoteChoice('save', event)">Save</button>
-        <button type="submit" id="openInFullEditorBtn" class="btn-green btn-sm">Open in Full Editor →</button>
+        <button type="submit" id="openInFullEditorBtn" class="btn-green btn-sm">Open in Full Editor</button>
       </div>
     </form>
   </div>
@@ -1204,10 +1204,14 @@
 <script src="js/discussions.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="js/dashboard.js"></script>
 <script src="js/calendar.js"></script>
+<script src="js/flowchart-symbols.js"></script>
 <script src="js/notebook.js"></script>
 <script src="js/tasks.js"></script>
 <script src="js/app.js"></script>

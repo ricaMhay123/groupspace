@@ -3385,7 +3385,7 @@
       <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
         <button type="button" class="btn-nb btn-nb-outline" onclick="closeNbNewPageModal()" style="padding:6px 14px; font-size:13px;">Cancel</button>
         <button type="button" id="nbSaveNewPageDirectBtn" class="btn-nb btn-nb-outline" onclick="handleNbNewPageChoice('save', event)" style="padding:6px 14px; font-size:13px; font-weight:600;">💾 Save</button>
-        <button type="submit" id="nbOpenFullEditorNewPageBtn" class="btn-nb btn-nb-green" style="padding:6px 16px; font-size:13px; font-weight:600;">✏️ Open in Full Editor →</button>
+        <button type="submit" id="nbOpenFullEditorNewPageBtn" class="btn-nb btn-nb-green" style="padding:6px 16px; font-size:13px; font-weight:600;">✏️ Open in Full Editor</button>
       </div>
     </form>
   </div>
@@ -3394,6 +3394,7 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <script src="/js/api.js"></script>
+<script src="/js/flowchart-symbols.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -3447,6 +3448,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.manualTitleInput = manualTitleInput;
   initNotebookSidebarResizer();
   initMobileObjectPillControls();
+  if (window.FlowchartSymbols) {
+    window.FlowchartSymbols.populateSelectElement(document.getElementById('nbShapeSelect'));
+  }
   switchNotebookRibbonTab('home');
   currentUser = await checkAuth();
   if (!currentUser) return;
@@ -6299,7 +6303,8 @@ function insertShape(type) {
   const fillColor = document.getElementById('nbShapeFillColor')?.value || '#dbeafe';
   const strokeColor = document.getElementById('nbShapeStrokeColor')?.value || '#2563eb';
 
-  let w = 160, h = 95;
+  const fcDef = window.FlowchartSymbols ? window.FlowchartSymbols.getDef(type) : null;
+  let w = fcDef ? fcDef.w : 160, h = fcDef ? fcDef.h : 95;
   if (type === 'circle') { w = 115; h = 115; }
   else if (type === 'diamond') { w = 150; h = 110; }
   else if (type === 'oval') { w = 165; h = 75; }
@@ -6331,7 +6336,7 @@ function insertShape(type) {
   const x = Math.max(30, Math.min(canvasW - w - 40, 50 + (currentShapes.length * 22) % 240));
   const y = 50 + (currentShapes.length * 26) % 260;
 
-  let defaultText = '';
+  let defaultText = fcDef ? fcDef.defaultText : '';
   if (type === 'callout') defaultText = 'Callout Note';
   else if (type === 'diamond') defaultText = 'Decision?';
   else if (type === 'oval') defaultText = 'Start / End';
@@ -7013,6 +7018,8 @@ function createShapeElement(shapeData) {
         <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}">${shapeData.text || ''}</div>
       </div>
     `;
+  } else if (window.FlowchartSymbols && window.FlowchartSymbols.hasDef(t)) {
+    innerVisual = window.FlowchartSymbols.buildInnerHtml(t, fill, svgStroke, svgStrokeWidth, shapeData.text, canEdit);
   }
 
   const lineHandles = isLineType(t)
@@ -7187,7 +7194,7 @@ function bindShapeInteractions(shapeEl, shapeData) {
         upEvent.preventDefault();
         upEvent.stopPropagation();
         scheduleAutoSave();
-      } else if (touchMode && (shapeData.type === 'textbox' || shapeData.type === 'callout')) {
+      } else if (touchMode && (window.FlowchartSymbols ? window.FlowchartSymbols.isTextEditable(shapeData.type) : (shapeData.type === 'textbox' || shapeData.type === 'callout'))) {
         const now = Date.now();
         if (lastMobileTapTargetKey === shapeData.id && (now - lastMobileTapTs) < 360) {
           lastMobileTapTargetKey = null;
@@ -7534,7 +7541,7 @@ function updateMobileObjectPill() {
   const editBtn = document.getElementById('nbMopEditTextBtn');
   const cropBtn = document.getElementById('nbMopCropBtn');
   if (editBtn) {
-    const canEditText = !!(activeMobileTableWrap || (shape && (shape.type === 'textbox' || shape.type === 'callout')));
+    const canEditText = !!(activeMobileTableWrap || (shape && (window.FlowchartSymbols ? window.FlowchartSymbols.isTextEditable(shape.type) : (shape.type === 'textbox' || shape.type === 'callout'))));
     editBtn.style.display = canEditText ? 'inline-flex' : 'none';
     let isEditing = false;
     if (activeMobileTableWrap) {
@@ -8393,22 +8400,99 @@ async function exportPage(format) {
       const script = document.createElement('script');
       script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
       script.onload = () => exportPage('pdf');
+      script.onerror = () => showToast('Failed to load PDF engine.', 'error');
       document.head.appendChild(script);
       return;
     }
+
     deselectAllShapes();
     deselectMobileTable();
-    const canvasEl = document.getElementById('nbCanvas');
-    const clone = canvasEl ? canvasEl.cloneNode(true) : document.createElement('div');
-    clone.querySelectorAll('.shape-handle, .shape-delete-btn, .shape-rotate-handle, .shape-action-btn, .shape-resize-handle, .shape-rot-handle, .textbox-drag-bar').forEach(el => el.remove());
-    clone.style.cssText = 'padding:28px; font-family:' + font + '; line-height:' + lh + '; color:#0f172a; background:#ffffff; position:relative; min-height:500px; box-shadow:none; border:none;';
+    showToast('Generating PDF document...', 'info');
 
-    html2pdf().from(clone).set({
-      margin: [10, 10, 10, 10],
-      filename: safeName + '.pdf',
-      html2canvas: { scale: 2, useCORS: true },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-    }).save().then(() => showToast('Downloaded .pdf', 'success'));
+    const canvasEl = document.getElementById('nbCanvas');
+    const isLandscape = canvasEl ? canvasEl.classList.contains('orientation-landscape') : false;
+    const stageWidthPx = isLandscape ? 1050 : 794;
+    const stage = document.createElement('div');
+    stage.style.cssText = [
+      'position:fixed',
+      'left:0',
+      'top:0',
+      `width:${stageWidthPx}px`,
+      'background:#ffffff',
+      'color:#0f172a',
+      '--nb-canvas-bg:#ffffff',
+      '--nb-canvas-text:#0f172a',
+      '--nb-border:#cbd5e1',
+      'z-index:-1',
+      'opacity:1',
+      'pointer-events:none',
+      'padding:28px 34px',
+      'box-sizing:border-box',
+      `font-family:${font}`,
+      `line-height:${lh}`,
+      'overflow:visible'
+    ].join(';');
+
+    try {
+      const titleHeading = document.createElement('h1');
+      titleHeading.textContent = title;
+      titleHeading.style.cssText = 'margin:0 0 16px 0; padding-bottom:10px; border-bottom:2px solid #cbd5e1; font-size:22px; font-weight:800; color:#0f172a;';
+      stage.appendChild(titleHeading);
+
+      const sheets = [canvasEl, ...Array.from(document.querySelectorAll('#nbCanvasContainer .nb-extra-sheet'))].filter(Boolean);
+      sheets.forEach((sheet, idx) => {
+        const clone = sheet.cloneNode(true);
+        clone.querySelectorAll('.shape-handle, .shape-delete-btn, .shape-rotate-handle, .shape-action-btn, .shape-resize-handle, .shape-rot-handle, .textbox-drag-bar, .shape-port, .nb-crop-handle, .nb-connector-handle, .nb-connector-delete-btn, .nb-table-move-handle, .nb-table-resize-handle, .nb-table-resize-e, .nb-table-resize-s').forEach(el => el.remove());
+
+        // Copy drawn ink canvas pixels onto the cloned canvas element
+        const liveInk = sheet.querySelector('canvas.nb-ink-canvas');
+        const clonedInk = clone.querySelector('canvas.nb-ink-canvas');
+        if (liveInk && clonedInk && liveInk.width > 0 && liveInk.height > 0) {
+          clonedInk.width = liveInk.width;
+          clonedInk.height = liveInk.height;
+          const ctx = clonedInk.getContext('2d');
+          if (ctx) ctx.drawImage(liveInk, 0, 0);
+        }
+
+        // Format tables cleanly in PDF output
+        clone.querySelectorAll('table').forEach(tbl => {
+          const borderless = tbl.classList.contains('table-preset-borderless') || tbl.classList.contains('nb-table-no-border');
+          tbl.style.borderCollapse = 'collapse';
+          tbl.style.width = tbl.style.width || '100%';
+          tbl.querySelectorAll('th').forEach(th => {
+            if (!th.style.backgroundColor) th.style.backgroundColor = '#f1f5f9';
+            th.style.color = '#0f172a';
+            th.style.fontWeight = '700';
+            if (!borderless && !th.style.border) th.style.border = '1px solid #cbd5e1';
+            if (!th.style.padding) th.style.padding = '7px 10px';
+          });
+          tbl.querySelectorAll('td').forEach(td => {
+            td.style.color = '#0f172a';
+            if (!borderless && !td.style.border) td.style.border = '1px solid #cbd5e1';
+            if (!td.style.padding) td.style.padding = '7px 10px';
+          });
+        });
+
+        clone.style.cssText = `position:relative; width:100%; max-width:none; min-height:0; padding:${idx > 0 ? '20px 0 0' : '0'}; margin:${idx > 0 ? '18px 0 0' : '0'}; border:none; border-top:${idx > 0 ? '1px dashed #cbd5e1' : 'none'}; border-radius:0; box-shadow:none; background:#ffffff; color:#0f172a; font-family:${font}; line-height:${lh}; overflow:visible;`;
+        stage.appendChild(clone);
+      });
+
+      document.body.appendChild(stage);
+      await html2pdf().set({
+        margin: [10, 10, 10, 10],
+        filename: safeName + '.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff', windowWidth: stageWidthPx },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: isLandscape ? 'landscape' : 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'] }
+      }).from(stage).save();
+      showToast('Downloaded .pdf', 'success');
+    } catch (err) {
+      console.error('Notebook PDF export failed:', err);
+      showToast('Failed to generate PDF: ' + (err && err.message ? err.message : 'Unknown error'), 'error');
+    } finally {
+      if (stage.parentNode) stage.parentNode.removeChild(stage);
+    }
   } else if (format === 'docx') {
     try {
       showToast('Generating Word (.docx)...', 'info');
