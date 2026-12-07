@@ -174,7 +174,7 @@
 
             <div class="hero-cta-row" id="heroCTA">
               <a href="/register.html" class="hero-btn-primary">
-                Get Started →
+                Get Started
               </a>
               <a href="#features" class="hero-btn-secondary">Explore Features</a>
             </div>
@@ -418,16 +418,16 @@
       if (token) {
         const navBtn = document.getElementById("authNavButtons");
         if (navBtn) {
-          navBtn.innerHTML = `<a href="/workspaces.html" class="landing-signup-btn">Open Workspaces →</a>`;
+          navBtn.innerHTML = `<a href="/workspaces.html" class="landing-signup-btn">Open Workspaces</a>`;
         }
         const heroPrimaryBtn = document.querySelector('#heroCTA a[href="/register.html"]');
         if (heroPrimaryBtn) {
           heroPrimaryBtn.href = "/workspaces.html";
-          heroPrimaryBtn.textContent = "Open Workspaces →";
+          heroPrimaryBtn.textContent = "Open Workspaces";
         }
         const mobileAuth = document.querySelector("#mobileMenu .mobile-menu-auth");
         if (mobileAuth) {
-          mobileAuth.innerHTML = `<a href="/workspaces.html" class="mobile-menu-signup" onclick="closeMobileMenu()">Open Workspaces →</a>`;
+          mobileAuth.innerHTML = `<a href="/workspaces.html" class="mobile-menu-signup" onclick="closeMobileMenu()">Open Workspaces</a>`;
         }
       }
 

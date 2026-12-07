@@ -53,6 +53,8 @@
 
     /* Navigation Header */
     .login-header {
+      display: block;
+      width: 100%;
       position: relative;
       z-index: 10;
       padding: 10px 24px;
@@ -67,11 +69,13 @@
     }
 
     .login-header-inner {
+      width: 100%;
       max-width: 1200px;
       margin: 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 16px;
     }
 
     /* Header Nav Elements */
@@ -592,10 +596,6 @@
           <!-- Submit Button -->
           <button type="submit" id="loginBtn" class="login-submit-btn">
             <span>Sign In</span>
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <line x1="5" y1="12" x2="19" y2="12"/>
-              <polyline points="12 5 19 12 12 19"/>
-            </svg>
           </button>
 
           <!-- Bottom Register Link -->

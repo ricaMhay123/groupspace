@@ -968,32 +968,42 @@ class NotebookEditorComponent {
 
           const printNode = document.createElement('div');
           printNode.style.cssText = [
+            'position:fixed',
+            'left:0',
+            'top:0',
+            'width:750px',
             `font-family:${font}`,
             `font-size:12pt`,
             `line-height:${lineHeight}`,
             'color:#1a1a1a',
+            'background:#ffffff',
+            'z-index:-1',
+            'opacity:1',
+            'pointer-events:none',
             'padding:20mm',
+            'box-sizing:border-box'
           ].join(';');
           printNode.innerHTML = `<h1 style="font-size:22pt;margin-bottom:12pt;">${
             title.replace(/</g,'&lt;').replace(/>/g,'&gt;')
           }</h1>${htmlContent}`;
 
           document.body.appendChild(printNode);
-
-          await html2pdf()
-            .set({
-              margin:      10,
-              filename:    `${_safeFilename(title)}.pdf`,
-              image:       { type: 'jpeg', quality: 0.98 },
-              html2canvas: { scale: 2, useCORS: true },
-              jsPDF:       { unit: 'mm', format: 'a4', orientation: 'portrait' },
-              pagebreak:   { mode: ['avoid-all', 'css', 'legacy'] },
-            })
-            .from(printNode)
-            .save();
-
-          document.body.removeChild(printNode);
-          showToast('Downloaded as PDF.', 'success');
+          try {
+            await html2pdf()
+              .set({
+                margin:      10,
+                filename:    `${_safeFilename(title)}.pdf`,
+                image:       { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff', windowWidth: 750 },
+                jsPDF:       { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak:   { mode: ['avoid-all', 'css', 'legacy'] },
+              })
+              .from(printNode)
+              .save();
+            showToast('Downloaded as PDF.', 'success');
+          } finally {
+            if (printNode.parentNode) printNode.parentNode.removeChild(printNode);
+          }
           break;
         }
 

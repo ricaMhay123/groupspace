@@ -428,4 +428,312 @@ function escapeHtml(str) {
       overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) finish(); });
     });
   };
+
+  /* =========================================================
+     CUSTOM ROUNDED GROUPSPACE SELECT DROPDOWN PORTAL
+     Replaces OS grey popup on modal/page select.form-control elements
+     ========================================================= */
+  (function initCustomSelectDropdowns() {
+    const SKIP_IDS = new Set(['groupSwitcher', 'noteFolderSelect']);
+    let activePortalMenu = null;
+    let activeTriggerBtn = null;
+    let activeSelectEl = null;
+    let focusedOptionIdx = -1;
+
+    function closeActivePortal(restoreFocus = false) {
+      if (activePortalMenu && activePortalMenu.parentNode) {
+        activePortalMenu.parentNode.removeChild(activePortalMenu);
+      }
+      if (activeTriggerBtn) {
+        activeTriggerBtn.classList.remove('is-open');
+        activeTriggerBtn.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) {
+          try { activeTriggerBtn.focus(); } catch (_) {}
+        }
+      }
+      activePortalMenu = null;
+      activeTriggerBtn = null;
+      activeSelectEl = null;
+      focusedOptionIdx = -1;
+    }
+
+    function syncTriggerLabel(selectEl) {
+      const trigger = selectEl && selectEl._gsTriggerBtn;
+      const labelSpan = selectEl && selectEl._gsLabelSpan;
+      if (!trigger || !labelSpan) return;
+      const selOpt = selectEl.options[selectEl.selectedIndex] || selectEl.options[0] || null;
+      const text = selOpt ? (selOpt.textContent || selOpt.label || '').trim() : 'Select...';
+      labelSpan.textContent = text;
+      labelSpan.classList.toggle('is-placeholder', Boolean(selOpt && selOpt.value === ''));
+      trigger.disabled = Boolean(selectEl.disabled);
+    }
+
+    function renderPortalOptions(selectEl, triggerBtn) {
+      if (!activePortalMenu) return;
+      activePortalMenu.innerHTML = '';
+      const opts = Array.from(selectEl.options || []);
+      const curIdx = selectEl.selectedIndex;
+
+      opts.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gs-select-option' + (idx === curIdx ? ' is-selected' : '');
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', idx === curIdx ? 'true' : 'false');
+        btn.disabled = Boolean(opt.disabled);
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'gs-select-option-text';
+        textSpan.textContent = (opt.textContent || opt.label || '').trim();
+        btn.appendChild(textSpan);
+
+        if (idx === curIdx) {
+          const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          check.setAttribute('width', '14');
+          check.setAttribute('height', '14');
+          check.setAttribute('viewBox', '0 0 24 24');
+          check.setAttribute('fill', 'none');
+          check.setAttribute('stroke', 'currentColor');
+          check.setAttribute('stroke-width', '2.5');
+          check.setAttribute('stroke-linecap', 'round');
+          check.setAttribute('stroke-linejoin', 'round');
+          check.setAttribute('aria-hidden', 'true');
+          check.innerHTML = '<polyline points="20 6 9 17 4 12"></polyline>';
+          btn.appendChild(check);
+        }
+
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (opt.disabled) return;
+          const prevVal = selectEl.value;
+          selectEl.selectedIndex = idx;
+          syncTriggerLabel(selectEl);
+          closeActivePortal(true);
+          if (prevVal !== selectEl.value) {
+            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        });
+
+        activePortalMenu.appendChild(btn);
+      });
+
+      focusedOptionIdx = Math.max(0, curIdx);
+
+      // Position menu cleanly using viewport coordinates so modal overflow never clips it
+      const rect = triggerBtn.getBoundingClientRect();
+      const desiredWidth = Math.max(rect.width, 180);
+      activePortalMenu.style.width = `${Math.min(desiredWidth, window.innerWidth - 16)}px`;
+      activePortalMenu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - desiredWidth - 8))}px`;
+
+      const menuH = Math.min(260, activePortalMenu.scrollHeight || 220);
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      if (spaceBelow < menuH + 10 && spaceAbove > spaceBelow) {
+        const topPos = Math.max(8, rect.top - menuH - 6);
+        activePortalMenu.style.top = `${topPos}px`;
+      } else {
+        activePortalMenu.style.top = `${Math.min(window.innerHeight - menuH - 8, rect.bottom + 6)}px`;
+      }
+
+      const selectedBtn = activePortalMenu.querySelector('.gs-select-option.is-selected');
+      if (selectedBtn && typeof selectedBtn.scrollIntoView === 'function') {
+        selectedBtn.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function openPortalForSelect(selectEl, triggerBtn) {
+      if (selectEl.disabled) return;
+      if (activeSelectEl === selectEl && activePortalMenu) {
+        closeActivePortal(false);
+        return;
+      }
+      closeActivePortal(false);
+
+      const menu = document.createElement('div');
+      menu.className = 'gs-select-portal-menu';
+      menu.setAttribute('role', 'listbox');
+      document.body.appendChild(menu);
+
+      activePortalMenu = menu;
+      activeTriggerBtn = triggerBtn;
+      activeSelectEl = selectEl;
+      triggerBtn.classList.add('is-open');
+      triggerBtn.setAttribute('aria-expanded', 'true');
+
+      renderPortalOptions(selectEl, triggerBtn);
+    }
+
+    function shouldEnhanceSelect(selectEl) {
+      if (!selectEl || selectEl.tagName !== 'SELECT') return false;
+      if (selectEl.dataset.gsEnhanced === '1' || selectEl.dataset.nativeSelect === '1') return false;
+      if (SKIP_IDS.has(selectEl.id)) return false;
+      if (!selectEl.classList.contains('form-control')) return false;
+      if (selectEl.multiple || selectEl.hidden) return false;
+      if (selectEl.style.display === 'none' || selectEl.getAttribute('aria-hidden') === 'true') return false;
+      return true;
+    }
+
+    function enhanceSelect(selectEl) {
+      if (!shouldEnhanceSelect(selectEl)) return;
+      selectEl.dataset.gsEnhanced = '1';
+
+      const wrap = document.createElement('div');
+      const isInline = selectEl.style.width === 'auto';
+      wrap.className = 'gs-select-wrap' + (isInline ? ' gs-select-inline' : '');
+      selectEl.parentNode.insertBefore(wrap, selectEl);
+      wrap.appendChild(selectEl);
+
+      selectEl.classList.add('gs-native-select-hidden');
+      selectEl.tabIndex = -1;
+      selectEl.setAttribute('aria-hidden', 'true');
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'gs-select-trigger';
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      if (selectEl.id) trigger.setAttribute('data-for-select', selectEl.id);
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'gs-select-trigger-label';
+      trigger.appendChild(labelSpan);
+
+      const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      chevron.setAttribute('class', 'gs-select-chevron');
+      chevron.setAttribute('width', '16');
+      chevron.setAttribute('height', '16');
+      chevron.setAttribute('viewBox', '0 0 24 24');
+      chevron.setAttribute('fill', 'none');
+      chevron.setAttribute('stroke', 'currentColor');
+      chevron.setAttribute('stroke-width', '2.2');
+      chevron.setAttribute('stroke-linecap', 'round');
+      chevron.setAttribute('stroke-linejoin', 'round');
+      chevron.setAttribute('aria-hidden', 'true');
+      chevron.innerHTML = '<polyline points="6 9 12 15 18 9"></polyline>';
+      trigger.appendChild(chevron);
+
+      wrap.appendChild(trigger);
+      selectEl._gsTriggerBtn = trigger;
+      selectEl._gsLabelSpan = labelSpan;
+
+      syncTriggerLabel(selectEl);
+
+      // Sync trigger whenever programmatic selectEl.value = '...' runs
+      const protoDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+      if (protoDesc && protoDesc.get && protoDesc.set && !Object.getOwnPropertyDescriptor(selectEl, 'value')) {
+        Object.defineProperty(selectEl, 'value', {
+          configurable: true,
+          get() {
+            return protoDesc.get.call(this);
+          },
+          set(val) {
+            protoDesc.set.call(this, val);
+            syncTriggerLabel(this);
+          }
+        });
+      }
+
+      const optObserver = new MutationObserver(() => {
+        syncTriggerLabel(selectEl);
+        if (activeSelectEl === selectEl && activePortalMenu) {
+          renderPortalOptions(selectEl, trigger);
+        }
+      });
+      optObserver.observe(selectEl, { childList: true, subtree: true, characterData: true, attributes: true });
+
+      selectEl.addEventListener('change', () => syncTriggerLabel(selectEl));
+      if (selectEl.form) {
+        selectEl.form.addEventListener('reset', () => setTimeout(() => syncTriggerLabel(selectEl), 0));
+      }
+
+      trigger.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openPortalForSelect(selectEl, trigger);
+      });
+
+      trigger.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === ' ' || e.key === 'Enter') {
+          if (!activePortalMenu || activeSelectEl !== selectEl) {
+            e.preventDefault();
+            openPortalForSelect(selectEl, trigger);
+            return;
+          }
+        }
+      });
+    }
+
+    function enhanceAllSelects(root = document) {
+      if (!root || !root.querySelectorAll) return;
+      root.querySelectorAll('select.form-control').forEach(enhanceSelect);
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!activePortalMenu) return;
+      if (activePortalMenu.contains(e.target)) return;
+      if (activeTriggerBtn && activeTriggerBtn.contains(e.target)) return;
+      closeActivePortal(false);
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+      if (!activePortalMenu || !activeSelectEl) return;
+      const optionBtns = Array.from(activePortalMenu.querySelectorAll('.gs-select-option:not(:disabled)'));
+      if (e.key === 'Escape' || e.key === 'Tab') {
+        closeActivePortal(e.key === 'Escape');
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (optionBtns.length === 0) return;
+        focusedOptionIdx = (focusedOptionIdx + 1) % optionBtns.length;
+        optionBtns.forEach((b, i) => b.classList.toggle('is-focused', i === focusedOptionIdx));
+        optionBtns[focusedOptionIdx].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (optionBtns.length === 0) return;
+        focusedOptionIdx = (focusedOptionIdx - 1 + optionBtns.length) % optionBtns.length;
+        optionBtns.forEach((b, i) => b.classList.toggle('is-focused', i === focusedOptionIdx));
+        optionBtns[focusedOptionIdx].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (optionBtns[focusedOptionIdx]) {
+          optionBtns[focusedOptionIdx].click();
+        }
+      }
+    }, true);
+
+    window.addEventListener('resize', () => {
+      if (activePortalMenu) closeActivePortal(false);
+    });
+    window.addEventListener('scroll', (e) => {
+      if (!activePortalMenu) return;
+      if (e && e.target && activePortalMenu.contains(e.target)) return;
+      closeActivePortal(false);
+    }, true);
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => enhanceAllSelects(document));
+    } else {
+      enhanceAllSelects(document);
+    }
+
+    const bodyObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        for (const node of m.addedNodes) {
+          if (node && node.nodeType === 1) {
+            if (node.tagName === 'SELECT') enhanceSelect(node);
+            else if (node.querySelectorAll) enhanceAllSelects(node);
+          }
+        }
+      }
+    });
+    if (document.body) {
+      bodyObserver.observe(document.body, { childList: true, subtree: true });
+    } else {
+      document.addEventListener('DOMContentLoaded', () => {
+        if (document.body) bodyObserver.observe(document.body, { childList: true, subtree: true });
+      });
+    }
+
+    window.refreshCustomSelects = enhanceAllSelects;
+  })();
 })();

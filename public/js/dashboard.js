@@ -377,7 +377,7 @@ function toggleMobileSidebar(forceState) {
 }
 
 // ================= TAB NAVIGATION ================= //
-function switchTab(tabName) {
+function switchTab(tabName, options = {}) {
   currentTab = tabName;
   toggleMobileSidebar(false);
 
@@ -435,7 +435,10 @@ function switchTab(tabName) {
   const headerSettleBtn = document.getElementById('headerSettleUpBtn');
   if (headerSettleBtn) headerSettleBtn.style.display = tabName === 'expenses' ? 'inline-flex' : 'none';
 
-  refreshCurrentView();
+  if (options && options.skipRefresh) {
+    return Promise.resolve();
+  }
+  return Promise.resolve(refreshCurrentView());
 }
 
 function handlePrimaryAction(e) {
@@ -452,15 +455,19 @@ function handlePrimaryAction(e) {
 }
 
 function refreshCurrentView() {
-  if (!currentGroupId && currentTab !== 'personal') return;
+  if (!currentGroupId && currentTab !== 'personal') return Promise.resolve();
 
-  if (currentTab === 'overview') loadOverview();
-  else if (currentTab === 'tasks') loadTasks();
-  else if (currentTab === 'calendar') { if (typeof initCalendar === 'function') initCalendar(currentGroupId); }
-  else if (currentTab === 'notebook') loadNotebook();
-  else if (currentTab === 'expenses') loadExpenses();
-  else if (currentTab === 'discussions') loadDiscussions();
-  else if (currentTab === 'personal') loadPersonalItems();
+  if (currentTab === 'overview') return loadOverview();
+  if (currentTab === 'tasks') return loadTasks();
+  if (currentTab === 'calendar') {
+    if (typeof initCalendar === 'function') return Promise.resolve(initCalendar(currentGroupId));
+    return Promise.resolve();
+  }
+  if (currentTab === 'notebook') return loadNotebook();
+  if (currentTab === 'expenses') return loadExpenses();
+  if (currentTab === 'discussions') return loadDiscussions();
+  if (currentTab === 'personal') return loadPersonalItems();
+  return Promise.resolve();
 }
 
 // ================= TAB 1: OVERVIEW ================= //
@@ -536,7 +543,7 @@ async function loadOverview() {
 
 /** Strips notebook serialized comment tags and HTML markup for plain preview text. */
 function stripNoteSerializationPrefix(raw) {
-  return String(raw || '').replace(/^<!--GS_SHAPES_JSON:.*?-->/s, '').replace(/<[^>]*>/g, '').trim();
+  return String(raw || '').replace(/^<!--GS_SHAPES_JSON:.*?-->/s, '').replace(/^<!--GS_PAGE_SETUP:.*?-->/s, '').replace(/<[^>]*>/g, '').trim();
 }
 
 /** Deduplicates identical adjacent or same-minute workspace activity events. */
@@ -806,7 +813,7 @@ function renderLeaderHomespace(container, pendingTasks, members, activities, cur
               <h3 style="margin:0;">Approvals Queue</h3>
               <span class="col-badge" style="font-weight:700;">${totalApprovals}</span>
             </div>
-            <button type="button" class="btn-outline btn-sm" onclick="switchTab('tasks')">Review Board →</button>
+            <button type="button" class="btn-outline btn-sm" onclick="switchTab('tasks')">Review Board</button>
           </div>
           ${approvalsBodyHtml}
         </div>
@@ -857,7 +864,7 @@ function renderMemberHomespace(container, myAssignedDeliverables, members, activ
           ? 'Done'
           : 'To Do';
     const actionBtn = isPending
-      ? `<button type="button" class="btn-outline btn-sm" onclick="switchTab('tasks')">View →</button>`
+      ? `<button type="button" class="btn-outline btn-sm" onclick="switchTab('tasks')">View</button>`
       : statusLower === 'in_progress'
         ? `<button type="button" class="btn-green btn-sm" onclick="updateTaskStatus(${t.id}, 'PENDING_APPROVAL')">Submit for Review</button>`
         : `<button type="button" class="btn-green btn-sm" onclick="updateTaskStatus(${t.id}, 'IN_PROGRESS')">Start Task</button>`;
@@ -958,7 +965,7 @@ function renderMemberHomespace(container, myAssignedDeliverables, members, activ
               <h3 style="margin:0;">My Assigned Tasks</h3>
               <span class="col-badge" style="font-weight:700;">${myAssignedDeliverables.length}</span>
             </div>
-            <button type="button" class="btn-outline btn-sm" onclick="switchTab('tasks')">Full Board →</button>
+            <button type="button" class="btn-outline btn-sm" onclick="switchTab('tasks')">Full Board</button>
           </div>
           ${deliverablesHtml}
         </div>
@@ -1441,7 +1448,7 @@ function openWorkspaceSettingsModal() {
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; flex-wrap:wrap;">
           ${isLeaderOrCoLeader ? `
             <button type="button" class="btn-outline btn-sm" onclick="closeModal('workspaceSettingsModal'); focusHomespaceSettingsDrawer();">
-              Team Settings &amp; Rules &rarr;
+              Team Settings &amp; Rules
             </button>
           ` : `
             <button type="button" class="btn-outline btn-sm" style="color:var(--primary); border-color:var(--primary);" onclick="closeModal('workspaceSettingsModal'); openRequestLeadershipModal();">
@@ -1989,7 +1996,8 @@ let activeShareNoteId = null;
 
 function extractDashboardAutoTitle(rawContent = '') {
   const cleaned = String(rawContent || '')
-    .replace(/^<!--GS_SHAPES_JSON:.*?-->/, '')
+    .replace(/^<!--GS_SHAPES_JSON:.*?-->/s, '')
+    .replace(/^<!--GS_PAGE_SETUP:.*?-->/s, '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .trim();
@@ -2691,7 +2699,7 @@ async function handleCreateNoteChoice(choice, e) {
     }
     if (openBtn) {
       openBtn.disabled = false;
-      openBtn.textContent = '✏️ Open in Full Editor →';
+      openBtn.textContent = '✏️ Open in Full Editor';
     }
   }
 }
@@ -5741,7 +5749,7 @@ function renderPersonalExpenseAnalytics(items) {
 }
 
 /* =========================================================
-   FINANCIAL & TASK REPORT EXPORTS (CSV / PDF)
+   FINANCIAL & TASK REPORT EXPORTS (EXCEL .XLSX / PDF / CSV)
    ========================================================= */
 
 function _buildSafeExportFilename(prefix, ext) {
@@ -5750,6 +5758,36 @@ function _buildSafeExportFilename(prefix, ext) {
     .replace(/^_+|_+$/g, '');
   const dateStamp = new Date().toISOString().slice(0, 10);
   return `GroupSpace_${wsName}_${prefix}_${dateStamp}.${ext}`;
+}
+
+function _ensureExportScript(src, isReadyFn) {
+  if (isReadyFn()) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const existing = Array.from(document.scripts).find(s => s.src === src);
+    if (existing) {
+      if (isReadyFn()) { resolve(); return; }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Failed to load ' + src)), { once: true });
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Failed to load ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+function _triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 function _downloadCsvReport(filename, headers, rows) {
@@ -5762,83 +5800,374 @@ function _downloadCsvReport(filename, headers, rows) {
     ...rows.map(r => r.map(escapeCsvCell).join(','))
   ];
   const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  _triggerBlobDownload(blob, filename);
 }
 
-async function _downloadPdfReport({ filename, reportTitle, kpis, headers, rows, extraHtml = '' }) {
+async function _downloadExcelReport({ filename, sheetName = 'Report', reportTitle, kpis = [], headers = [], rows = [], rightAlignCols = [], currencyCols = [], extraSection = null }) {
+  try {
+    await _ensureExportScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', () => typeof window.ExcelJS !== 'undefined');
+  } catch (err) {
+    console.warn('ExcelJS failed to load, falling back to CSV:', err);
+    _downloadCsvReport(filename.replace(/\.xlsx$/i, '.csv'), headers, rows);
+    return false;
+  }
+
   const wsName = currentGroupDetails && currentGroupDetails.name ? currentGroupDetails.name : 'Workspace';
   const generatedAt = new Date().toLocaleString();
+  const colCount = Math.max(1, headers.length);
 
-  const kpiHtml = kpis.map(k => `
-    <div style="flex:1; min-width:120px; padding:10px 12px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc;">
-      <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#64748b; letter-spacing:0.04em;">${escapeHtml(k.label)}</div>
-      <div style="font-size:16px; font-weight:800; color:#0f172a; margin-top:3px;">${escapeHtml(k.value)}</div>
-    </div>
-  `).join('');
+  const wb = new window.ExcelJS.Workbook();
+  wb.creator = 'GroupSpace';
+  wb.created = new Date();
+  const ws = wb.addWorksheet(String(sheetName || 'Report').slice(0, 31), {
+    views: [{ state: 'frozen', ySplit: 5 }]
+  });
 
-  const thHtml = headers.map(h => `<th style="text-align:left; padding:8px 10px; border-bottom:2px solid #cbd5e1; font-size:11px; color:#334155; background:#f1f5f9;">${escapeHtml(h)}</th>`).join('');
-  const trHtml = rows.length === 0
-    ? `<tr><td colspan="${headers.length}" style="padding:16px; text-align:center; color:#64748b; font-size:12px;">No records available.</td></tr>`
-    : rows.map(r => `
-        <tr>
-          ${r.map(cell => `<td style="padding:8px 10px; border-bottom:1px solid #e2e8f0; font-size:11.5px; color:#0f172a;">${escapeHtml(String(cell == null ? '' : cell))}</td>`).join('')}
-        </tr>
-      `).join('');
+  const thinBorder = {
+    top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+  };
+  const headerBorder = {
+    top: { style: 'thin', color: { argb: 'FF1E3A8A' } },
+    left: { style: 'thin', color: { argb: 'FF3B82F6' } },
+    bottom: { style: 'medium', color: { argb: 'FF1E3A8A' } },
+    right: { style: 'thin', color: { argb: 'FF3B82F6' } }
+  };
 
-  const wrapper = document.createElement('div');
-  wrapper.style.cssText = 'padding:24px; font-family:Inter, system-ui, sans-serif; color:#0f172a; background:#ffffff; width:760px;';
-  wrapper.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:16px;">
-      <div>
-        <div style="font-size:11px; font-weight:700; color:#2e5bff; text-transform:uppercase; letter-spacing:0.06em;">GroupSpace Workspace Report</div>
-        <h1 style="margin:4px 0 2px; font-size:20px; font-weight:800; color:#0f172a;">${escapeHtml(reportTitle)}</h1>
-        <div style="font-size:12px; color:#475569;">Workspace: <strong>${escapeHtml(wsName)}</strong></div>
-      </div>
-      <div style="text-align:right; font-size:11px; color:#64748b;">
-        <div>Generated</div>
-        <div style="font-weight:600; color:#0f172a;">${escapeHtml(generatedAt)}</div>
-      </div>
-    </div>
-    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px;">
-      ${kpiHtml}
-    </div>
-    <table style="width:100%; border-collapse:collapse; margin-bottom:16px;">
-      <thead><tr>${thHtml}</tr></thead>
-      <tbody>${trHtml}</tbody>
-    </table>
-    ${extraHtml}
-  `;
+  // Row 1: Report Title Banner
+  const titleRow = ws.addRow([reportTitle]);
+  ws.mergeCells(1, 1, 1, colCount);
+  titleRow.height = 28;
+  titleRow.getCell(1).font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FF0F172A' } };
+  titleRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+  titleRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
-  if (typeof window.html2pdf === 'function') {
-    await window.html2pdf()
-      .set({
-        margin: [10, 10, 10, 10],
-        filename,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-      })
-      .from(wrapper)
-      .save();
+  // Row 2: Workspace & Timestamp Meta
+  const metaRow = ws.addRow([`Workspace: ${wsName}   |   Generated: ${generatedAt}`]);
+  ws.mergeCells(2, 1, 2, colCount);
+  metaRow.height = 20;
+  metaRow.getCell(1).font = { name: 'Calibri', size: 10, color: { argb: 'FF475569' } };
+  metaRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+  // Row 3: KPI Summary Strip
+  const kpiSummaryText = kpis.map(k => `${k.label}: ${k.value}`).join('   |   ') || 'Summary';
+  const kpiRow = ws.addRow([kpiSummaryText]);
+  ws.mergeCells(3, 1, 3, colCount);
+  kpiRow.height = 22;
+  kpiRow.getCell(1).font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF1E3A8A' } };
+  kpiRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
+  kpiRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+  // Row 4: Spacer
+  ws.addRow([]);
+
+  // Row 5: Highlighted Table Header
+  const headerRowIdx = 5;
+  const headerRow = ws.addRow(headers);
+  headerRow.height = 26;
+  headerRow.eachCell((cell, colNumber) => {
+    const zeroIdx = colNumber - 1;
+    cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+    cell.border = headerBorder;
+    cell.alignment = {
+      vertical: 'middle',
+      horizontal: rightAlignCols.includes(zeroIdx) ? 'right' : 'left'
+    };
+  });
+  ws.autoFilter = {
+    from: { row: headerRowIdx, column: 1 },
+    to: { row: headerRowIdx, column: colCount }
+  };
+
+  // Data Rows (Full Table Grid & Alternating Shading)
+  const colMaxLens = headers.map(h => String(h || '').length);
+  if (rows.length === 0) {
+    const emptyRow = ws.addRow(['No records available.']);
+    ws.mergeCells(emptyRow.number, 1, emptyRow.number, colCount);
+    emptyRow.height = 24;
+    const c = emptyRow.getCell(1);
+    c.font = { name: 'Calibri', size: 10.5, italic: true, color: { argb: 'FF64748B' } };
+    c.alignment = { vertical: 'middle', horizontal: 'center' };
+    c.border = thinBorder;
   } else {
-    const printWin = window.open('', '_blank', 'width=840,height=680');
-    if (printWin) {
-      printWin.document.write(`<!DOCTYPE html><html><head><title>${escapeHtml(reportTitle)}</title></head><body>${wrapper.innerHTML}</body></html>`);
-      printWin.document.close();
-      printWin.focus();
-      printWin.print();
+    rows.forEach((rowData, rIdx) => {
+      const excelRow = ws.addRow(rowData);
+      const isAlt = rIdx % 2 === 1;
+      let maxTextLenInRow = 0;
+      for (let cIdx = 0; cIdx < colCount; cIdx++) {
+        const cell = excelRow.getCell(cIdx + 1);
+        const val = rowData[cIdx];
+        const isCurrency = currencyCols.includes(cIdx) && typeof val === 'number';
+        const displayLen = isCurrency ? `₱${val.toFixed(2)}`.length + 2 : String(val == null ? '' : val).length;
+        if (displayLen > colMaxLens[cIdx]) colMaxLens[cIdx] = displayLen;
+        if (displayLen > maxTextLenInRow) maxTextLenInRow = displayLen;
+
+        cell.font = { name: 'Calibri', size: 10.5, color: { argb: 'FF0F172A' } };
+        if (isAlt) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+        }
+        cell.border = thinBorder;
+        if (isCurrency) {
+          cell.numFmt = '"₱"#,##0.00';
+        }
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: rightAlignCols.includes(cIdx) ? 'right' : 'left',
+          wrapText: displayLen > 42
+        };
+      }
+      excelRow.height = maxTextLenInRow > 42 ? 32 : 22;
+    });
+  }
+
+  // Optional Secondary Section (e.g. Simplified Debt Settlement Plan)
+  if (extraSection) {
+    ws.addRow([]);
+    const secTitleRow = ws.addRow([extraSection.title || 'Additional Details']);
+    ws.mergeCells(secTitleRow.number, 1, secTitleRow.number, colCount);
+    secTitleRow.height = 24;
+    secTitleRow.getCell(1).font = { name: 'Calibri', size: 11.5, bold: true, color: { argb: 'FF0F172A' } };
+    secTitleRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    secTitleRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+    if (!extraSection.rows || extraSection.rows.length === 0) {
+      const okRow = ws.addRow([extraSection.emptyMessage || 'None.']);
+      ws.mergeCells(okRow.number, 1, okRow.number, colCount);
+      okRow.height = 22;
+      okRow.getCell(1).font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF047857' } };
+      okRow.getCell(1).border = thinBorder;
+      okRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    } else {
+      const subHeaders = extraSection.headers || [];
+      const subRightCols = extraSection.rightAlignCols || [];
+      const subCurrencyCols = extraSection.currencyCols || [];
+      const subHdrRow = ws.addRow(subHeaders);
+      subHdrRow.height = 24;
+      subHeaders.forEach((sh, cIdx) => {
+        if (String(sh || '').length > (colMaxLens[cIdx] || 0)) colMaxLens[cIdx] = String(sh).length;
+        const cell = subHdrRow.getCell(cIdx + 1);
+        cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF334155' } };
+        cell.border = thinBorder;
+        cell.alignment = { vertical: 'middle', horizontal: subRightCols.includes(cIdx) ? 'right' : 'left' };
+      });
+      extraSection.rows.forEach((sRow, sIdx) => {
+        const er = ws.addRow(sRow);
+        er.height = 22;
+        sRow.forEach((val, cIdx) => {
+          const isCurr = subCurrencyCols.includes(cIdx) && typeof val === 'number';
+          const dispLen = isCurr ? `₱${val.toFixed(2)}`.length + 2 : String(val == null ? '' : val).length;
+          if (dispLen > (colMaxLens[cIdx] || 0)) colMaxLens[cIdx] = dispLen;
+          const cell = er.getCell(cIdx + 1);
+          cell.font = { name: 'Calibri', size: 10.5, color: { argb: 'FF0F172A' } };
+          if (sIdx % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+          cell.border = thinBorder;
+          if (isCurr) cell.numFmt = '"₱"#,##0.00';
+          cell.alignment = { vertical: 'middle', horizontal: subRightCols.includes(cIdx) ? 'right' : 'left' };
+        });
+      });
     }
   }
+
+  // Auto-fit column widths based on table header and body data
+  for (let i = 0; i < colCount; i++) {
+    ws.getColumn(i + 1).width = Math.min(48, Math.max((colMaxLens[i] || 10) + 5, 13));
+  }
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  _triggerBlobDownload(blob, filename);
+  return true;
 }
 
-async function exportTasksReport(format = 'csv') {
+async function _downloadPdfReport({ filename, reportTitle, kpis = [], headers = [], rows = [], rightAlignCols = [], columnStyles = {}, extraTable = null }) {
+  const wsName = currentGroupDetails && currentGroupDetails.name ? currentGroupDetails.name : 'Workspace';
+  const generatedAt = new Date().toLocaleString();
+  // jsPDF built-in Helvetica lacks the peso sign glyph; use clean ASCII 'PHP '
+  const pdfSafe = (v) => String(v == null ? '' : v).replace(/₱/g, 'PHP ');
+
+  await _ensureExportScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', () => Boolean(window.jspdf && window.jspdf.jsPDF));
+  await _ensureExportScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js', () => Boolean(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API && typeof window.jspdf.jsPDF.API.autoTable === 'function'));
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const marginX = 14;
+  const usableW = pageW - marginX * 2;
+
+  // Top Header Block
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(37, 99, 235);
+  doc.text('GROUPSPACE WORKSPACE REPORT', marginX, 15);
+
+  doc.setFontSize(16);
+  doc.setTextColor(15, 23, 42);
+  doc.text(pdfSafe(reportTitle), marginX, 22);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Workspace: ${pdfSafe(wsName)}`, marginX, 27.5);
+
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Generated: ${pdfSafe(generatedAt)}`, pageW - marginX, 27.5, { align: 'right' });
+
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.5);
+  doc.line(marginX, 30.5, pageW - marginX, 30.5);
+
+  // KPI Cards Strip
+  let tableStartY = 35;
+  if (kpis.length > 0) {
+    const gap = 4;
+    const cardW = (usableW - gap * (kpis.length - 1)) / kpis.length;
+    const cardH = 15;
+    kpis.forEach((k, idx) => {
+      const x = marginX + idx * (cardW + gap);
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.25);
+      doc.roundedRect(x, tableStartY, cardW, cardH, 2, 2, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(pdfSafe(k.label).toUpperCase(), x + 3, tableStartY + 5);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(15, 23, 42);
+      doc.text(pdfSafe(k.value), x + 3, tableStartY + 11.5);
+    });
+    tableStartY += cardH + 6;
+  }
+
+  // Main Formatted AutoTable
+  const safeHeaders = headers.map(pdfSafe);
+  const safeRows = rows.length > 0
+    ? rows.map(r => r.map(pdfSafe))
+    : [[{ content: 'No records available.', colSpan: headers.length, styles: { halign: 'center', textColor: [100, 116, 139], fontStyle: 'italic' } }]];
+
+  const mergedColStyles = Object.assign({}, columnStyles);
+  rightAlignCols.forEach(idx => {
+    mergedColStyles[idx] = Object.assign({}, mergedColStyles[idx], { halign: 'right' });
+  });
+
+  doc.autoTable({
+    startY: tableStartY,
+    margin: { left: marginX, right: marginX },
+    tableWidth: usableW,
+    head: [safeHeaders],
+    body: safeRows,
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize: 8.8,
+      cellPadding: { top: 2.8, right: 3, bottom: 2.8, left: 3 },
+      textColor: [15, 23, 42],
+      lineColor: [203, 213, 225],
+      lineWidth: 0.25,
+      overflow: 'linebreak',
+      valign: 'middle'
+    },
+    headStyles: {
+      fillColor: [30, 58, 138],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 9,
+      lineColor: [30, 58, 138]
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252]
+    },
+    columnStyles: mergedColStyles,
+    didParseCell(data) {
+      if (data.section === 'head' && rightAlignCols.includes(data.column.index)) {
+        data.cell.styles.halign = 'right';
+      }
+    }
+  });
+
+  // Optional Secondary Table (Simplified Debt Settlement Plan)
+  if (extraTable) {
+    let nextY = (doc.lastAutoTable ? doc.lastAutoTable.finalY : tableStartY) + 9;
+    if (nextY > pageH - 35) {
+      doc.addPage();
+      nextY = 18;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text(pdfSafe(extraTable.title || 'Summary'), marginX, nextY);
+
+    if (!extraTable.rows || extraTable.rows.length === 0) {
+      doc.setFillColor(236, 253, 245);
+      doc.setDrawColor(167, 243, 208);
+      doc.roundedRect(marginX, nextY + 3, usableW, 10, 2, 2, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(4, 120, 87);
+      doc.text(pdfSafe(extraTable.emptyMessage || 'None.'), marginX + 4, nextY + 9.5);
+    } else {
+      const subRight = extraTable.rightAlignCols || [];
+      const subColStyles = {};
+      subRight.forEach(idx => { subColStyles[idx] = { halign: 'right' }; });
+      doc.autoTable({
+        startY: nextY + 3,
+        margin: { left: marginX, right: marginX },
+        tableWidth: usableW,
+        head: [(extraTable.headers || []).map(pdfSafe)],
+        body: extraTable.rows.map(r => r.map(pdfSafe)),
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 8.8,
+          cellPadding: { top: 2.6, right: 3, bottom: 2.6, left: 3 },
+          textColor: [15, 23, 42],
+          lineColor: [203, 213, 225],
+          lineWidth: 0.25,
+          overflow: 'linebreak',
+          valign: 'middle'
+        },
+        headStyles: {
+          fillColor: [51, 65, 85],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          fontSize: 9
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252]
+        },
+        columnStyles: subColStyles,
+        didParseCell(data) {
+          if (data.section === 'head' && subRight.includes(data.column.index)) {
+            data.cell.styles.halign = 'right';
+          }
+        }
+      });
+    }
+  }
+
+  // Page numbers footer
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`Page ${i} of ${totalPages}`, pageW - marginX, pageH - 8, { align: 'right' });
+  }
+
+  doc.save(filename);
+}
+
+async function exportTasksReport(format = 'excel') {
   try {
     if (!Array.isArray(window.currentTasks)) {
       await loadTasks();
@@ -5862,33 +6191,55 @@ async function exportTasksReport(format = 'csv') {
       t.is_flagged ? `Blocked (${t.flag_reason || 'Needs assist'})` : 'Clear'
     ]);
 
-    if (String(format).toLowerCase() === 'csv') {
-      const filename = _buildSafeExportFilename('Task_Board_Report', 'csv');
-      _downloadCsvReport(filename, headers, rows);
-      showToast('Task report exported as CSV.', 'success');
-      return;
-    }
-
     const counts = {
       todo: tasks.filter(t => String(t.status || 'TODO').toUpperCase() === 'TODO').length,
       inProgress: tasks.filter(t => String(t.status || '').toUpperCase() === 'IN_PROGRESS').length,
       pending: tasks.filter(t => String(t.status || '').toUpperCase() === 'PENDING_APPROVAL').length,
       done: tasks.filter(t => String(t.status || '').toUpperCase() === 'DONE').length
     };
+    const kpis = [
+      { label: 'Total Tasks', value: String(tasks.length) },
+      { label: 'To Do / In Progress', value: `${counts.todo} / ${counts.inProgress}` },
+      { label: 'Awaiting Approval', value: String(counts.pending) },
+      { label: 'Approved Done', value: String(counts.done) }
+    ];
+
+    const fmt = String(format).toLowerCase();
+    if (fmt === 'csv') {
+      const filename = _buildSafeExportFilename('Task_Board_Report', 'csv');
+      _downloadCsvReport(filename, headers, rows);
+      showToast('Task report exported as CSV.', 'success');
+      return;
+    }
+
+    if (fmt === 'excel' || fmt === 'xlsx') {
+      const filename = _buildSafeExportFilename('Task_Board_Report', 'xlsx');
+      showToast('Generating formatted Task Board Excel report...', 'info');
+      const usedExcel = await _downloadExcelReport({
+        filename,
+        sheetName: 'Task Board',
+        reportTitle: 'Kanban Task Board Summary',
+        kpis,
+        headers,
+        rows
+      });
+      showToast(usedExcel ? 'Task Board Excel (.xlsx) downloaded.' : 'Exported Task Board report as CSV fallback.', 'success');
+      return;
+    }
 
     const filename = _buildSafeExportFilename('Task_Board_Report', 'pdf');
     showToast('Generating Task Board PDF report...', 'info');
     await _downloadPdfReport({
       filename,
       reportTitle: 'Kanban Task Board Summary',
-      kpis: [
-        { label: 'Total Tasks', value: String(tasks.length) },
-        { label: 'To Do / In Progress', value: `${counts.todo} / ${counts.inProgress}` },
-        { label: 'Awaiting Approval', value: String(counts.pending) },
-        { label: 'Approved Done', value: String(counts.done) }
-      ],
+      kpis,
       headers,
-      rows
+      rows,
+      columnStyles: {
+        1: { cellWidth: 28 },
+        2: { cellWidth: 20 },
+        4: { cellWidth: 24 }
+      }
     });
     showToast('Task Board PDF report downloaded.', 'success');
   } catch (err) {
@@ -5896,7 +6247,7 @@ async function exportTasksReport(format = 'csv') {
   }
 }
 
-async function exportExpensesReport(format = 'csv') {
+async function exportExpensesReport(format = 'excel') {
   try {
     if (!Array.isArray(window.currentExpenses) || !window.currentExpenseSummary) {
       await loadExpenses();
@@ -5915,48 +6266,92 @@ async function exportExpensesReport(format = 'csv') {
     };
 
     const headers = ['Date', 'Description', 'Category', 'Paid By', 'Split Mode', 'Amount (PHP)'];
-    const rows = expenses.map(e => [
+    const kpis = [
+      { label: 'Total Expenditure', value: `₱${Number(summary.totalSpent || 0).toFixed(2)}` },
+      { label: 'Ledger Entries', value: String(expenses.length) },
+      { label: 'Active Settlements', value: String(settlements.length) }
+    ];
+
+    const fmt = String(format).toLowerCase();
+    if (fmt === 'csv') {
+      const csvRows = expenses.map(e => [
+        e.date || '',
+        e.title || '',
+        e.category || 'General',
+        e.payer_name || '',
+        formatSplit(e),
+        `₱${Number(e.amount || 0).toFixed(2)}`
+      ]);
+      const filename = _buildSafeExportFilename('Expense_Ledger_Report', 'csv');
+      _downloadCsvReport(filename, headers, csvRows);
+      showToast('Expense ledger exported as CSV.', 'success');
+      return;
+    }
+
+    if (fmt === 'excel' || fmt === 'xlsx') {
+      const excelRows = expenses.map(e => [
+        e.date || '',
+        e.title || '',
+        e.category || 'General',
+        e.payer_name || '',
+        formatSplit(e),
+        Number(e.amount || 0)
+      ]);
+      const filename = _buildSafeExportFilename('Expense_Ledger_Report', 'xlsx');
+      showToast('Generating formatted Expense Ledger Excel report...', 'info');
+      const usedExcel = await _downloadExcelReport({
+        filename,
+        sheetName: 'Expense Ledger',
+        reportTitle: 'Expense Ledger & Settlement Report',
+        kpis,
+        headers,
+        rows: excelRows,
+        rightAlignCols: [5],
+        currencyCols: [5],
+        extraSection: {
+          title: 'Simplified Debt Settlement Plan',
+          emptyMessage: 'All balances settled — no pending transfers required.',
+          headers: ['Debtor (Pays)', 'Creditor (Receives)', 'Settlement Amount'],
+          rightAlignCols: [2],
+          currencyCols: [2],
+          rows: settlements.map(s => [s.fromName || '', s.toName || '', Number(s.amount || 0)])
+        }
+      });
+      showToast(usedExcel ? 'Expense Ledger Excel (.xlsx) downloaded.' : 'Exported Expense Ledger as CSV fallback.', 'success');
+      return;
+    }
+
+    const pdfRows = expenses.map(e => [
       e.date || '',
       e.title || '',
       e.category || 'General',
       e.payer_name || '',
       formatSplit(e),
-      `₱${Number(e.amount || 0).toFixed(2)}`
+      `PHP ${Number(e.amount || 0).toFixed(2)}`
     ]);
-
-    if (String(format).toLowerCase() === 'csv') {
-      const filename = _buildSafeExportFilename('Expense_Ledger_Report', 'csv');
-      _downloadCsvReport(filename, headers, rows);
-      showToast('Expense ledger exported as CSV.', 'success');
-      return;
-    }
-
-    const settlementRowsHtml = settlements.length === 0
-      ? '<div style="font-size:12px; color:#047857; font-weight:600;">All balances settled — no pending transfers required.</div>'
-      : `<ul style="margin:6px 0 0; padding-left:18px; font-size:12px; color:#0f172a;">
-          ${settlements.map(s => `<li style="margin-bottom:4px;"><strong>${escapeHtml(s.fromName)}</strong> pays <strong>${escapeHtml(s.toName)}</strong>: <strong>₱${Number(s.amount || 0).toFixed(2)}</strong></li>`).join('')}
-        </ul>`;
-
-    const extraHtml = `
-      <div style="margin-top:14px; padding:12px 14px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc;">
-        <div style="font-size:12px; font-weight:700; color:#0f172a; margin-bottom:4px;">Simplified Debt Settlement Plan</div>
-        ${settlementRowsHtml}
-      </div>
-    `;
 
     const filename = _buildSafeExportFilename('Expense_Ledger_Report', 'pdf');
     showToast('Generating Expense Ledger PDF report...', 'info');
     await _downloadPdfReport({
       filename,
       reportTitle: 'Expense Ledger & Settlement Report',
-      kpis: [
-        { label: 'Total Expenditure', value: `₱${Number(summary.totalSpent || 0).toFixed(2)}` },
-        { label: 'Ledger Entries', value: String(expenses.length) },
-        { label: 'Active Settlements', value: String(settlements.length) }
-      ],
+      kpis,
       headers,
-      rows,
-      extraHtml
+      rows: pdfRows,
+      rightAlignCols: [5],
+      columnStyles: {
+        0: { cellWidth: 23 },
+        2: { cellWidth: 24 },
+        4: { cellWidth: 24 },
+        5: { cellWidth: 28, halign: 'right' }
+      },
+      extraTable: {
+        title: 'Simplified Debt Settlement Plan',
+        emptyMessage: 'All balances settled - no pending transfers required.',
+        headers: ['Debtor (Pays)', 'Creditor (Receives)', 'Amount (PHP)'],
+        rightAlignCols: [2],
+        rows: settlements.map(s => [s.fromName || '', s.toName || '', `PHP ${Number(s.amount || 0).toFixed(2)}`])
+      }
     });
     showToast('Expense Ledger PDF report downloaded.', 'success');
   } catch (err) {

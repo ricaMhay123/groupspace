@@ -5038,33 +5038,26 @@ html.dark .folder-mention-pill:hover {
 /* Radiant Mention Highlight Pulse Animation */
 @keyframes cardHighlightPulse {
   0% {
-    outline: 0 solid rgba(16, 185, 129, 0.6);
-    outline-offset: 0;
-    border-color: #10b981;
-    background-color: rgba(16, 185, 129, 0.14);
-    transform: scale(1.02);
-    box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.15);
-  }
-  30% {
-    outline: 4px solid rgba(16, 185, 129, 0.5);
+    outline: 3px solid rgba(16, 185, 129, 0.78);
     outline-offset: 2px;
-    border-color: #10b981;
-    background-color: rgba(16, 185, 129, 0.12);
     transform: scale(1.02);
-    box-shadow: 0 14px 28px -4px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.3), 0 12px 26px -4px rgba(16, 185, 129, 0.25);
   }
-  60% {
-    outline: 2px solid rgba(16, 185, 129, 0.35);
+  20% {
+    outline: 3px solid rgba(16, 185, 129, 0.75);
     outline-offset: 2px;
-    border-color: #10b981;
-    background-color: rgba(16, 185, 129, 0.08);
+    transform: scale(1.015);
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.28), 0 12px 24px -4px rgba(16, 185, 129, 0.22);
+  }
+  82% {
+    outline: 3px solid rgba(16, 185, 129, 0.65);
+    outline-offset: 2px;
     transform: scale(1.01);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24), 0 10px 20px -4px rgba(16, 185, 129, 0.18);
   }
   100% {
     outline: 0 solid rgba(16, 185, 129, 0);
     outline-offset: 0;
-    border-color: var(--border);
-    background-color: transparent;
     transform: scale(1);
     box-shadow: none;
   }
@@ -5072,15 +5065,21 @@ html.dark .folder-mention-pill:hover {
 
 .card-highlight-pulse {
   position: relative !important;
-  animation: cardHighlightPulse 3.5s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-  border-width: 2.5px !important;
+  overflow: visible !important;
+  animation: cardHighlightPulse 3.5s ease-out forwards !important;
+  border-width: 2px !important;
   border-color: #10b981 !important;
-  z-index: 10;
-  transition: border-color 0.4s ease, box-shadow 0.4s ease, background-color 0.4s ease;
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.32), 0 12px 24px -4px rgba(16, 185, 129, 0.22) !important;
+  z-index: 15;
+  transition: border-color 0.35s ease, box-shadow 0.35s ease, background-color 0.35s ease;
 }
 
-html.dark .card-highlight-pulse {
-  background-color: rgba(16, 185, 129, 0.15) !important;
+html.dark .card-highlight-pulse,
+.dark .kanban-card.card-highlight-pulse,
+.dark .note-card.card-highlight-pulse {
+  background-color: rgba(16, 185, 129, 0.2) !important;
+  border-color: #34d399 !important;
 }
 
 /* Floating Mentioned Beacon Tag */
@@ -6514,4 +6513,186 @@ html.dark .ug-card-tag {
     gap: 8px;
     flex-wrap: wrap;
   }
+}
+
+/* =========================================================
+   CUSTOM ROUNDED GROUPSPACE SELECT DROPDOWNS
+   ========================================================= */
+
+.gs-select-wrap {
+  position: relative;
+  width: 100%;
+  display: block;
+}
+
+.gs-select-wrap.gs-select-inline {
+  width: auto;
+  display: inline-block;
+}
+
+.gs-native-select-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+}
+
+.gs-select-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border, #e2e8f0);
+  background: var(--card, #ffffff);
+  color: var(--foreground, var(--text, #0f172a));
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.gs-select-inline .gs-select-trigger {
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+  border-radius: 8px;
+}
+
+.gs-select-trigger:hover:not(:disabled) {
+  border-color: var(--primary, #2e5bff);
+}
+
+.gs-select-trigger:focus-visible,
+.gs-select-trigger.is-open {
+  outline: none;
+  border-color: var(--primary, #2e5bff);
+  box-shadow: 0 0 0 3px rgba(46, 91, 255, 0.14);
+}
+
+.gs-select-trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.gs-select-trigger-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gs-select-trigger-label.is-placeholder {
+  color: var(--muted-foreground, #64748b);
+}
+
+.gs-select-chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground, #64748b);
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.gs-select-trigger.is-open .gs-select-chevron {
+  transform: rotate(180deg);
+  color: var(--primary, #2e5bff);
+}
+
+.gs-select-portal-menu {
+  position: fixed;
+  z-index: 10060;
+  background: var(--card, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+
+.gs-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--foreground, var(--text, #0f172a));
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.gs-select-option:hover:not(:disabled),
+.gs-select-option.is-focused:not(:disabled) {
+  background: rgba(46, 91, 255, 0.08);
+  color: var(--primary, #2e5bff);
+}
+
+.gs-select-option.is-selected {
+  background: rgba(46, 91, 255, 0.12);
+  color: var(--primary, #2e5bff);
+  font-weight: 600;
+}
+
+.gs-select-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gs-select-option-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dark .gs-select-trigger,
+html.dark .gs-select-trigger {
+  background: var(--card, #1e293b);
+  border-color: var(--border, #334155);
+  color: var(--foreground, #f8fafc);
+}
+
+.dark .gs-select-portal-menu,
+html.dark .gs-select-portal-menu {
+  background: var(--card, #1e293b);
+  border-color: var(--border, #334155);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.dark .gs-select-option,
+html.dark .gs-select-option {
+  color: var(--foreground, #f8fafc);
+}
+
+.dark .gs-select-option:hover:not(:disabled),
+.dark .gs-select-option.is-focused:not(:disabled),
+html.dark .gs-select-option:hover:not(:disabled),
+html.dark .gs-select-option.is-focused:not(:disabled) {
+  background: rgba(96, 165, 250, 0.14);
+  color: #93c5fd;
+}
+
+.dark .gs-select-option.is-selected,
+html.dark .gs-select-option.is-selected {
+  background: rgba(59, 130, 246, 0.22);
+  color: #60a5fa;
 }

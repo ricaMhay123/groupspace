@@ -1047,18 +1047,46 @@
     return escaped;
   }
 
+  function applyMentionHighlight(el, badgeText, badgeStyles = {}) {
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (el._highlightTimer) {
+      clearTimeout(el._highlightTimer);
+      el._highlightTimer = null;
+    }
+    el.classList.remove('card-highlight-pulse');
+    const existingBeacon = el.querySelector('.mentioned-beacon-tag');
+    if (existingBeacon) existingBeacon.remove();
+
+    const beacon = document.createElement('span');
+    beacon.className = 'mentioned-beacon-tag';
+    if (badgeStyles.top) beacon.style.top = badgeStyles.top;
+    if (badgeStyles.right) beacon.style.right = badgeStyles.right;
+    beacon.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline></svg><span>${badgeText}</span>`;
+    el.appendChild(beacon);
+
+    void el.offsetWidth;
+    el.classList.add('card-highlight-pulse');
+
+    el._highlightTimer = setTimeout(() => {
+      el.classList.remove('card-highlight-pulse');
+      if (beacon.parentNode) beacon.remove();
+      el._highlightTimer = null;
+    }, 3600);
+  }
+
   async function handleNotebookTagClick(rawTitle) {
     if (!rawTitle) return;
     const title = String(rawTitle).trim();
 
-    // 1. Switch to notebook tab
+    // 1. Switch to notebook tab without firing a duplicate unfiltered load
     if (typeof switchTab === 'function') {
-      switchTab('notebook');
+      await switchTab('notebook', { skipRefresh: true });
     } else if (typeof window.switchTab === 'function') {
-      window.switchTab('notebook');
+      await window.switchTab('notebook', { skipRefresh: true });
     }
 
-    // 2. Filter the grid
+    // 2. Filter the grid and wait for the render to finish
     const searchInput = document.getElementById('noteSearchInput');
     if (searchInput) {
       searchInput.value = title;
@@ -1069,62 +1097,45 @@
       await window.loadNotebook(title);
     }
 
-    // 3. Highlight and scroll the note card with pulse animation
-    setTimeout(() => {
-      const grid = document.getElementById('notebookGrid');
-      if (!grid) return;
-      const cards = grid.querySelectorAll('.note-card');
-      let targetCard = null;
-      const lowerTitle = title.toLowerCase();
+    // 3. Highlight and scroll the note card for a full 3.5 seconds
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const grid = document.getElementById('notebookGrid');
+    if (!grid) return;
+    const cards = grid.querySelectorAll('.note-card');
+    let targetCard = null;
+    const lowerTitle = title.toLowerCase();
 
-      for (const card of cards) {
-        const cardTitle = card.getAttribute('data-note-title') || card.querySelector('h4 span')?.textContent || '';
-        if (cardTitle.toLowerCase().includes(lowerTitle)) {
-          targetCard = card;
-          break;
-        }
+    for (const card of cards) {
+      const cardTitle = card.getAttribute('data-note-title') || card.querySelector('h4 span')?.textContent || '';
+      if (cardTitle.toLowerCase().includes(lowerTitle)) {
+        targetCard = card;
+        break;
       }
+    }
 
-      if (!targetCard && cards.length > 0) {
-        targetCard = cards[0];
-      }
+    if (!targetCard && cards.length > 0) {
+      targetCard = cards[0];
+    }
 
-      if (targetCard) {
-        targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        targetCard.classList.remove('card-highlight-pulse');
-        const existingBeacon = targetCard.querySelector('.mentioned-beacon-tag');
-        if (existingBeacon) existingBeacon.remove();
-
-        const beacon = document.createElement('span');
-        beacon.className = 'mentioned-beacon-tag';
-        beacon.innerHTML = '📌 Mentioned Document';
-        targetCard.appendChild(beacon);
-
-        void targetCard.offsetWidth; // Force reflow
-        targetCard.classList.add('card-highlight-pulse');
-
-        setTimeout(() => {
-          targetCard.classList.remove('card-highlight-pulse');
-          if (beacon.parentNode) beacon.remove();
-        }, 3600);
-      }
-    }, 350);
+    if (targetCard) {
+      applyMentionHighlight(targetCard, 'Mentioned Document');
+    }
   }
 
   async function handleFolderTagClick(rawFolderName) {
     if (!rawFolderName) return;
     const folderName = String(rawFolderName).trim().toLowerCase();
 
-    // 1. Switch to notebook tab
-    if (typeof switchTab === 'function') {
-      switchTab('notebook');
-    } else if (typeof window.switchTab === 'function') {
-      window.switchTab('notebook');
-    }
-
-    // Clear search input if present
+    // Clear search input first so switchTab('notebook') doesn't render stale filtered search
     const searchInput = document.getElementById('noteSearchInput');
     if (searchInput) searchInput.value = '';
+
+    // 1. Switch to notebook tab and wait for notes + folders to finish loading
+    if (typeof switchTab === 'function') {
+      await switchTab('notebook');
+    } else if (typeof window.switchTab === 'function') {
+      await window.switchTab('notebook');
+    }
 
     // 2. Look up folder in window.dashboardNotebookFolders
     let folders = window.dashboardNotebookFolders || (typeof dashboardNotebookFolders !== 'undefined' ? dashboardNotebookFolders : []);
@@ -1151,68 +1162,34 @@
       }
     }
 
-    // Highlight the active folder pill in the folder bar
-    setTimeout(() => {
-      const bar = document.getElementById('dashboardFoldersBar');
-      if (bar) {
-        const pills = bar.querySelectorAll('div, button');
-        for (const pill of pills) {
-          if (pill.textContent.toLowerCase().includes(folderName)) {
-            pill.classList.remove('card-highlight-pulse');
-            const existingBeacon = pill.querySelector('.mentioned-beacon-tag');
-            if (existingBeacon) existingBeacon.remove();
-
-            const beacon = document.createElement('span');
-            beacon.className = 'mentioned-beacon-tag';
-            beacon.style.top = '-14px';
-            beacon.style.right = '4px';
-            beacon.innerHTML = '📁 Mentioned Folder';
-            pill.style.position = 'relative';
-            pill.appendChild(beacon);
-
-            void pill.offsetWidth;
-            pill.classList.add('card-highlight-pulse');
-            setTimeout(() => {
-              pill.classList.remove('card-highlight-pulse');
-              if (beacon.parentNode) beacon.remove();
-            }, 3600);
-            break;
-          }
+    // 3. Highlight the active folder pill after DOM settles
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const bar = document.getElementById('dashboardFoldersBar');
+    if (bar) {
+      const pills = bar.querySelectorAll('div, button');
+      for (const pill of pills) {
+        if (pill.textContent.toLowerCase().includes(folderName)) {
+          pill.style.position = 'relative';
+          applyMentionHighlight(pill, 'Mentioned Folder', { top: '-14px', right: '4px' });
+          break;
         }
       }
-    }, 400);
+    }
   }
 
-  function handleTaskTagClick(taskId) {
+  async function handleTaskTagClick(taskId) {
     if (!taskId) return;
     if (typeof switchTab === 'function') {
-      switchTab('tasks');
+      await switchTab('tasks');
     } else if (typeof window.switchTab === 'function') {
-      window.switchTab('tasks');
+      await window.switchTab('tasks');
     }
 
-    setTimeout(() => {
-      const card = document.getElementById(`task-card-${taskId}`) || document.querySelector(`[data-task-id="${taskId}"]`);
-      if (card) {
-        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        card.classList.remove('card-highlight-pulse');
-        const existingBeacon = card.querySelector('.mentioned-beacon-tag');
-        if (existingBeacon) existingBeacon.remove();
-
-        const beacon = document.createElement('span');
-        beacon.className = 'mentioned-beacon-tag';
-        beacon.innerHTML = '📌 Mentioned Task';
-        card.appendChild(beacon);
-
-        void card.offsetWidth; // Force reflow
-        card.classList.add('card-highlight-pulse');
-
-        setTimeout(() => {
-          card.classList.remove('card-highlight-pulse');
-          if (beacon.parentNode) beacon.remove();
-        }, 3600);
-      }
-    }, 350);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const card = document.getElementById(`task-card-${taskId}`) || document.querySelector(`[data-task-id="${taskId}"]`);
+    if (card) {
+      applyMentionHighlight(card, 'Mentioned Task');
+    }
   }
 
   // ─── Threaded Replies (Reply-to-Reply) Renderer & Inline Reply Handlers ────

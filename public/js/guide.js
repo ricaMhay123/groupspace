@@ -278,7 +278,7 @@
     } else {
       bodyHtml = visibleCategories.map(cat => {
         const actionBtnHtml = isDashboardContext && cat.dashboardAction
-          ? `<button type="button" class="ug-try-btn" onclick="window.jumpFromUserGuide('${cat.dashboardAction.tab}')">${escapeGuideHtml(cat.dashboardAction.label)} &rarr;</button>`
+          ? `<button type="button" class="ug-try-btn" onclick="window.jumpFromUserGuide('${cat.dashboardAction.tab}')">${escapeGuideHtml(cat.dashboardAction.label)}</button>`
           : '';
 
         const cardsHtml = cat.cards.map(card => `
