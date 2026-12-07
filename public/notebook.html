@@ -3021,17 +3021,17 @@
         <div class="nb-toolbar-group" data-ribbon-group="home">
           <div class="nb-ribbon-group-content">
             <div class="nb-ribbon-row">
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Paste (Ctrl+V)" onclick="handleClipboardPaste()">
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Paste (Ctrl+V)" onmousedown="event.preventDefault()" onclick="handleClipboardPaste()">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
                 <span>Paste</span>
               </button>
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Cut (Ctrl+X)" onclick="execFmt('cut')">
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Cut (Ctrl+X)" onmousedown="event.preventDefault()" onclick="handleClipboardCopy(true)">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
                 <span>Cut</span>
               </button>
             </div>
             <div class="nb-ribbon-row">
-              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Copy (Ctrl+C)" onclick="execFmt('copy')">
+              <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Copy (Ctrl+C)" onmousedown="event.preventDefault()" onclick="handleClipboardCopy(false)">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 <span>Copy</span>
               </button>
@@ -5111,17 +5111,26 @@ function setupEditorListeners() {
 
   document.addEventListener('keydown', e => {
     const isMod = e.ctrlKey || e.metaKey;
-    if (isMod && e.key.toLowerCase() === 's') {
+    const key = (e.key || '').toLowerCase();
+    const inTextInput = !!(e.target && e.target.closest && e.target.closest('input, textarea, #nbPageTitle'));
+
+    if (isMod && key === 's') {
       e.preventDefault();
       saveCurrentPage();
-    } else if (isMod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+    } else if (isMod && key === 'z' && !e.shiftKey) {
       if (document.activeElement && document.activeElement.id === 'nbPageTitle') return;
       e.preventDefault();
       performEditorUndo();
-    } else if (isMod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+    } else if (isMod && (key === 'y' || (key === 'z' && e.shiftKey))) {
       if (document.activeElement && document.activeElement.id === 'nbPageTitle') return;
       e.preventDefault();
       performEditorRedo();
+    } else if (isMod && !inTextInput && (key === 'c' || key === 'x')) {
+      const selInfo = getEditableTextSelectionRange();
+      if (!selInfo && activeSelectedShapeId) {
+        e.preventDefault();
+        handleClipboardCopy(key === 'x');
+      }
     }
     if (e.key === 'Escape') {
       const newPageModal = document.getElementById('nbNewPageModal');
@@ -5134,6 +5143,10 @@ function setupEditorListeners() {
       }
     }
   });
+
+  document.addEventListener('copy', e => handleNativeClipboardCopyEvent(e, false));
+  document.addEventListener('cut', e => handleNativeClipboardCopyEvent(e, true));
+  document.addEventListener('paste', e => handleNativeClipboardPasteEvent(e));
 }
 
 function updateWordCount() {
@@ -5151,31 +5164,630 @@ function updateWordCount() {
   if (el) el.textContent = w + ' word' + (w !== 1 ? 's' : '');
 }
 
-/* ── 2. TOOLBAR RICH TEXT FORMATTING & NUMERIC FONT SIZES ── */
+/* ── 2. TOOLBAR RICH TEXT & SHAPE CLIPBOARD ENGINE ── */
+const NB_CLIPBOARD_STORAGE_KEY = 'gs_nb_clipboard_v1';
+let gsNbClipboard = null;
+
+function setNbInAppClipboard(payload) {
+  gsNbClipboard = payload || null;
+  if (!payload) return;
+  try {
+    localStorage.setItem(NB_CLIPBOARD_STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) {
+    // Fallback gracefully if large embedded image exceeds localStorage quota
+  }
+}
+
+function getNbInAppClipboard() {
+  if (gsNbClipboard) return gsNbClipboard;
+  try {
+    const raw = localStorage.getItem(NB_CLIPBOARD_STORAGE_KEY);
+    if (raw) {
+      gsNbClipboard = JSON.parse(raw);
+      return gsNbClipboard;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function getEditableTextSelectionRange() {
+  const sel = window.getSelection();
+  const container = document.getElementById('nbCanvasContainer');
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !container) return null;
+  const range = sel.getRangeAt(0);
+  const anchorEl = sel.anchorNode ? (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode) : null;
+  if (!anchorEl || !container.contains(anchorEl)) return null;
+  const editableRoot = anchorEl.closest ? anchorEl.closest('.nb-canvas-editor, .textbox-editable') : null;
+  if (!editableRoot || editableRoot.getAttribute('contenteditable') === 'false') return null;
+  return { sel, range, editableRoot };
+}
+
+function normalizeFontTagStyles(rootEl) {
+  if (!rootEl) return;
+  rootEl.querySelectorAll('font').forEach(fontEl => {
+    const span = document.createElement('span');
+    if (fontEl.getAttribute('color')) span.style.color = fontEl.getAttribute('color');
+    if (fontEl.getAttribute('face')) span.style.fontFamily = fontEl.getAttribute('face');
+    if (fontEl.getAttribute('size')) {
+      const sizeMap = { '1': '10px', '2': '13px', '3': '16px', '4': '18px', '5': '24px', '6': '32px', '7': '48px' };
+      const px = sizeMap[fontEl.getAttribute('size')];
+      if (px) span.style.fontSize = px;
+    }
+    if (fontEl.getAttribute('style')) {
+      span.setAttribute('style', (fontEl.getAttribute('style') || '') + ';' + (span.getAttribute('style') || ''));
+    }
+    span.innerHTML = fontEl.innerHTML;
+    fontEl.parentNode.replaceChild(span, fontEl);
+  });
+}
+
+function serializeSelectionRichHtml() {
+  const selInfo = getEditableTextSelectionRange();
+  if (!selInfo) return null;
+  const { sel, range, editableRoot } = selInfo;
+  const holder = document.createElement('div');
+  holder.appendChild(range.cloneContents());
+  normalizeFontTagStyles(holder);
+
+  // Preserve inline ancestor formatting when copying a partial span inside a styled run
+  const ancestorNodes = [];
+  let cur = range.commonAncestorContainer;
+  if (cur && cur.nodeType === 3) cur = cur.parentNode;
+  while (cur && cur !== editableRoot && editableRoot.contains(cur)) {
+    const tag = (cur.tagName || '').toLowerCase();
+    if (['span', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'sub', 'sup', 'mark', 'font', 'a'].includes(tag)) {
+      ancestorNodes.push(cur);
+    }
+    cur = cur.parentNode;
+  }
+
+  let wrappedHtml = holder.innerHTML;
+  for (const anc of ancestorNodes) {
+    const clone = anc.cloneNode(false);
+    if (clone.tagName.toLowerCase() === 'font') {
+      const sp = document.createElement('span');
+      if (anc.getAttribute('color')) sp.style.color = anc.getAttribute('color');
+      if (anc.getAttribute('face')) sp.style.fontFamily = anc.getAttribute('face');
+      sp.innerHTML = wrappedHtml;
+      wrappedHtml = sp.outerHTML;
+    } else {
+      clone.innerHTML = wrappedHtml;
+      wrappedHtml = clone.outerHTML;
+    }
+  }
+
+  return {
+    kind: 'rich',
+    html: wrappedHtml,
+    text: sel.toString(),
+    ts: Date.now()
+  };
+}
+
+function encodeShapeClipboardHtml(shape) {
+  const json = JSON.stringify(shape);
+  const encoded = btoa(unescape(encodeURIComponent(json)));
+  const previewText = shape.text ? String(shape.text).replace(/<[^>]*>/g, ' ').trim() : ('[' + shape.type + ']');
+  return `<div data-gs-shape-b64="${encoded}" style="display:inline-block;">${previewText ? escapeHtml(previewText) : '&nbsp;'}</div>`;
+}
+
+function extractGsShapeFromHtml(htmlStr) {
+  if (!htmlStr || !htmlStr.includes('data-gs-shape-b64')) return null;
+  try {
+    const doc = new DOMParser().parseFromString(htmlStr, 'text/html');
+    const marker = doc.querySelector('[data-gs-shape-b64]');
+    if (!marker) return null;
+    const encoded = marker.getAttribute('data-gs-shape-b64');
+    if (!encoded) return null;
+    const json = decodeURIComponent(escape(atob(encoded)));
+    const parsed = JSON.parse(json);
+    return (parsed && parsed.type) ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function captureSelectedShapePayload() {
+  if (!activeSelectedShapeId) return null;
+  const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
+  if (!shape) return null;
+  const clone = JSON.parse(JSON.stringify(shape));
+  const plain = clone.text
+    ? String(clone.text).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() || `[GroupSpace ${clone.type}]`
+    : `[GroupSpace ${clone.type}]`;
+  return {
+    kind: 'shape',
+    shape: clone,
+    html: encodeShapeClipboardHtml(clone),
+    text: plain,
+    ts: Date.now()
+  };
+}
+
+function sanitizePastedRichHtml(rawHtml) {
+  if (!rawHtml || typeof rawHtml !== 'string') return '';
+  const cleanedRaw = rawHtml
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<\?xml[\s\S]*?\?>/gi, '');
+  const doc = new DOMParser().parseFromString(cleanedRaw, 'text/html');
+  if (!doc || !doc.body) return '';
+
+  const ALLOWED_TAGS = new Set([
+    'p', 'div', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'ul', 'ol', 'li', 'blockquote', 'pre', 'code',
+    'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'sub', 'sup', 'mark',
+    'span', 'font', 'a',
+    'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'
+  ]);
+  const BLOCKED_TAGS = new Set(['script', 'style', 'meta', 'link', 'title', 'iframe', 'object', 'embed', 'noscript', 'svg', 'head', 'form', 'input', 'button']);
+  const ALLOWED_STYLES = new Set([
+    'color', 'background', 'background-color', 'font-family', 'font-size',
+    'font-weight', 'font-style', 'text-decoration', 'text-decoration-line',
+    'text-align', 'line-height', 'letter-spacing', 'margin', 'margin-top',
+    'margin-bottom', 'padding', 'border', 'border-color', 'border-style',
+    'border-width', 'border-collapse', 'width', 'list-style-type', 'vertical-align'
+  ]);
+
+  function sanitizeNode(node) {
+    if (node.nodeType === 3) return document.createTextNode(node.nodeValue || '');
+    if (node.nodeType !== 1) return null;
+    const tag = node.tagName.toLowerCase();
+    if (BLOCKED_TAGS.has(tag) || tag.includes(':')) return null;
+
+    if (!ALLOWED_TAGS.has(tag)) {
+      const frag = document.createDocumentFragment();
+      Array.from(node.childNodes).forEach(ch => {
+        const cleanCh = sanitizeNode(ch);
+        if (cleanCh) frag.appendChild(cleanCh);
+      });
+      return frag;
+    }
+
+    let outEl;
+    if (tag === 'font') {
+      outEl = document.createElement('span');
+      if (node.getAttribute('color')) outEl.style.color = node.getAttribute('color');
+      if (node.getAttribute('face')) outEl.style.fontFamily = node.getAttribute('face');
+      const sz = node.getAttribute('size');
+      if (sz) {
+        const sizeMap = { '1': '10px', '2': '13px', '3': '16px', '4': '18px', '5': '24px', '6': '32px', '7': '48px' };
+        if (sizeMap[sz]) outEl.style.fontSize = sizeMap[sz];
+      }
+    } else {
+      outEl = document.createElement(tag);
+    }
+
+    if (tag === 'a') {
+      const href = node.getAttribute('href') || '';
+      if (/^(https?:|mailto:|#)/i.test(href.trim())) {
+        outEl.setAttribute('href', href.trim());
+        outEl.setAttribute('target', '_blank');
+        outEl.setAttribute('rel', 'noopener noreferrer');
+      }
+    }
+    if (tag === 'table') {
+      const cls = node.getAttribute('class') || '';
+      outEl.className = cls.includes('nb-table-resizer') ? cls : 'nb-table-resizer table-preset-default-grid';
+      outEl.setAttribute('border', node.getAttribute('border') || '1');
+    }
+    if (tag === 'th' || tag === 'td') {
+      outEl.setAttribute('contenteditable', 'true');
+      const cs = node.getAttribute('colspan');
+      const rs = node.getAttribute('rowspan');
+      if (cs && /^\d+$/.test(cs)) outEl.setAttribute('colspan', cs);
+      if (rs && /^\d+$/.test(rs)) outEl.setAttribute('rowspan', rs);
+    }
+
+    const rawStyle = node.getAttribute('style');
+    if (rawStyle) {
+      const kept = [];
+      rawStyle.split(';').forEach(decl => {
+        const idx = decl.indexOf(':');
+        if (idx === -1) return;
+        const prop = decl.slice(0, idx).trim().toLowerCase();
+        const val = decl.slice(idx + 1).trim();
+        if (!ALLOWED_STYLES.has(prop) || !val) return;
+        if (/url\(|expression\(|javascript:/i.test(val)) return;
+        // Drop plain white body/wrapper backgrounds on blocks pasted from light webpages
+        if ((prop === 'background-color' || prop === 'background') && tag !== 'td' && tag !== 'th') {
+          const normBg = val.replace(/\s+/g, '').toLowerCase();
+          if (normBg === '#fff' || normBg === '#ffffff' || normBg === 'white' || normBg === 'rgb(255,255,255)' || normBg === 'transparent' || normBg === 'rgba(0,0,0,0)') {
+            return;
+          }
+        }
+        kept.push(`${prop}: ${val}`);
+      });
+      if (kept.length) {
+        const existing = outEl.getAttribute('style');
+        outEl.setAttribute('style', existing ? `${existing}; ${kept.join('; ')}` : kept.join('; '));
+      }
+    }
+
+    Array.from(node.childNodes).forEach(ch => {
+      const cleanCh = sanitizeNode(ch);
+      if (cleanCh) outEl.appendChild(cleanCh);
+    });
+    return outEl;
+  }
+
+  const outWrap = document.createElement('div');
+  Array.from(doc.body.childNodes).forEach(ch => {
+    const cleanCh = sanitizeNode(ch);
+    if (cleanCh) outWrap.appendChild(cleanCh);
+  });
+  return outWrap.innerHTML;
+}
+
+function pasteShapeFromClipboard(shapeTemplate) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return false;
+  if (!shapeTemplate || !shapeTemplate.type) return false;
+
+  const clone = JSON.parse(JSON.stringify(shapeTemplate));
+  const prefix = clone.type === 'textbox' ? 'textbox'
+    : (clone.type === 'picture' ? 'pic'
+      : (isLineType(clone.type) ? 'conn' : 'shape'));
+  clone.id = prefix + '_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+
+  const canvas = document.getElementById('nbCanvas');
+  const canvasW = canvas ? canvas.offsetWidth : 800;
+
+  if (isLineType(clone.type)) {
+    ensureConnectorProps(clone);
+    clone.startConn = null;
+    clone.endConn = null;
+    clone.x1 = Math.min(canvasW - 20, Math.round((Number(clone.x1) || 60) + 24));
+    clone.y1 = Math.round((Number(clone.y1) || 60) + 24);
+    clone.x2 = Math.min(canvasW - 10, Math.round((Number(clone.x2) || 220) + 24));
+    clone.y2 = Math.round((Number(clone.y2) || 60) + 24);
+    if (clone.x != null) clone.x = Math.round(Number(clone.x) + 24);
+    if (clone.y != null) clone.y = Math.round(Number(clone.y) + 24);
+  } else {
+    const w = Number(clone.w) || 160;
+    clone.x = Math.max(12, Math.min(Math.max(12, canvasW - w - 12), Math.round((Number(clone.x) || 40) + 24)));
+    clone.y = Math.max(12, Math.round((Number(clone.y) || 40) + 24));
+  }
+
+  currentShapes.push(clone);
+  renderAllShapes();
+  selectShapeById(clone.id);
+  scheduleAutoSave();
+
+  // Keep consecutive pastes cascading smoothly
+  setNbInAppClipboard({
+    kind: 'shape',
+    shape: JSON.parse(JSON.stringify(clone)),
+    html: encodeShapeClipboardHtml(clone),
+    text: getNbInAppClipboard()?.text || `[GroupSpace ${clone.type}]`,
+    ts: Date.now()
+  });
+  showToast('Pasted shape with formatting', 'success');
+  return true;
+}
+
+function insertRichHtmlAtSelection(cleanHtml) {
+  if (!cleanHtml) return false;
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return false;
+
+  if (typeof restoreFloatingSelectionRange === 'function') {
+    restoreFloatingSelectionRange();
+  }
+  const targetRoot = getActiveSelectionEditableRoot() || document.getElementById('nbPageContent');
+  if (!targetRoot || targetRoot.getAttribute('contenteditable') === 'false') return false;
+
+  if (document.activeElement !== targetRoot && !targetRoot.contains(document.activeElement)) {
+    targetRoot.focus();
+  }
+
+  let inserted = false;
+  try {
+    inserted = document.execCommand('insertHTML', false, cleanHtml);
+  } catch (_) {}
+
+  if (!inserted) {
+    const sel = window.getSelection();
+    if (sel) {
+      let range;
+      if (sel.rangeCount > 0 && targetRoot.contains(sel.anchorNode)) {
+        range = sel.getRangeAt(0);
+      } else {
+        range = document.createRange();
+        range.selectNodeContents(targetRoot);
+        range.collapse(false);
+      }
+      range.deleteContents();
+      const tmp = document.createElement('div');
+      tmp.innerHTML = cleanHtml;
+      const frag = document.createDocumentFragment();
+      let lastNode = null;
+      while (tmp.firstChild) {
+        lastNode = tmp.firstChild;
+        frag.appendChild(lastNode);
+      }
+      range.insertNode(frag);
+      if (lastNode) {
+        range.setStartAfter(lastNode);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    }
+  }
+
+  if (typeof initAllTableWrappers === 'function') initAllTableWrappers();
+  syncEditableShapeTextAfterFormat(targetRoot);
+  syncFormattingToolbarStates();
+  updateWordCount();
+  scheduleAutoSave();
+  return true;
+}
+
+async function writeClipboardPayloadToOS(payload) {
+  if (!payload) return;
+  try {
+    if (navigator.clipboard && window.ClipboardItem && navigator.clipboard.write) {
+      const items = {
+        'text/plain': new Blob([payload.text || ' '], { type: 'text/plain' })
+      };
+      if (payload.html) {
+        items['text/html'] = new Blob([payload.html], { type: 'text/html' });
+      }
+      await navigator.clipboard.write([new ClipboardItem(items)]);
+      return true;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText && payload.text) {
+      await navigator.clipboard.writeText(payload.text);
+      return true;
+    }
+  } catch (err) {
+    console.warn('[Clipboard] OS write fallback:', err);
+  }
+  return false;
+}
+
+async function handleClipboardCopy(isCut = false) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (isCut && currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  const selInfo = getEditableTextSelectionRange();
+  if (selInfo) {
+    const payload = serializeSelectionRichHtml();
+    if (!payload) return;
+    setNbInAppClipboard(payload);
+    await writeClipboardPayloadToOS(payload);
+
+    if (isCut) {
+      selInfo.range.deleteContents();
+      syncEditableShapeTextAfterFormat(selInfo.editableRoot);
+      syncFormattingToolbarStates();
+      updateWordCount();
+      scheduleAutoSave();
+      showToast('Cut formatted text', 'info');
+    } else {
+      showToast('Copied text with formatting', 'success');
+    }
+    return;
+  }
+
+  const shapePayload = captureSelectedShapePayload();
+  if (shapePayload) {
+    setNbInAppClipboard(shapePayload);
+    await writeClipboardPayloadToOS(shapePayload);
+    if (isCut) {
+      deleteActiveSelectedShape();
+      showToast('Cut shape', 'info');
+    } else {
+      showToast('Copied shape & formatting', 'success');
+    }
+    return;
+  }
+
+  showToast('Select text or a shape first to copy', 'info');
+}
+
+function handleNativeClipboardCopyEvent(e, isCut) {
+  if (e.target && e.target.closest && e.target.closest('input, textarea, #nbPageTitle')) return;
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (isCut && currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  const selInfo = getEditableTextSelectionRange();
+  if (selInfo) {
+    const payload = serializeSelectionRichHtml();
+    if (!payload) return;
+    setNbInAppClipboard(payload);
+    if (e.clipboardData) {
+      e.clipboardData.setData('text/html', payload.html);
+      e.clipboardData.setData('text/plain', payload.text);
+      e.preventDefault();
+      if (isCut) {
+        selInfo.range.deleteContents();
+        syncEditableShapeTextAfterFormat(selInfo.editableRoot);
+        syncFormattingToolbarStates();
+        updateWordCount();
+        scheduleAutoSave();
+      }
+    }
+    return;
+  }
+
+  const shapePayload = captureSelectedShapePayload();
+  if (shapePayload) {
+    setNbInAppClipboard(shapePayload);
+    if (e.clipboardData) {
+      e.clipboardData.setData('text/html', shapePayload.html);
+      e.clipboardData.setData('text/plain', shapePayload.text);
+      e.preventDefault();
+    }
+    if (isCut) {
+      deleteActiveSelectedShape();
+      showToast('Cut shape', 'info');
+    } else {
+      showToast('Copied shape & formatting', 'success');
+    }
+  }
+}
+
+function handleNativeClipboardPasteEvent(e) {
+  if (e.target && e.target.closest && e.target.closest('input, textarea, #nbPageTitle')) return;
+  const inCanvas = !!(e.target && e.target.closest && e.target.closest('#nbCanvasContainer'));
+  if (!inCanvas && !activeSelectedShapeId && document.activeElement !== document.body) return;
+
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  const cd = e.clipboardData;
+  if (!cd) return;
+
+  // 1. Pasted image blob (screenshots / copied images)
+  if (cd.items) {
+    for (const item of Array.from(cd.items)) {
+      if (item.kind === 'file' && /^image\//.test(item.type)) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          insertPictureFromFileOrBlob(file, 'Clipboard Image');
+          return;
+        }
+      }
+    }
+  }
+
+  const html = cd.getData('text/html');
+  const plain = cd.getData('text/plain');
+  const inApp = getNbInAppClipboard();
+
+  // 2. Copied GroupSpace Shape / Textbox / Connector / Picture
+  const htmlShape = extractGsShapeFromHtml(html);
+  if (htmlShape) {
+    e.preventDefault();
+    pasteShapeFromClipboard(htmlShape);
+    return;
+  }
+  if (inApp && inApp.kind === 'shape' && (!plain || plain === inApp.text)) {
+    e.preventDefault();
+    pasteShapeFromClipboard(inApp.shape);
+    return;
+  }
+
+  // 3. Rich HTML formatting
+  if (html) {
+    const clean = sanitizePastedRichHtml(html);
+    if (clean) {
+      e.preventDefault();
+      insertRichHtmlAtSelection(clean);
+      return;
+    }
+  }
+
+  // 4. Matching internal rich payload fallback
+  if (inApp && inApp.kind === 'rich' && inApp.html && (!plain || plain === inApp.text)) {
+    e.preventDefault();
+    insertRichHtmlAtSelection(inApp.html);
+    return;
+  }
+
+  // 5. Plain text paste: schedule save & sync shape text right after browser inserts
+  setTimeout(() => {
+    const root = getActiveSelectionEditableRoot();
+    syncEditableShapeTextAfterFormat(root);
+    updateWordCount();
+    scheduleAutoSave();
+  }, 15);
+}
+
 async function handleClipboardPaste() {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
-  const editor = document.getElementById('nbPageContent');
-  if (editor) editor.focus();
+
+  const inApp = getNbInAppClipboard();
+
   try {
-    if (navigator.clipboard && navigator.clipboard.readText) {
-      const text = await navigator.clipboard.readText();
-      if (text) {
-        document.execCommand('insertText', false, text);
-        updateWordCount();
-        scheduleAutoSave();
+    if (navigator.clipboard && navigator.clipboard.read) {
+      const items = await navigator.clipboard.read();
+      let osHtml = '';
+      let osPlain = '';
+
+      for (const item of items) {
+        const imgType = item.types.find(t => /^image\//.test(t));
+        if (imgType) {
+          const blob = await item.getType(imgType);
+          insertPictureFromFileOrBlob(blob, 'Clipboard Image');
+          return;
+        }
+        if (item.types.includes('text/html')) {
+          osHtml = await (await item.getType('text/html')).text();
+        }
+        if (item.types.includes('text/plain')) {
+          osPlain = await (await item.getType('text/plain')).text();
+        }
+      }
+
+      const htmlShape = extractGsShapeFromHtml(osHtml);
+      if (htmlShape) {
+        pasteShapeFromClipboard(htmlShape);
+        return;
+      }
+      if (inApp && inApp.kind === 'shape' && (!osPlain || osPlain === inApp.text)) {
+        pasteShapeFromClipboard(inApp.shape);
+        return;
+      }
+      if (osHtml) {
+        const clean = sanitizePastedRichHtml(osHtml);
+        if (clean) {
+          insertRichHtmlAtSelection(clean);
+          showToast('Pasted with formatting', 'success');
+          return;
+        }
+      }
+      if (inApp && inApp.kind === 'rich' && inApp.html && osPlain === inApp.text) {
+        insertRichHtmlAtSelection(inApp.html);
+        showToast('Pasted with formatting', 'success');
+        return;
+      }
+      if (osPlain) {
+        insertRichHtmlAtSelection(escapeHtml(osPlain).replace(/\r?\n/g, '<br>'));
         showToast('Pasted from clipboard', 'info');
         return;
       }
     }
   } catch (err) {
-    console.warn('[Clipboard] readText failed, fallback to paste command:', err);
+    console.warn('[Clipboard] read() fallback:', err);
   }
+
   try {
-    document.execCommand('paste');
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      const text = await navigator.clipboard.readText();
+      if (inApp && inApp.kind === 'shape' && (!text || text === inApp.text)) {
+        pasteShapeFromClipboard(inApp.shape);
+        return;
+      }
+      if (inApp && inApp.kind === 'rich' && inApp.html && text === inApp.text) {
+        insertRichHtmlAtSelection(inApp.html);
+        showToast('Pasted with formatting', 'success');
+        return;
+      }
+      if (text) {
+        insertRichHtmlAtSelection(escapeHtml(text).replace(/\r?\n/g, '<br>'));
+        showToast('Pasted from clipboard', 'info');
+        return;
+      }
+    }
   } catch (err) {
-    showToast('Press Ctrl+V to paste', 'info');
+    console.warn('[Clipboard] readText fallback:', err);
   }
+
+  if (inApp && inApp.kind === 'shape') {
+    pasteShapeFromClipboard(inApp.shape);
+    return;
+  }
+  if (inApp && inApp.kind === 'rich' && inApp.html) {
+    insertRichHtmlAtSelection(inApp.html);
+    showToast('Pasted with formatting', 'success');
+    return;
+  }
+
+  showToast('Use Ctrl+V to paste', 'info');
 }
 
 let formatPainterStyles = null;
@@ -6838,15 +7450,10 @@ function insertCoverPage() {
   nbInsertHtml('<div class="nb-cover-page" style="text-align:center;padding:96px 24px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:24px;"><h1 style="font-size:40px;margin:0 0 12px;">Document Title</h1><h3 style="font-weight:400;color:#64748b;margin:0 0 48px;">Subtitle</h3><p>Author &middot; ' + new Date().toLocaleDateString() + '</p></div><div class="nb-page-break" contenteditable="false" style="page-break-after:always;border-top:2px dashed #94a3b8;margin:18px 0;"></div><p><br></p>');
 }
 
-function handleInsertPicture(event) {
+function insertPictureFromFileOrBlob(fileOrBlob, altLabel = 'Picture') {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
-  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) {
-    event.target.value = '';
-    return;
-  }
-  const file = event.target.files && event.target.files[0];
-  event.target.value = '';
-  if (!file || !/^image\//.test(file.type)) return;
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+  if (!fileOrBlob || !/^image\//.test(fileOrBlob.type)) return;
 
   const reader = new FileReader();
   reader.onload = () => {
@@ -6869,7 +7476,7 @@ function handleInsertPicture(event) {
         id,
         type: 'picture',
         src: dataUrl,
-        alt: String(file.name || 'Picture').replace(/[<>"]/g, ''),
+        alt: String(altLabel || 'Picture').replace(/[<>"]/g, ''),
         x,
         y,
         w,
@@ -6897,7 +7504,19 @@ function handleInsertPicture(event) {
     };
     probe.src = dataUrl;
   };
-  reader.readAsDataURL(file);
+  reader.readAsDataURL(fileOrBlob);
+}
+
+function handleInsertPicture(event) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) {
+    event.target.value = '';
+    return;
+  }
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if (!file || !/^image\//.test(file.type)) return;
+  insertPictureFromFileOrBlob(file, file.name || 'Picture');
 }
 
 function markHeadingLevel(level) {
