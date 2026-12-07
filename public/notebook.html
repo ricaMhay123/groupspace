@@ -3217,6 +3217,10 @@
                 <option value="'Courier New', monospace">Courier New</option>
               </select>
               <select id="nbFontSize" class="nb-edit-ctrl" onmousedown="captureFloatingSelectionRange()" onchange="applyFontSize(this.value)" title="Font Size" style="width:66px;">
+                <option value="8px">8px</option>
+                <option value="9px">9px</option>
+                <option value="10px">10px</option>
+                <option value="11px">11px</option>
                 <option value="12px">12px</option>
                 <option value="14px">14px</option>
                 <option value="16px" selected>16px</option>
@@ -3925,6 +3929,10 @@
             <option value="'Courier New', monospace">Courier New</option>
           </select>
           <select id="nbMiniFontSize" class="nb-mini-fmt-select" title="Font Size" aria-label="Selected text font size" style="width:54px;" onmousedown="captureFloatingSelectionRange()" onchange="applyFloatingFontSize(this.value)">
+            <option value="8px">8</option>
+            <option value="9px">9</option>
+            <option value="10px">10</option>
+            <option value="11px">11</option>
             <option value="12px">12</option>
             <option value="14px" selected>14</option>
             <option value="16px">16</option>
@@ -6111,7 +6119,7 @@ function selectStyleCard(styleVal, cardEl) {
   }
 }
 
-const NB_FONT_SIZES = ['12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px', '36px'];
+const NB_FONT_SIZES = ['8px', '9px', '10px', '11px', '12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px', '36px'];
 function getCurrentSelectionFontSizePx() {
   const sel = window.getSelection();
   const container = document.getElementById('nbCanvasContainer');
