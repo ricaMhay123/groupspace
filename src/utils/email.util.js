@@ -197,13 +197,20 @@ const sendOtpEmail = async (param1, param2) => {
   } else { toEmail = param1; otp = param2; type = 'SIGNUP'; }
 
   const isReset = type === 'RESET_PASSWORD';
-  const subject = isReset ? 'Your GroupSpace Password Reset Code' : 'Your GroupSpace Verification Code';
-  const heading = isReset ? 'Reset Your Password' : 'Verify Your Email';
+  const isUsernameChange = type === 'CHANGE_USERNAME';
+  const subject = isReset
+    ? 'Your GroupSpace Password Reset Code'
+    : (isUsernameChange ? 'Your GroupSpace Username Change Code' : 'Your GroupSpace Verification Code');
+  const heading = isReset
+    ? 'Reset Your Password'
+    : (isUsernameChange ? 'Verify Username Change' : 'Verify Your Email');
   const description = isReset
     ? 'Use the 6-digit code below to reset your GroupSpace password.'
-    : 'Use the 6-digit code below to complete your GroupSpace registration.';
+    : (isUsernameChange
+      ? 'Use the 6-digit code below to confirm changing your GroupSpace username.'
+      : 'Use the 6-digit code below to complete your GroupSpace registration.');
 
-  console.log(`🔑 [${isReset ? 'Reset OTP' : 'Signup OTP'} for ${toEmail}]: ${otp}`);
+  console.log(`🔑 [${isReset ? 'Reset OTP' : (isUsernameChange ? 'Username Change OTP' : 'Signup OTP')} for ${toEmail}]: ${otp}`);
   return sendEmail({ to: toEmail, subject, html: buildOtpHtml({ subject, heading, description, otp }) });
 };
 

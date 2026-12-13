@@ -1099,8 +1099,16 @@
       </div>
 
       <div class="form-group">
-        <label>Display Name *</label>
-        <input type="text" id="profileDisplayNameInput" class="form-control" placeholder="Enter your full name" required oninput="updateProfileAvatarPreviewInitials(this.value)">
+        <label for="profileDisplayNameInput">Username *</label>
+        <input type="text" id="profileDisplayNameInput" class="form-control" placeholder="Enter your username" required oninput="updateProfileAvatarPreviewInitials(this.value); handleProfileUsernameInput(this.value)">
+        <div id="profileUsernameStatus" style="font-size:11.5px; margin-top:4px; display:none;"></div>
+        <div id="profileUsernameOtpBox" style="display:none; margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--muted, #f8fafc);">
+          <div style="font-size:11.5px; color:var(--gray); margin-bottom:8px;">Username change requires a 6-digit verification code sent to your registered Gmail.</div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="text" id="profileUsernameOtpInput" class="form-control" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit code" autocomplete="one-time-code" style="flex:1; letter-spacing:2px; font-weight:700;">
+            <button type="button" id="sendUsernameCodeBtn" class="btn-outline" onclick="requestUsernameChangeCode()" style="white-space:nowrap; font-size:12px; padding:6px 12px;">Send Code</button>
+          </div>
+        </div>
       </div>
 
       <div class="form-group">

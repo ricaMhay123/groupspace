@@ -373,24 +373,52 @@ async function getUserProfile(userId) {
   };
 }
 
-async function updateUserProfile(userId, { username, fullName, avatarColor, statusMessage, avatarUrl }) {
+async function updateUserProfile(userId, { username, fullName, avatarColor, statusMessage, avatarUrl, verificationCode, otpCode }) {
   const rawName = (username || fullName || '').trim();
   if (!rawName) {
-    throw new Error('Username / display name cannot be blank.');
+    throw new Error('Username cannot be blank.');
   }
   const cleanName = sanitizeText(rawName);
 
-  // If changing username/name, ensure it is unique among all other users
-  const [existingUser] = await sql`
-    SELECT id FROM users 
-    WHERE (LOWER(username) = ${cleanName.toLowerCase()} OR LOWER(full_name) = ${cleanName.toLowerCase()})
-      AND id != ${userId}
-    LIMIT 1
+  const [currentUser] = await sql`
+    SELECT id, username, full_name, email
+    FROM users
+    WHERE id = ${userId}
   `;
-  if (existingUser) {
-    const err = new Error('This username is already taken by another user.');
-    err.field = 'username';
-    throw err;
+  if (!currentUser) {
+    throw new Error('User account not found.');
+  }
+
+  const existingUsername = (currentUser.username || currentUser.full_name || '').trim();
+  const isUsernameChanging = cleanName.toLowerCase() !== existingUsername.toLowerCase();
+
+  if (isUsernameChanging) {
+    if (!isValidUsername(cleanName)) {
+      const err = new Error('Username must be 3-30 characters with letters, numbers, underscores, hyphens, or periods (no spaces).');
+      err.field = 'username';
+      throw err;
+    }
+
+    // Ensure new username is unique among all other users
+    const [existingUser] = await sql`
+      SELECT id FROM users 
+      WHERE (LOWER(username) = ${cleanName.toLowerCase()} OR LOWER(full_name) = ${cleanName.toLowerCase()})
+        AND id != ${userId}
+      LIMIT 1
+    `;
+    if (existingUser) {
+      const err = new Error('This username is already taken by another user.');
+      err.field = 'username';
+      throw err;
+    }
+
+    const code = (verificationCode || otpCode || '').trim();
+    if (!code) {
+      const err = new Error('Please enter the 6-digit verification code sent to your Gmail to change your username.');
+      err.field = 'verificationCode';
+      throw err;
+    }
+    await verifyCode(currentUser.email, code, 'CHANGE_USERNAME');
   }
 
   const initials = getInitials(cleanName);
@@ -428,6 +456,10 @@ async function updateUserProfile(userId, { username, fullName, avatarColor, stat
     throw new Error('User account not found.');
   }
 
+  if (isUsernameChanging) {
+    await sql`DELETE FROM email_verifications WHERE email = ${currentUser.email.toLowerCase()} AND type = 'CHANGE_USERNAME'`;
+  }
+
   const displayName = updated.username || updated.full_name;
   return {
     id: Number(updated.id),
@@ -440,6 +472,110 @@ async function updateUserProfile(userId, { username, fullName, avatarColor, stat
     statusMessage: updated.status_message || '',
     avatarUrl: updated.avatar_url || '',
     createdAt: updated.created_at
+  };
+}
+
+/**
+ * Sends a 6-digit verification code to the user's registered Gmail
+ * before allowing a username change.
+ */
+async function requestUsernameChangeCode(userId, newUsername) {
+  const [user] = await sql`
+    SELECT id, username, full_name, email
+    FROM users
+    WHERE id = ${userId}
+  `;
+  if (!user) {
+    throw new Error('User account not found.');
+  }
+
+  const cleanUsername = sanitizeText((newUsername || '').trim());
+  if (!cleanUsername || !isValidUsername(cleanUsername)) {
+    const err = new Error('Username must be 3-30 characters with letters, numbers, underscores, hyphens, or periods (no spaces).');
+    err.field = 'username';
+    throw err;
+  }
+
+  const currentName = (user.username || user.full_name || '').trim();
+  if (cleanUsername.toLowerCase() === currentName.toLowerCase()) {
+    throw new Error('Enter a different username before requesting a verification code.');
+  }
+
+  const [existing] = await sql`
+    SELECT id FROM users
+    WHERE (LOWER(username) = ${cleanUsername.toLowerCase()} OR LOWER(full_name) = ${cleanUsername.toLowerCase()})
+      AND id != ${userId}
+    LIMIT 1
+  `;
+  if (existing) {
+    const err = new Error('This username is already taken by another user.');
+    err.field = 'username';
+    throw err;
+  }
+
+  const res = await requestVerificationCode(user.email, 'CHANGE_USERNAME');
+  return {
+    success: true,
+    message: `Verification code sent to ${user.email}`,
+    email: user.email,
+    emailError: res.emailError || null
+  };
+}
+
+/**
+ * Checks whether an email (@gmail.com) or username belongs to an existing account
+ * before unlocking the password field on Login.
+ */
+async function checkAccountExists(identifier) {
+  const GMAIL_RE = /^[a-zA-Z0-9._%+\-]+@gmail\.com$/i;
+  const clean = (identifier || '').trim();
+
+  if (!clean) {
+    return { exists: false, status: 'empty', message: '' };
+  }
+
+  if (clean.includes('@')) {
+    if (!GMAIL_RE.test(clean)) {
+      return {
+        exists: false,
+        status: 'invalid',
+        message: 'Only @gmail.com email addresses are accepted.'
+      };
+    }
+    const [existing] = await sql`
+      SELECT id FROM users WHERE LOWER(email) = ${clean.toLowerCase()} LIMIT 1
+    `;
+    if (existing) {
+      return { exists: true, status: 'found', message: 'Account found.' };
+    }
+    return {
+      exists: false,
+      status: 'not_found',
+      message: 'No account found with this username or Gmail.'
+    };
+  }
+
+  if (!isValidUsername(clean)) {
+    return {
+      exists: false,
+      status: 'invalid',
+      message: 'Enter a valid @gmail.com address or username (3-30 chars, no spaces).'
+    };
+  }
+
+  const [existing] = await sql`
+    SELECT id FROM users
+    WHERE LOWER(username) = ${clean.toLowerCase()}
+       OR LOWER(full_name) = ${clean.toLowerCase()}
+    LIMIT 1
+  `;
+  if (existing) {
+    return { exists: true, status: 'found', message: 'Account found.' };
+  }
+  return {
+    exists: false,
+    status: 'not_found',
+    message: 'No account found with this username or Gmail.'
   };
 }
 
@@ -574,5 +710,7 @@ module.exports = {
   updateStatus,
   checkUsernameAvailability,
   checkEmailAvailability,
+  checkAccountExists,
+  requestUsernameChangeCode,
   deleteAccount
 };

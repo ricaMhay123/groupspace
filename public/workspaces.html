@@ -164,8 +164,16 @@
       </div>
 
       <div class="form-group">
-        <label>Display Name *</label>
-        <input type="text" id="profileDisplayNameInput" class="form-control" placeholder="Enter your full name" required oninput="updateProfileAvatarPreviewInitials(this.value)">
+        <label for="profileDisplayNameInput">Username *</label>
+        <input type="text" id="profileDisplayNameInput" class="form-control" placeholder="Enter your username" required oninput="updateProfileAvatarPreviewInitials(this.value); handleProfileUsernameInput(this.value)">
+        <div id="profileUsernameStatus" style="font-size:11.5px; margin-top:4px; display:none;"></div>
+        <div id="profileUsernameOtpBox" style="display:none; margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--muted, #f8fafc);">
+          <div style="font-size:11.5px; color:var(--gray); margin-bottom:8px;">Username change requires a 6-digit verification code sent to your registered Gmail.</div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="text" id="profileUsernameOtpInput" class="form-control" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit code" autocomplete="one-time-code" style="flex:1; letter-spacing:2px; font-weight:700;">
+            <button type="button" id="sendUsernameCodeBtn" class="btn-outline" onclick="requestUsernameChangeCode()" style="white-space:nowrap; font-size:12px; padding:6px 12px;">Send Code</button>
+          </div>
+        </div>
       </div>
 
       <div class="form-group">
@@ -307,14 +315,141 @@
     showToast('Profile photo removed. Initials restored.', 'info');
   }
 
+  let originalProfileUsername = '';
+  let profileUsernameCheckTimer = null;
+  let profileUsernameCheckSeq = 0;
+  let profileUsernameResendTimer = null;
+
+  function setProfileUsernameStatus(type, msg) {
+    const el = document.getElementById('profileUsernameStatus');
+    if (!el) return;
+    if (type === 'hidden') {
+      el.style.display = 'none';
+      el.textContent = '';
+      return;
+    }
+    el.style.display = 'block';
+    if (type === 'checking') {
+      el.style.color = 'var(--gray, #64748b)';
+      el.textContent = 'Checking username availability...';
+    } else if (type === 'available') {
+      el.style.color = '#15803d';
+      el.style.fontWeight = '600';
+      el.textContent = '✓ ' + (msg || 'Username is available');
+    } else {
+      el.style.color = '#dc2626';
+      el.style.fontWeight = '600';
+      el.textContent = '✕ ' + (msg || 'Invalid or taken username');
+    }
+  }
+
+  function handleProfileUsernameInput(val) {
+    const clean = (val || '').trim();
+    const otpBox = document.getElementById('profileUsernameOtpBox');
+    clearTimeout(profileUsernameCheckTimer);
+    const mySeq = ++profileUsernameCheckSeq;
+
+    if (!clean || clean.toLowerCase() === (originalProfileUsername || '').toLowerCase()) {
+      setProfileUsernameStatus('hidden');
+      if (otpBox) otpBox.style.display = 'none';
+      return;
+    }
+    if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(clean)) {
+      setProfileUsernameStatus('error', 'Username must be 3-30 chars (letters, numbers, _, -, . and no spaces).');
+      if (otpBox) otpBox.style.display = 'none';
+      return;
+    }
+
+    setProfileUsernameStatus('checking');
+    if (otpBox) otpBox.style.display = 'none';
+    profileUsernameCheckTimer = setTimeout(async () => {
+      try {
+        const res = await apiFetch('/api/auth/check-username?username=' + encodeURIComponent(clean));
+        if (mySeq !== profileUsernameCheckSeq) return;
+        if (res && res.available) {
+          setProfileUsernameStatus('available', res.message || 'Username is available.');
+          if (otpBox) otpBox.style.display = 'block';
+        } else {
+          setProfileUsernameStatus('error', (res && res.message) || 'This username is already taken.');
+          if (otpBox) otpBox.style.display = 'none';
+        }
+      } catch (err) {
+        if (mySeq !== profileUsernameCheckSeq) return;
+        setProfileUsernameStatus('error', err.message || 'Could not check username.');
+        if (otpBox) otpBox.style.display = 'none';
+      }
+    }, 320);
+  }
+
+  async function requestUsernameChangeCode() {
+    const newUsername = document.getElementById('profileDisplayNameInput')?.value.trim();
+    const sendBtn = document.getElementById('sendUsernameCodeBtn');
+    const otpInput = document.getElementById('profileUsernameOtpInput');
+    if (!newUsername || !/^[a-zA-Z0-9_.-]{3,30}$/.test(newUsername)) {
+      showToast('Enter a valid new username first.', 'warning');
+      return;
+    }
+    try {
+      if (sendBtn) {
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Sending...';
+      }
+      const res = await apiFetch('/api/auth/username-change-code', {
+        method: 'POST',
+        body: JSON.stringify({ newUsername })
+      });
+      showToast((res && res.message) || 'Verification code sent to your Gmail.', 'success');
+      if (otpInput) otpInput.focus();
+
+      if (profileUsernameResendTimer) clearInterval(profileUsernameResendTimer);
+      let secs = 30;
+      if (sendBtn) sendBtn.textContent = `Resend (${secs}s)`;
+      profileUsernameResendTimer = setInterval(() => {
+        secs--;
+        if (secs <= 0) {
+          clearInterval(profileUsernameResendTimer);
+          profileUsernameResendTimer = null;
+          if (sendBtn) {
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'Send Code';
+          }
+        } else if (sendBtn) {
+          sendBtn.textContent = `Resend (${secs}s)`;
+        }
+      }, 1000);
+    } catch (err) {
+      showToast(err.message || 'Failed to send verification code.', 'error');
+      if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Send Code';
+      }
+    }
+  }
+
   function openUserProfileModal() {
     if (!currentProfileUser) return;
     const modal = document.getElementById('userProfileModal');
     if (!modal) return;
 
-    document.getElementById('profileDisplayNameInput').value = currentProfileUser.fullName || '';
+    originalProfileUsername = (currentProfileUser.username || currentProfileUser.fullName || '').trim();
+    document.getElementById('profileDisplayNameInput').value = originalProfileUsername;
     document.getElementById('profileStatusMessageInput').value = currentProfileUser.statusMessage || '';
     document.getElementById('profileEmailDisplay').textContent = currentProfileUser.email || '';
+
+    setProfileUsernameStatus('hidden');
+    const otpBox = document.getElementById('profileUsernameOtpBox');
+    const otpInput = document.getElementById('profileUsernameOtpInput');
+    if (otpBox) otpBox.style.display = 'none';
+    if (otpInput) otpInput.value = '';
+    if (profileUsernameResendTimer) {
+      clearInterval(profileUsernameResendTimer);
+      profileUsernameResendTimer = null;
+    }
+    const sendBtn = document.getElementById('sendUsernameCodeBtn');
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      sendBtn.textContent = 'Send Code';
+    }
 
     selectedAvatarColor = currentProfileUser.avatarColor || '#4f46e5';
     currentAvatarUrl = currentProfileUser.avatarUrl || '';
@@ -358,11 +493,26 @@
 
   async function handleSaveUserProfile(e) {
     e.preventDefault();
-    const fullName = document.getElementById('profileDisplayNameInput')?.value.trim();
+    const username = document.getElementById('profileDisplayNameInput')?.value.trim();
     const statusMessage = document.getElementById('profileStatusMessageInput')?.value.trim();
-    if (!fullName) {
-      showToast('Please enter your full name.', 'warning');
+    const verificationCode = document.getElementById('profileUsernameOtpInput')?.value.trim() || '';
+    if (!username) {
+      showToast('Please enter your username.', 'warning');
       return;
+    }
+
+    const isChangingUsername = username.toLowerCase() !== (originalProfileUsername || '').toLowerCase();
+    if (isChangingUsername) {
+      if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+        showToast('Username must be 3-30 chars (letters, numbers, _, -, . and no spaces).', 'warning');
+        return;
+      }
+      if (!verificationCode) {
+        const otpBox = document.getElementById('profileUsernameOtpBox');
+        if (otpBox) otpBox.style.display = 'block';
+        showToast('Please click "Send Code" and enter the 6-digit code sent to your Gmail.', 'warning');
+        return;
+      }
     }
 
     const saveBtn = document.getElementById('saveProfileBtn');
@@ -372,18 +522,25 @@
         saveBtn.textContent = 'Saving...';
       }
 
+      const payload = {
+        username,
+        fullName: username,
+        avatarColor: selectedAvatarColor,
+        statusMessage,
+        avatarUrl: currentAvatarUrl
+      };
+      if (isChangingUsername) {
+        payload.verificationCode = verificationCode;
+      }
+
       const res = await apiFetch('/api/auth/me', {
         method: 'PUT',
-        body: JSON.stringify({
-          fullName,
-          avatarColor: selectedAvatarColor,
-          statusMessage,
-          avatarUrl: currentAvatarUrl
-        })
+        body: JSON.stringify(payload)
       });
 
       if (res && res.data) {
         currentProfileUser = res.data;
+        originalProfileUsername = (res.data.username || res.data.fullName || '').trim();
         localStorage.setItem('groupspace_user', JSON.stringify(res.data));
         updateHeaderUserBadge(res.data);
       }

@@ -554,6 +554,7 @@
               autocomplete="username"
               autofocus
             >
+            <div id="loginIdentifierStatus" class="fs-7 mt-1 d-none"></div>
           </div>
 
           <!-- Password Field with Toggle -->
@@ -569,8 +570,9 @@
                 type="password"
                 id="password"
                 class="form-control-custom"
-                placeholder="••••••••"
+                placeholder="Enter valid Email or Username first"
                 required
+                disabled
                 autocomplete="current-password"
               >
               <button
@@ -599,7 +601,7 @@
           </div>
 
           <!-- Submit Button -->
-          <button type="submit" id="loginBtn" class="login-submit-btn">
+          <button type="submit" id="loginBtn" class="login-submit-btn" disabled>
             <span>Sign In</span>
           </button>
 

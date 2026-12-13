@@ -256,10 +256,129 @@ document.addEventListener('DOMContentLoaded', () => {
   if (loginForm) {
     const emailEl = document.getElementById('email');
     const passEl  = document.getElementById('password');
+    const statusEl = document.getElementById('loginIdentifierStatus');
+    const loginSubmitBtn = document.getElementById('loginBtn') || loginForm.querySelector('button[type="submit"]');
+    let loginAccountVerified = false;
+    let loginCheckTimer = null;
+    let loginCheckSeq = 0;
 
-    // Typing in EITHER field clears ALL errors and is-invalid from BOTH fields
-    if (emailEl) emailEl.addEventListener('input', clearAllLoginErrors);
-    if (passEl)  passEl.addEventListener('input',  clearAllLoginErrors);
+    function setPasswordGateUnlocked(unlocked) {
+      loginAccountVerified = !!unlocked;
+      if (passEl) {
+        passEl.disabled = !unlocked;
+        passEl.placeholder = unlocked ? '••••••••' : 'Enter valid Email or Username first';
+        if (!unlocked) {
+          passEl.value = '';
+          passEl.classList.remove('is-invalid');
+        }
+      }
+      if (loginSubmitBtn && !lockoutTimerInterval) {
+        loginSubmitBtn.disabled = !unlocked;
+      }
+    }
+
+    function setLoginIdentifierStatus(type, msg) {
+      if (!statusEl) return;
+      statusEl.className = 'fs-7 mt-1';
+      if (type === 'hidden') {
+        statusEl.classList.add('d-none');
+        statusEl.innerHTML = '';
+        return;
+      }
+      if (type === 'checking') {
+        statusEl.innerHTML = '<span style="color:var(--muted-foreground, #64748b);">Checking account...</span>';
+      } else if (type === 'found') {
+        statusEl.innerHTML = '<span style="color:#15803d; font-weight:600;">&#10003; ' + (msg || 'Account found') + '</span>';
+      } else {
+        statusEl.innerHTML = '<span style="color:#dc2626; font-weight:600;">&#10005; ' + (msg || 'No account found') + '</span>';
+      }
+    }
+
+    async function verifyLoginIdentifierNow() {
+      const val = emailEl ? emailEl.value.trim() : '';
+      const mySeq = ++loginCheckSeq;
+      clearTimeout(loginCheckTimer);
+
+      if (!val) {
+        setLoginIdentifierStatus('hidden');
+        if (emailEl) emailEl.classList.remove('is-invalid');
+        setPasswordGateUnlocked(false);
+        return false;
+      }
+
+      if (val.includes('@') && !/^[a-zA-Z0-9._%+\-]+@gmail\.com$/i.test(val)) {
+        setLoginIdentifierStatus('error', 'Only @gmail.com email addresses are accepted.');
+        if (emailEl) emailEl.classList.add('is-invalid');
+        setPasswordGateUnlocked(false);
+        return false;
+      }
+      if (!val.includes('@') && !/^[a-zA-Z0-9_.-]{3,30}$/.test(val)) {
+        setLoginIdentifierStatus('error', 'Enter a valid @gmail.com address or username (3-30 chars, no spaces).');
+        if (emailEl) emailEl.classList.add('is-invalid');
+        setPasswordGateUnlocked(false);
+        return false;
+      }
+
+      setLoginIdentifierStatus('checking');
+      setPasswordGateUnlocked(false);
+
+      try {
+        const res = await fetch(`${getApiBaseUrl()}/api/auth/check-account?identifier=${encodeURIComponent(val)}`);
+        const data = await res.json();
+        if (mySeq !== loginCheckSeq) return false;
+        if (data && data.exists) {
+          setLoginIdentifierStatus('found', data.message || 'Account found.');
+          if (emailEl) emailEl.classList.remove('is-invalid');
+          setPasswordGateUnlocked(true);
+          return true;
+        }
+        setLoginIdentifierStatus('error', (data && data.message) || 'No account found with this username or Gmail.');
+        if (emailEl) emailEl.classList.add('is-invalid');
+        setPasswordGateUnlocked(false);
+        return false;
+      } catch (_) {
+        if (mySeq !== loginCheckSeq) return false;
+        setLoginIdentifierStatus('error', 'Could not verify account right now. Please try again.');
+        setPasswordGateUnlocked(false);
+        return false;
+      }
+    }
+
+    if (emailEl) {
+      emailEl.addEventListener('input', () => {
+        clearAllLoginErrors();
+        loginCheckSeq++;
+        clearTimeout(loginCheckTimer);
+        const val = emailEl.value.trim();
+        setPasswordGateUnlocked(false);
+        if (!val) {
+          setLoginIdentifierStatus('hidden');
+          return;
+        }
+        if (val.includes('@') && !/^[a-zA-Z0-9._%+\-]+@gmail\.com$/i.test(val)) {
+          setLoginIdentifierStatus('error', 'Only @gmail.com email addresses are accepted.');
+          return;
+        }
+        setLoginIdentifierStatus('checking');
+        loginCheckTimer = setTimeout(verifyLoginIdentifierNow, 320);
+      });
+      emailEl.addEventListener('blur', verifyLoginIdentifierNow);
+      emailEl.addEventListener('change', verifyLoginIdentifierNow);
+    }
+
+    if (passEl) passEl.addEventListener('input', clearAllLoginErrors);
+
+    // Check prefilled / browser-autofilled credentials cleanly on load
+    if (emailEl && emailEl.value.trim()) {
+      verifyLoginIdentifierNow();
+    } else {
+      setPasswordGateUnlocked(false);
+      setTimeout(() => {
+        if (emailEl && emailEl.value.trim() && !loginAccountVerified) {
+          verifyLoginIdentifierNow();
+        }
+      }, 300);
+    }
 
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -268,13 +387,21 @@ document.addEventListener('DOMContentLoaded', () => {
       const alertBox = document.getElementById('loginAlert');
       const submitBtn = document.getElementById('loginBtn') || loginForm.querySelector('button[type="submit"]');
 
-      // Clear all previous errors
       clearAllLoginErrors();
       hideAlert(alertBox);
 
-      if (!email) {
-        showLoginError('Please enter your email or username.', 'email');
-        return;
+      if (!email) {
+        showLoginError('Please enter your email or username.', 'email');
+        if (emailEl) emailEl.focus();
+        return;
+      }
+
+      if (!loginAccountVerified) {
+        const ok = await verifyLoginIdentifierNow();
+        if (!ok) {
+          if (emailEl) emailEl.focus();
+          return;
+        }
       }
 
       if (submitBtn) {
@@ -300,6 +427,7 @@ document.addEventListener('DOMContentLoaded', () => {
           // Route to the correct field
           if (data.field === 'email') {
             showLoginError(data.message || 'No account found with this Gmail address.', 'email');
+            setPasswordGateUnlocked(false);
           } else if (data.field === 'password') {
             showLoginError(data.message || 'Incorrect password. Please try again.', 'password');
           } else {
@@ -307,8 +435,8 @@ document.addEventListener('DOMContentLoaded', () => {
             showAlert(alertBox, data.message || 'Login failed. Please try again.', 'error');
           }
           if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Login';
+            submitBtn.disabled = !loginAccountVerified;
+            submitBtn.textContent = 'Sign In';
           }
           return;
         }
@@ -331,8 +459,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const alertType = (typeof err.attemptsLeft === 'number') ? 'warning' : 'error';
         showAlert(alertBox, formatAuthError(err), alertType);
         if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = 'Login';
+          submitBtn.disabled = !loginAccountVerified;
+          submitBtn.textContent = 'Sign In';
         }
       }
     });

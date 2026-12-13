@@ -15,6 +15,8 @@ router.post('/reset-password', authController.resetPassword);
 router.post('/login', authController.login);
 router.get('/check-username', authController.checkUsername);
 router.get('/check-email', authController.checkEmail);
+router.get('/check-account', authController.checkAccount);
+router.post('/username-change-code', authMiddleware, authController.sendUsernameChangeCode);
 router.get('/me', authMiddleware, authController.getMe);
 router.put('/me', authMiddleware, authController.updateMe);
 router.post('/logout', authMiddleware, authController.logout);

@@ -267,15 +267,45 @@ async function heartbeat(req, res) {
   }
 }
 
+async function checkAccount(req, res) {
+  try {
+    const identifier = req.query.identifier || req.query.email || req.query.username || '';
+    const result = await authService.checkAccountExists(identifier);
+    return res.status(HTTP_STATUS.OK).json(result);
+  } catch (error) {
+    return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
+      exists: false,
+      status: 'error',
+      message: 'Could not check account. Please try again.'
+    });
+  }
+}
+
+async function sendUsernameChangeCode(req, res) {
+  try {
+    const newUsername = req.body.newUsername || req.body.username || '';
+    const result = await authService.requestUsernameChangeCode(req.user.id, newUsername);
+    return res.status(HTTP_STATUS.OK).json(result);
+  } catch (error) {
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
+      success: false,
+      message: error.message,
+      field: error.field || null
+    });
+  }
+}
+
 async function updateMe(req, res) {
   try {
-    const { username, fullName, avatarColor, statusMessage, avatarUrl } = req.body;
+    const { username, fullName, avatarColor, statusMessage, avatarUrl, verificationCode, otpCode } = req.body;
     const user = await authService.updateUserProfile(req.user.id, { 
       username: username || fullName,
       fullName: fullName || username, 
       avatarColor, 
       statusMessage, 
-      avatarUrl 
+      avatarUrl,
+      verificationCode,
+      otpCode
     });
     return res.status(HTTP_STATUS.OK).json({
       success: true,
@@ -285,7 +315,8 @@ async function updateMe(req, res) {
   } catch (error) {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({
       success: false,
-      message: error.message
+      message: error.message,
+      field: error.field || null
     });
   }
 }
@@ -302,6 +333,8 @@ module.exports = {
   logout,
   checkUsername,
   checkEmail,
+  checkAccount,
+  sendUsernameChangeCode,
   testEmail,
   debugEnv,
   deleteAccount,
