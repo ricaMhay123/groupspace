@@ -300,6 +300,7 @@ function renderNotebookRichTextToolbar(targetContainerId = 'notebookToolbarConta
             <option value="dashed_line">Broken/Dashed Line</option>
             <option value="arrow_line">Arrow Line</option>
             <option value="dashed_arrow_line">Dashed Arrow Line</option>
+            <option value="elbow_arrow_line">Elbow / L-Arrow (90°)</option>
           </optgroup>
         </select>
 
@@ -739,6 +740,8 @@ function insertEmbeddedNotebookShape(type, editorTargetId = null, toolbarId = 'n
     htmlSnippet = `<div contenteditable="false" data-shape-type="arrow_line" style="display:block; width:200px; height:28px; margin:6px 0;"><svg width="100%" height="28" viewBox="0 0 200 28"><defs><marker id="m_${uid}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="${stroke}"/></marker></defs><line x1="4" y1="14" x2="186" y2="14" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" marker-end="url(#m_${uid})"/></svg></div>`;
   } else if (type === 'dashed_arrow_line') {
     htmlSnippet = `<div contenteditable="false" data-shape-type="dashed_arrow_line" style="display:block; width:200px; height:28px; margin:6px 0;"><svg width="100%" height="28" viewBox="0 0 200 28"><defs><marker id="dm_${uid}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="${stroke}"/></marker></defs><line x1="4" y1="14" x2="186" y2="14" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="8,6" stroke-linecap="round" marker-end="url(#dm_${uid})"/></svg></div>`;
+  } else if (type === 'elbow_arrow_line') {
+    htmlSnippet = `<div contenteditable="false" data-shape-type="elbow_arrow_line" style="display:block; width:150px; height:90px; margin:6px 0;"><svg width="100%" height="90" viewBox="0 0 150 90"><defs><marker id="em_${uid}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="${stroke}"/></marker></defs><path d="M 8 14 H 134 V 78" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#em_${uid})"/></svg></div>`;
   } else if (window.FlowchartSymbols && window.FlowchartSymbols.hasDef(type)) {
     htmlSnippet = window.FlowchartSymbols.buildEmbeddedHtml(type, fill, stroke, sw);
   }
