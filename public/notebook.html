@@ -11931,6 +11931,8 @@ function renderAllShapes() {
     const hit = document.createElementNS(svgNS, 'path');
     hit.setAttribute('class', 'nb-connector-hit');
     hit.setAttribute('d', d);
+    hit.setAttribute('fill', 'none');
+    hit.setAttribute('stroke', 'transparent');
     // Round caps make zero-length / tiny stray arrows still hittable (and therefore selectable & deletable)
     hit.setAttribute('stroke-linecap', 'round');
     hit.setAttribute('stroke-linejoin', 'round');
@@ -11940,6 +11942,7 @@ function renderAllShapes() {
     const vis = document.createElementNS(svgNS, 'path');
     vis.setAttribute('class', 'nb-connector-path');
     vis.setAttribute('d', d);
+    vis.setAttribute('fill', 'none');
     vis.setAttribute('stroke', stroke);
     vis.setAttribute('stroke-width', String(isNoOutline ? 0 : sw));
     vis.setAttribute('stroke-linecap', 'round');
@@ -14801,6 +14804,13 @@ async function rasterizeSvgToPngDataUrl(svgEl, widthPx, heightPx) {
     if (!svgClone.getAttribute('viewBox')) {
       svgClone.setAttribute('viewBox', `0 0 ${w} ${h}`);
     }
+    svgClone.querySelectorAll('.nb-connector-hit').forEach(el => el.remove());
+    svgClone.querySelectorAll('.nb-connector-path').forEach(p => {
+      p.setAttribute('fill', 'none');
+    });
+    svgClone.querySelectorAll('path, polyline, line').forEach(el => {
+      if (!el.getAttribute('fill')) el.setAttribute('fill', 'none');
+    });
     const xml = new XMLSerializer().serializeToString(svgClone);
     const svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
     const img = await new Promise((resolve, reject) => {
