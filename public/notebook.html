@@ -14887,32 +14887,26 @@ async function exportPage(format) {
     const canvasEl = document.getElementById('nbCanvas');
     const paperPx = nbGetEffectivePaperPx(currentPageSetup);
     const marginsPx = nbGetEffectiveMarginsPx(currentPageSetup, paperPx);
-    const maxShapeRight = currentShapes.reduce((maxR, s) => {
-      const right = isLineType(s.type)
-        ? Math.max(Number(s.x1) || 0, Number(s.x2) || 0) + 12
-        : (Number(s.x) || 0) + (Number(s.w) || 0) + 12;
-      return Math.max(maxR, right);
-    }, 0);
+    const pageW = Math.max(1, Math.round(paperPx.wPx));
+    const pageH = Math.max(1, Math.round(paperPx.hPx));
     const maxShapeBottom = currentShapes.reduce((maxB, s) => {
       const bottom = isLineType(s.type)
-        ? Math.max(Number(s.y1) || 0, Number(s.y2) || 0) + 12
-        : (Number(s.y) || 0) + (Number(s.h) || 0) + 12;
+        ? Math.max(Number(s.y1) || 0, Number(s.y2) || 0) + 4
+        : (Number(s.y) || 0) + (Number(s.h) || 0);
       return Math.max(maxB, bottom);
     }, 0);
 
-    const exportW = Math.max(paperPx.wPx, Math.ceil(maxShapeRight));
-    const exportBaseH = Math.max(paperPx.hPx, Math.ceil(maxShapeBottom));
-    const isLandscape = currentPageSetup.orientation === 'landscape' || exportW > exportBaseH;
-    const pdfWMm = Number(((exportW / 96) * 25.4).toFixed(2));
-    const pdfHMm = Number(((paperPx.hPx / 96) * 25.4).toFixed(2));
-    const pdfFormat = [Math.min(pdfWMm, pdfHMm), Math.max(pdfWMm, pdfHMm)];
+    const pdfWPt = pageW * 0.75;
+    const pdfHPt = pageH * 0.75;
+    const pdfOrientation = pdfWPt > pdfHPt ? 'landscape' : 'portrait';
+    const pdfFormat = [pdfWPt, pdfHPt];
 
     const host = document.createElement('div');
     host.style.cssText = [
       'position:fixed',
       'left:-20000px',
       'top:0',
-      `width:${exportW}px`,
+      `width:${pageW}px`,
       'opacity:1',
       'pointer-events:none',
       'overflow:visible',
@@ -14923,7 +14917,7 @@ async function exportPage(format) {
     stage.style.cssText = [
       'position:relative',
       'display:block',
-      `width:${exportW}px`,
+      `width:${pageW}px`,
       'background:#ffffff',
       'color:#0f172a',
       '--nb-canvas-bg:#ffffff',
@@ -14954,12 +14948,26 @@ async function exportPage(format) {
         const clone = sheet.cloneNode(true);
         clone.querySelectorAll('.nb-margin-guide, .nb-marquee-box, .nb-conn-snap-indicator, .shape-handle, .shape-delete-btn, .shape-rotate-handle, .shape-action-btn, .shape-resize-handle, .shape-rot-handle, .textbox-drag-bar, .shape-port, .nb-crop-handle, .nb-connector-handle, .nb-connector-delete-btn, .nb-block-toolbar, .nb-table-move-handle, .nb-table-resize-handle, .nb-table-resize-e, .nb-table-resize-s').forEach(el => el.remove());
 
-        // Copy drawn ink & rendered PDF canvases by index onto cloned canvas elements
+        // Copy drawn ink & rendered PDF canvases as <img> so html2pdf's internal clone never blanks them
         const liveCanvases = Array.from(sheet.querySelectorAll('canvas'));
         const clonedCanvases = Array.from(clone.querySelectorAll('canvas'));
         liveCanvases.forEach((liveCanvas, cIdx) => {
           const clonedCanvas = clonedCanvases[cIdx];
           if (liveCanvas && clonedCanvas && liveCanvas.width > 0 && liveCanvas.height > 0) {
+            try {
+              const canvasImg = document.createElement('img');
+              canvasImg.src = liveCanvas.toDataURL('image/png');
+              canvasImg.alt = '';
+              canvasImg.className = clonedCanvas.className;
+              canvasImg.style.cssText = clonedCanvas.style.cssText || '';
+              if (!canvasImg.style.display) canvasImg.style.display = 'block';
+              if (!canvasImg.style.width) canvasImg.style.width = (liveCanvas.offsetWidth || liveCanvas.width) + 'px';
+              if (!canvasImg.style.height) canvasImg.style.height = (liveCanvas.offsetHeight || liveCanvas.height) + 'px';
+              if (clonedCanvas.parentNode) {
+                clonedCanvas.parentNode.replaceChild(canvasImg, clonedCanvas);
+                return;
+              }
+            } catch (_) {}
             clonedCanvas.width = liveCanvas.width;
             clonedCanvas.height = liveCanvas.height;
             const ctx = clonedCanvas.getContext('2d');
@@ -15017,17 +15025,17 @@ async function exportPage(format) {
           }
         }
 
-        const sheetMinH = idx === 0
-          ? Math.max(exportBaseH, sheet.scrollHeight || sheet.offsetHeight || paperPx.hPx)
-          : Math.max(paperPx.hPx, sheet.scrollHeight || sheet.offsetHeight || paperPx.hPx);
-        sheetHeights.push(sheetMinH);
+        const liveH = Math.max(pageH, sheet.offsetHeight || pageH);
+        const rawH = idx === 0 ? Math.max(liveH, Math.ceil(maxShapeBottom)) : liveH;
+        const initialSheetH = rawH <= pageH + 2 ? pageH : rawH;
+        sheetHeights.push(initialSheetH);
 
         clone.style.cssText = [
           'position:relative',
-          `width:${exportW}px`,
-          `max-width:${exportW}px`,
-          `min-width:${exportW}px`,
-          `min-height:${sheetMinH}px`,
+          `width:${pageW}px`,
+          `max-width:${pageW}px`,
+          `min-width:${pageW}px`,
+          `min-height:${initialSheetH}px`,
           `padding:${marginsPx.top}px ${marginsPx.right}px ${marginsPx.bottom}px ${marginsPx.left}px`,
           'margin:0',
           'box-sizing:border-box',
@@ -15039,27 +15047,31 @@ async function exportPage(format) {
           'color:#0f172a',
           `font-family:${font}`,
           `line-height:${lh}`,
-          'overflow:visible',
-          idx > 0 ? 'page-break-before:always; break-before:page;' : ''
+          'overflow:hidden'
         ].join(';');
         stage.appendChild(clone);
       });
 
       document.body.appendChild(host);
 
-      // Rasterize all inline SVGs (connectors + flowchart shapes) to 2x PNG <img> so html2canvas never drops or clips them
+      // Rasterize all inline SVGs (connectors + flowchart shapes) and slice each sheet to exact paperW x paperH pages
+      const renderScale = 2;
+      const pageImages = [];
       const stageClones = Array.from(stage.children);
       for (let idx = 0; idx < stageClones.length; idx++) {
         const cloneEl = stageClones[idx];
-        const sheetH = Math.max(sheetHeights[idx] || exportBaseH, cloneEl.offsetHeight || exportBaseH);
+        const measuredH = Math.max(sheetHeights[idx] || pageH, Math.ceil(cloneEl.scrollHeight || cloneEl.offsetHeight || pageH));
+        const sheetH = measuredH <= pageH + 2 ? pageH : measuredH;
+        cloneEl.style.height = sheetH + 'px';
+
         const connSvg = cloneEl.querySelector('svg.nb-connector-svg');
         if (connSvg && connSvg.parentNode) {
-          const png = await rasterizeSvgToPngDataUrl(connSvg, exportW, sheetH);
+          const png = await rasterizeSvgToPngDataUrl(connSvg, pageW, sheetH);
           if (png) {
             const img = document.createElement('img');
             img.src = png;
             img.alt = '';
-            img.style.cssText = `position:absolute; left:0; top:0; width:${exportW}px; height:${sheetH}px; display:block; pointer-events:none; z-index:12;`;
+            img.style.cssText = `position:absolute; left:0; top:0; width:${pageW}px; height:${sheetH}px; display:block; pointer-events:none; z-index:12;`;
             connSvg.parentNode.replaceChild(img, connSvg);
           }
         }
@@ -15078,17 +15090,64 @@ async function exportPage(format) {
             shapeSvg.parentNode.replaceChild(img, shapeSvg);
           }
         }
+
+        const sheetCanvas = await html2pdf().set({
+          margin: 0,
+          html2canvas: {
+            scale: renderScale,
+            useCORS: true,
+            scrollX: 0,
+            scrollY: 0,
+            backgroundColor: '#ffffff',
+            width: pageW,
+            height: sheetH,
+            windowWidth: pageW,
+            windowHeight: sheetH
+          },
+          jsPDF: { unit: 'pt', format: pdfFormat, orientation: pdfOrientation }
+        }).from(cloneEl).toCanvas().get('canvas');
+
+        if (sheetH <= pageH + 2) {
+          pageImages.push(sheetCanvas.toDataURL('image/jpeg', 0.98));
+        } else {
+          const sy = sheetCanvas.height / sheetH;
+          const slicePxH = Math.max(1, Math.round(pageH * sy));
+          const nSlices = Math.max(1, Math.ceil((sheetH - 2) / pageH));
+          for (let p = 0; p < nSlices; p++) {
+            const srcY = p * slicePxH;
+            const srcH = Math.min(slicePxH, sheetCanvas.height - srcY);
+            if (srcH <= 0) break;
+            const sliceCanvas = document.createElement('canvas');
+            sliceCanvas.width = sheetCanvas.width;
+            sliceCanvas.height = slicePxH;
+            const sctx = sliceCanvas.getContext('2d');
+            if (sctx) {
+              sctx.fillStyle = '#ffffff';
+              sctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+              sctx.drawImage(sheetCanvas, 0, srcY, sheetCanvas.width, srcH, 0, 0, sliceCanvas.width, srcH);
+            }
+            pageImages.push(sliceCanvas.toDataURL('image/jpeg', 0.98));
+          }
+        }
       }
 
-      const totalStageH = Math.max(exportBaseH, stage.scrollHeight || stage.offsetHeight || exportBaseH);
-      await html2pdf().set({
+      const seedEl = document.createElement('div');
+      seedEl.style.cssText = 'width:1px;height:1px;background:#ffffff;';
+      const pdf = await html2pdf().set({
         margin: 0,
         filename: safeName + '.pdf',
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff', width: exportW, height: totalStageH, windowWidth: exportW, windowHeight: totalStageH },
-        jsPDF: { unit: 'mm', format: pdfFormat, orientation: isLandscape ? 'landscape' : 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'] }
-      }).from(stage).save();
+        html2canvas: { scale: 1, width: 1, height: 1, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'pt', format: pdfFormat, orientation: pdfOrientation }
+      }).from(seedEl).toPdf().get('pdf');
+
+      const actualW = pdf.internal.pageSize.getWidth();
+      const actualH = pdf.internal.pageSize.getHeight();
+      pageImages.forEach((imgData, pIdx) => {
+        if (pIdx > 0) pdf.addPage(pdfFormat, pdfOrientation);
+        pdf.addImage(imgData, 'JPEG', 0, 0, actualW, actualH);
+      });
+      pdf.save(safeName + '.pdf');
       showToast('Downloaded .pdf', 'success');
     } catch (err) {
       console.error('Notebook PDF export failed:', err);
