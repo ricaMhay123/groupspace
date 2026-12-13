@@ -12930,4 +12930,1263 @@ function updateMobileObjectPill() {
   const hasTarget = !!(shape || isMultiSelect || activeMobileTableWrap);
   pill.classList.toggle('visible', hasTarget);
 
-... [truncated for diff preview]
+  const desktopNudgePill = document.getElementById('nbDesktopNudgePill');
+  if (desktopNudgePill) {
+    const curPage = pages.find(p => Number(p.id) === Number(currentPageId));
+    const canEdit = !curPage || canCurrentUserEditPage(curPage);
+    desktopNudgePill.classList.toggle('visible', Boolean((shape || isMultiSelect) && canEdit));
+  }
+
+  const upBtn = document.getElementById('nbMopBlockUpBtn');
+  const downBtn = document.getElementById('nbMopBlockDownBtn');
+  const showFlowBtns = !!activeMobileTableWrap;
+  if (upBtn) upBtn.style.display = showFlowBtns ? 'inline-flex' : 'none';
+  if (downBtn) downBtn.style.display = showFlowBtns ? 'inline-flex' : 'none';
+
+  const isTableWrap = !!(activeMobileTableWrap && activeMobileTableWrap.classList.contains('nb-table-wrap'));
+  const editBtn = document.getElementById('nbMopEditTextBtn');
+  const cropBtn = document.getElementById('nbMopCropBtn');
+  if (editBtn) {
+    const canEditText = !!(isTableWrap || (shape && (window.FlowchartSymbols ? window.FlowchartSymbols.isTextEditable(shape.type) : (shape.type === 'textbox' || shape.type === 'callout'))));
+    editBtn.style.display = canEditText ? 'inline-flex' : 'none';
+    let isEditing = false;
+    if (isTableWrap) {
+      isEditing = activeMobileTableWrap.classList.contains('nb-table-text-editing');
+    } else if (shape) {
+      const shapeEl = document.getElementById(shape.id);
+      isEditing = !!(shapeEl && shapeEl.classList.contains('nb-text-editing'));
+    }
+    editBtn.textContent = isEditing ? 'Done Typing' : 'Edit Text';
+    editBtn.classList.toggle('active', isEditing);
+  }
+  if (cropBtn) {
+    const isPic = !!(shape && shape.type === 'picture');
+    cropBtn.style.display = isPic ? 'inline-flex' : 'none';
+    const isCropping = isPic && activeCroppingPictureId === shape.id;
+    cropBtn.textContent = isCropping ? 'Apply Crop' : 'Crop';
+    cropBtn.classList.toggle('active', isCropping);
+  }
+}
+
+function toggleMobileObjectTextEdit(targetCell) {
+  if (activeSelectedShapeId) {
+    const shapeEl = document.getElementById(activeSelectedShapeId);
+    if (!shapeEl) return;
+    const editable = shapeEl.querySelector('.textbox-editable');
+    if (!editable) return;
+    const nextEditing = !shapeEl.classList.contains('nb-text-editing');
+    shapeEl.classList.toggle('nb-text-editing', nextEditing);
+    if (nextEditing) {
+      editable.focus();
+    } else {
+      editable.blur();
+    }
+    updateMobileObjectPill();
+    return;
+  }
+
+  if (activeMobileTableWrap) {
+    const nextEditing = !activeMobileTableWrap.classList.contains('nb-table-text-editing');
+    activeMobileTableWrap.classList.toggle('nb-table-text-editing', nextEditing);
+    if (nextEditing) {
+      const focusCell = targetCell || activeTableCell || activeMobileTableWrap.querySelector('td, th');
+      if (focusCell) {
+        activeTableCell = focusCell;
+        focusCell.focus();
+      }
+    } else if (document.activeElement && activeMobileTableWrap.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+    updateMobileObjectPill();
+  }
+}
+
+function nudgeSelectedObject(dir, stepPx = 8) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  const dx = dir === 'left' ? -stepPx : (dir === 'right' ? stepPx : 0);
+  const dy = dir === 'up' ? -stepPx : (dir === 'down' ? stepPx : 0);
+
+  const selIds = getSelectedShapeIdsList();
+  if (selIds.length > 1) {
+    const groupState = captureGroupMoveState();
+    applyGroupMoveDelta(groupState, dx, dy);
+    scheduleAutoSave();
+    return;
+  }
+
+  if (activeSelectedShapeId) {
+    const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
+    if (!shape) return;
+    const sheet = document.getElementById('nbCanvas');
+    const sheetW = sheet ? sheet.clientWidth : 800;
+    const sheetH = sheet ? sheet.clientHeight : 900;
+
+    if (isLineType(shape.type)) {
+      shape.startConn = null;
+      shape.endConn = null;
+      shape.x1 = Math.round(Math.max(0, Math.min(sheetW, (Number(shape.x1) || 0) + dx)));
+      shape.y1 = Math.round(Math.max(0, Math.min(sheetH, (Number(shape.y1) || 0) + dy)));
+      shape.x2 = Math.round(Math.max(0, Math.min(sheetW, (Number(shape.x2) || 0) + dx)));
+      shape.y2 = Math.round(Math.max(0, Math.min(sheetH, (Number(shape.y2) || 0) + dy)));
+      updateLiveConnectorDOM(shape);
+    } else {
+      const shapeEl = document.getElementById(shape.id);
+      const elW = (shapeEl && shapeEl.offsetWidth) || Number(shape.w) || 100;
+      const elH = (shapeEl && shapeEl.offsetHeight) || Number(shape.h) || 60;
+      shape.x = Math.round(Math.max(0, Math.min(Math.max(0, sheetW - elW), (Number(shape.x) || 0) + dx)));
+      shape.y = Math.round(Math.max(0, Math.min(Math.max(0, sheetH - elH), (Number(shape.y) || 0) + dy)));
+      if (shapeEl) {
+        shapeEl.style.left = shape.x + 'px';
+        shapeEl.style.top = shape.y + 'px';
+      }
+      updateAllConnectedConnectorsLive();
+    }
+    scheduleAutoSave();
+    return;
+  }
+
+  if (activeMobileTableWrap) {
+    const editor = activeMobileTableWrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
+    const maxLeft = editor ? Math.max(0, editor.clientWidth - activeMobileTableWrap.offsetWidth) : 400;
+    if ((dx !== 0) && maxLeft <= 1) {
+      showToast('Shrink table width first (Size − or corner handle) to slide left/right.', 'info');
+      return;
+    }
+    const initLeft = parseFloat(activeMobileTableWrap.style.left) || 0;
+    const initTop = parseFloat(activeMobileTableWrap.style.top) || 0;
+    activeMobileTableWrap.style.left = Math.round(Math.max(0, Math.min(maxLeft, initLeft + dx))) + 'px';
+    activeMobileTableWrap.style.top = Math.round(Math.max(-40, initTop + dy)) + 'px';
+    scheduleAutoSave();
+  }
+}
+
+function resizeSelectedObjectStep(deltaPx = 16) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  if (activeSelectedShapeId) {
+    const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
+    if (!shape) return;
+    const sheet = document.getElementById('nbCanvas');
+    const sheetW = sheet ? sheet.clientWidth : 900;
+    const sheetH = sheet ? sheet.clientHeight : 900;
+
+    if (isLineType(shape.type)) {
+      const vx = (Number(shape.x2) || 0) - (Number(shape.x1) || 0);
+      const vy = (Number(shape.y2) || 0) - (Number(shape.y1) || 0);
+      const len = Math.max(20, Math.hypot(vx, vy));
+      const nextLen = Math.max(24, len + deltaPx);
+      const ratio = nextLen / len;
+      shape.endConn = null;
+      shape.x2 = Math.round(Math.max(0, Math.min(sheetW, (Number(shape.x1) || 0) + vx * ratio)));
+      shape.y2 = Math.round(Math.max(0, Math.min(sheetH, (Number(shape.y1) || 0) + vy * ratio)));
+      updateLiveConnectorDOM(shape);
+      scheduleAutoSave();
+      return;
+    }
+
+    const initW = Math.max(40, Number(shape.w) || 120);
+    const initH = Math.max(24, Number(shape.h) || 80);
+    const aspect = initW / initH;
+    const nextW = Math.round(Math.max(40, Math.min(Math.max(40, sheetW - shape.x), initW + deltaPx)));
+    const nextH = Math.round(Math.max(24, Math.min(Math.max(24, sheetH - shape.y), nextW / aspect)));
+    shape.w = nextW;
+    shape.h = nextH;
+
+    const shapeEl = document.getElementById(shape.id);
+    if (shapeEl) {
+      shapeEl.style.width = shape.w + 'px';
+      shapeEl.style.height = shape.h + 'px';
+    }
+    if (shape.type === 'picture') {
+      const pfW = document.getElementById('nbPfWidth');
+      const pfH = document.getElementById('nbPfHeight');
+      if (pfW) pfW.value = shape.w;
+      if (pfH) pfH.value = shape.h;
+    } else {
+      syncShapeFormatPanel(shape);
+    }
+    updateAllConnectedConnectorsLive();
+    scheduleAutoSave();
+    return;
+  }
+
+  if (activeMobileTableWrap) {
+    const editor = activeMobileTableWrap.closest('.nb-canvas-editor') || document.getElementById('nbPageContent');
+    const maxW = editor ? editor.clientWidth : 800;
+    const initW = activeMobileTableWrap.offsetWidth || 300;
+    const nextW = Math.round(Math.max(120, Math.min(maxW, initW + deltaPx)));
+    activeMobileTableWrap.style.width = nextW + 'px';
+    const curLeft = parseFloat(activeMobileTableWrap.style.left) || 0;
+    const maxLeft = Math.max(0, maxW - nextW);
+    if (curLeft > maxLeft) {
+      activeMobileTableWrap.style.left = Math.round(maxLeft) + 'px';
+    }
+    scheduleAutoSave();
+  }
+}
+
+function finishMobileObjectSelection() {
+  if (document.activeElement && document.activeElement.closest('.interactive-shape, .nb-table-wrap, .nb-toc-wrap')) {
+    document.activeElement.blur();
+  }
+  deselectAllShapes();
+  deselectMobileTable();
+}
+
+let nbNudgeStepPx = 1;
+
+function initDesktopNudgePillControls() {
+  const pill = document.getElementById('nbDesktopNudgePill');
+  if (!pill || pill.dataset.bound === '1') return;
+  pill.dataset.bound = '1';
+
+  function bindHoldRepeat(btn, actionFn) {
+    let repeatTimer = null;
+    let repeatInterval = null;
+    function stopRepeat() {
+      clearTimeout(repeatTimer);
+      clearInterval(repeatInterval);
+      repeatTimer = null;
+      repeatInterval = null;
+    }
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.interactive-shape .textbox-editable')) {
+        document.activeElement.blur();
+      }
+      actionFn();
+      stopRepeat();
+      repeatTimer = setTimeout(() => {
+        repeatInterval = setInterval(actionFn, 60);
+      }, 260);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(evt => {
+      btn.addEventListener(evt, stopRepeat);
+    });
+  }
+
+  pill.querySelectorAll('[data-nudge-dir]').forEach(btn => {
+    const dir = btn.getAttribute('data-nudge-dir');
+    bindHoldRepeat(btn, () => nudgeSelectedObject(dir, nbNudgeStepPx));
+  });
+
+  pill.querySelectorAll('[data-nudge-step]').forEach(btn => {
+    const stepVal = Number(btn.getAttribute('data-nudge-step')) || 1;
+    const applyStep = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      nbNudgeStepPx = stepVal;
+      pill.querySelectorAll('[data-nudge-step]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+      });
+    };
+    btn.addEventListener('pointerdown', applyStep);
+    btn.addEventListener('click', applyStep);
+  });
+}
+
+function initMobileObjectPillControls() {
+  const pill = document.getElementById('nbMobileObjectPill');
+  if (!pill || pill.dataset.bound === '1') return;
+  pill.dataset.bound = '1';
+
+  function bindHoldRepeat(btn, actionFn) {
+    let repeatTimer = null;
+    let repeatInterval = null;
+    function stopRepeat() {
+      clearTimeout(repeatTimer);
+      clearInterval(repeatInterval);
+      repeatTimer = null;
+      repeatInterval = null;
+    }
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      actionFn();
+      stopRepeat();
+      repeatTimer = setTimeout(() => {
+        repeatInterval = setInterval(actionFn, 75);
+      }, 280);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(evt => {
+      btn.addEventListener(evt, stopRepeat);
+    });
+  }
+
+  pill.querySelectorAll('[data-mop-nudge]').forEach(btn => {
+    const dir = btn.getAttribute('data-mop-nudge');
+    bindHoldRepeat(btn, () => nudgeSelectedObject(dir, 8));
+  });
+  pill.querySelectorAll('[data-mop-size]').forEach(btn => {
+    const delta = btn.getAttribute('data-mop-size') === 'larger' ? 16 : -16;
+    bindHoldRepeat(btn, () => resizeSelectedObjectStep(delta));
+  });
+}
+
+function setSelectedShapeIds(ids, opts = {}) {
+  const seen = new Set();
+  const validSet = new Set(currentShapes.map(s => s.id));
+  const validIds = [];
+  (Array.isArray(ids) ? ids : []).forEach(id => {
+    if (id && !seen.has(id) && validSet.has(id)) {
+      seen.add(id);
+      validIds.push(id);
+    }
+  });
+
+  if (validIds.length === 0) {
+    deselectAllShapes();
+    return;
+  }
+
+  deselectMobileTable();
+  const primaryId = validIds[validIds.length - 1];
+  if (activeCroppingPictureId && (validIds.length !== 1 || activeCroppingPictureId !== primaryId)) {
+    activeCroppingPictureId = null;
+    renderAllShapes();
+  }
+
+  selectedShapeIds = new Set(validIds);
+  activeSelectedShapeId = primaryId;
+
+  document.querySelectorAll('.interactive-shape').forEach(el => {
+    if (selectedShapeIds.has(el.id)) {
+      el.classList.add('selected');
+      if (validIds.length > 1 || el.id !== primaryId) {
+        el.classList.remove('nb-text-editing');
+      }
+    } else {
+      el.classList.remove('selected', 'nb-text-editing');
+    }
+  });
+  document.querySelectorAll('.nb-connector-group').forEach(g => {
+    if (selectedShapeIds.has(g.id)) g.classList.add('selected');
+    else g.classList.remove('selected');
+  });
+
+  const primaryShape = currentShapes.find(s => s.id === primaryId);
+  const selectedIsSingleLine = validIds.length === 1 && isLineType((primaryShape || {}).type);
+  const existingHandles = document.getElementById('nbConnHandleStart');
+  if ((selectedIsSingleLine && !existingHandles) || (!selectedIsSingleLine && existingHandles)) {
+    renderAllShapes();
+  }
+
+  const sfTab = document.getElementById('nbTabShapeFormat');
+  const pfTab = document.getElementById('nbTabPictureFormat');
+  const preserveTab = Boolean(opts && opts.preserveTab);
+
+  if (validIds.length === 1 && primaryShape && primaryShape.type === 'picture') {
+    if (sfTab) sfTab.style.display = 'none';
+    if (pfTab) pfTab.style.display = 'inline-flex';
+    if (!preserveTab) switchNotebookRibbonTab('picture-format');
+    syncPictureFormatPanel(primaryShape);
+    updateMobileObjectPill();
+    return;
+  }
+
+  if (primaryShape) {
+    if (pfTab) pfTab.style.display = 'none';
+    if (sfTab) sfTab.style.display = 'inline-flex';
+    if (!preserveTab) switchNotebookRibbonTab('shape-format');
+
+    const swEl = document.getElementById('nbStrokeWidth');
+    const fillEl = document.getElementById('nbShapeFillColor');
+    const strokeEl = document.getElementById('nbShapeStrokeColor');
+    const wrapEl = document.getElementById('nbTextWrapSelect');
+    if (swEl && primaryShape.strokeWidth != null) swEl.value = String(primaryShape.strokeWidth);
+    if (fillEl && primaryShape.fillColor && primaryShape.fillColor.startsWith('#')) fillEl.value = primaryShape.fillColor;
+    if (strokeEl && primaryShape.strokeColor && primaryShape.strokeColor.startsWith('#')) strokeEl.value = primaryShape.strokeColor;
+    if (wrapEl) wrapEl.value = primaryShape.wrapMode || 'inline';
+    syncShapeFormatPanel(primaryShape);
+  }
+  updateMobileObjectPill();
+}
+
+function selectShapeById(id, opts = {}) {
+  if (!id) {
+    deselectAllShapes();
+    return;
+  }
+  if (opts && opts.toggle) {
+    const cur = getSelectedShapeIdsList();
+    const nextIds = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id];
+    setSelectedShapeIds(nextIds, { preserveTab: true });
+    return;
+  }
+  setSelectedShapeIds([id], opts || {});
+}
+
+function deselectAllShapes(skipPillUpdate) {
+  if (typeof closeConnectorContextMenu === 'function') closeConnectorContextMenu();
+  if (typeof closeCanvasQuickInsertMenu === 'function') closeCanvasQuickInsertMenu();
+  const wasCropping = !!activeCroppingPictureId;
+  activeCroppingPictureId = null;
+  activeSelectedShapeId = null;
+  selectedShapeIds.clear();
+  if (wasCropping) renderAllShapes();
+  document.querySelectorAll('.interactive-shape').forEach(el => el.classList.remove('selected', 'nb-text-editing'));
+  document.querySelectorAll('.nb-connector-group').forEach(g => g.classList.remove('selected'));
+  const hStart = document.getElementById('nbConnHandleStart');
+  const hEnd = document.getElementById('nbConnHandleEnd');
+  const delBtn = document.getElementById('nbConnDeleteBtn');
+  if (hStart) hStart.remove();
+  if (hEnd) hEnd.remove();
+  if (delBtn) delBtn.remove();
+  const sfTab = document.getElementById('nbTabShapeFormat');
+  const pfTab = document.getElementById('nbTabPictureFormat');
+  if (sfTab) sfTab.style.display = 'none';
+  if (pfTab) pfTab.style.display = 'none';
+  if (document.querySelector('.nb-ribbon-tab.active[data-ribbon-tab="shape-format"], .nb-ribbon-tab.active[data-ribbon-tab="picture-format"]')) {
+    switchNotebookRibbonTab('home');
+  }
+  if (!skipPillUpdate) updateMobileObjectPill();
+}
+
+function syncPictureFormatPanel(shape) {
+  if (!shape) return;
+  const cropBtn = document.getElementById('nbPfCropToggleBtn');
+  const pfStroke = document.getElementById('nbPfStrokeColor');
+  const pfNoOutline = document.getElementById('nbPfNoOutline');
+  const pfStrokeWidth = document.getElementById('nbPfStrokeWidth');
+  const pfOpacity = document.getElementById('nbPfOpacity');
+  const pfWidth = document.getElementById('nbPfWidth');
+  const pfHeight = document.getElementById('nbPfHeight');
+  const pfLockAspect = document.getElementById('nbPfLockAspect');
+  const pfWrap = document.getElementById('nbPfWrapSelect');
+
+  const isCropping = activeCroppingPictureId === shape.id;
+  if (cropBtn) {
+    cropBtn.textContent = isCropping ? 'Apply Crop' : 'Crop';
+    cropBtn.classList.toggle('active', isCropping);
+  }
+  if (pfNoOutline) pfNoOutline.checked = (shape.noOutline === true || shape.strokeColor === 'none' || Number(shape.strokeWidth) === 0);
+  if (pfStroke && shape.strokeColor && shape.strokeColor.startsWith('#')) pfStroke.value = shape.strokeColor;
+  if (pfStrokeWidth && shape.strokeWidth != null) pfStrokeWidth.value = String(shape.strokeWidth);
+  if (pfOpacity) pfOpacity.value = String(shape.opacity != null ? shape.opacity : 1);
+  if (pfWidth && shape.w) pfWidth.value = Math.round(shape.w);
+  if (pfHeight && shape.h) pfHeight.value = Math.round(shape.h);
+  if (pfLockAspect) pfLockAspect.checked = shape.lockAspect !== false;
+  if (pfWrap) pfWrap.value = shape.wrapMode || 'front';
+}
+
+function updateSelectedPictureFromPanel() {
+  if (!activeSelectedShapeId) return;
+  const shape = currentShapes.find(s => s.id === activeSelectedShapeId && s.type === 'picture');
+  if (!shape) return;
+
+  const pfStroke = document.getElementById('nbPfStrokeColor');
+  const pfNoOutline = document.getElementById('nbPfNoOutline');
+  const pfStrokeWidth = document.getElementById('nbPfStrokeWidth');
+  const pfOpacity = document.getElementById('nbPfOpacity');
+  const pfWidth = document.getElementById('nbPfWidth');
+  const pfHeight = document.getElementById('nbPfHeight');
+  const pfLockAspect = document.getElementById('nbPfLockAspect');
+
+  shape.noOutline = !!(pfNoOutline && pfNoOutline.checked);
+  if (pfStroke) shape.strokeColor = pfStroke.value;
+  if (pfStrokeWidth) {
+    const nextW = Number(pfStrokeWidth.value);
+    shape.strokeWidth = nextW;
+    if (nextW > 0 && pfNoOutline && pfNoOutline.checked && document.activeElement === pfStrokeWidth) {
+      shape.noOutline = false;
+      pfNoOutline.checked = false;
+    }
+  }
+  if (pfOpacity) shape.opacity = parseFloat(pfOpacity.value) || 1;
+  if (pfLockAspect) shape.lockAspect = pfLockAspect.checked;
+
+  const prevW = shape.w || 200;
+  const prevH = shape.h || 150;
+  const ratio = prevH > 0 ? (prevW / prevH) : 1;
+  const nextWidth = pfWidth && Number(pfWidth.value) >= 20 ? Number(pfWidth.value) : prevW;
+  const nextHeight = pfHeight && Number(pfHeight.value) >= 20 ? Number(pfHeight.value) : prevH;
+  if (shape.lockAspect && document.activeElement === pfWidth) {
+    shape.w = Math.round(nextWidth);
+    shape.h = Math.max(24, Math.round(nextWidth / ratio));
+  } else if (shape.lockAspect && document.activeElement === pfHeight) {
+    shape.h = Math.round(nextHeight);
+    shape.w = Math.max(40, Math.round(nextHeight * ratio));
+  } else {
+    shape.w = Math.round(nextWidth);
+    shape.h = Math.round(nextHeight);
+  }
+
+  renderAllShapes();
+  selectShapeById(shape.id);
+  scheduleAutoSave();
+}
+
+function syncShapeFormatPanel(shape) {
+  if (!shape) return;
+  const sfFill = document.getElementById('nbSfFillColor');
+  const sfNoFill = document.getElementById('nbSfNoFill');
+  const sfStroke = document.getElementById('nbSfStrokeColor');
+  const sfNoOutline = document.getElementById('nbSfNoOutline');
+  const sfText = document.getElementById('nbSfTextColor');
+  const sfAutoText = document.getElementById('nbSfAutoTextBtn');
+  const sfWidth = document.getElementById('nbSfWidth');
+  const sfHeight = document.getElementById('nbSfHeight');
+  const sfStrokeWidth = document.getElementById('nbSfStrokeWidth');
+  const sfBorderStyle = document.getElementById('nbSfBorderStyle');
+  const sfRoutingWrap = document.getElementById('nbSfRoutingWrap');
+  const sfRouting = document.getElementById('nbSfRouting');
+  const sfOpacity = document.getElementById('nbSfOpacity');
+
+  if (sfNoFill) sfNoFill.checked = (shape.fillColor === 'transparent' || shape.noFill === true);
+  if (sfNoOutline) sfNoOutline.checked = (shape.noOutline === true || shape.strokeColor === 'none' || Number(shape.strokeWidth) === 0);
+  if (sfFill && shape.fillColor && shape.fillColor.startsWith('#')) sfFill.value = shape.fillColor;
+  if (sfStroke && shape.strokeColor && shape.strokeColor.startsWith('#')) sfStroke.value = shape.strokeColor;
+  if (sfText) {
+    const resolved = resolveShapeTextColor(shape, (shape.noFill || shape.fillColor === 'transparent') ? 'transparent' : shape.fillColor);
+    if (resolved.startsWith('#') && resolved.length === 7) sfText.value = resolved;
+  }
+  if (sfAutoText) sfAutoText.classList.toggle('active', !shape.textColor);
+  if (sfWidth && shape.w) sfWidth.value = Math.round(shape.w);
+  if (sfHeight && shape.h) sfHeight.value = Math.round(shape.h);
+  if (sfStrokeWidth && shape.strokeWidth != null) sfStrokeWidth.value = String(shape.strokeWidth);
+  if (sfBorderStyle) sfBorderStyle.value = shape.borderStyle || 'solid';
+  if (sfRoutingWrap) sfRoutingWrap.style.display = isLineType(shape.type) ? 'inline-flex' : 'none';
+  if (sfRouting) sfRouting.value = shape.routing || 'straight';
+  const sfFlipBtn = document.getElementById('nbSfFlipElbowBtn');
+  if (sfFlipBtn) sfFlipBtn.style.display = (isLineType(shape.type) && (shape.routing || 'straight') === 'elbow') ? 'inline-flex' : 'none';
+  if (sfOpacity) sfOpacity.value = String(shape.opacity != null ? shape.opacity : 1);
+}
+
+function updateSelectedShapeFromPanel(textColorChanged = false) {
+  if (!activeSelectedShapeId) return;
+  const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
+  if (!shape) return;
+
+  const sfFill = document.getElementById('nbSfFillColor');
+  const sfNoFill = document.getElementById('nbSfNoFill');
+  const sfStroke = document.getElementById('nbSfStrokeColor');
+  const sfNoOutline = document.getElementById('nbSfNoOutline');
+  const sfText = document.getElementById('nbSfTextColor');
+  const sfWidth = document.getElementById('nbSfWidth');
+  const sfHeight = document.getElementById('nbSfHeight');
+  const sfStrokeWidth = document.getElementById('nbSfStrokeWidth');
+  const sfBorderStyle = document.getElementById('nbSfBorderStyle');
+  const sfRouting = document.getElementById('nbSfRouting');
+  const sfOpacity = document.getElementById('nbSfOpacity');
+
+  if (sfNoFill && sfNoFill.checked) {
+    shape.fillColor = 'transparent';
+    shape.noFill = true;
+  } else if (sfFill) {
+    shape.fillColor = sfFill.value;
+    shape.noFill = false;
+  }
+
+  shape.noOutline = !!(sfNoOutline && sfNoOutline.checked);
+  if (sfStroke) shape.strokeColor = sfStroke.value;
+  if (textColorChanged === true && sfText) {
+    shape.textColor = sfText.value;
+  }
+  if (sfStrokeWidth) shape.strokeWidth = Number(sfStrokeWidth.value);
+  if (sfBorderStyle) shape.borderStyle = sfBorderStyle.value;
+  if (sfRouting && isLineType(shape.type)) shape.routing = sfRouting.value;
+  if (sfOpacity) shape.opacity = parseFloat(sfOpacity.value) || 1;
+  if (sfWidth && Number(sfWidth.value) >= 20) shape.w = Number(sfWidth.value);
+  if (sfHeight && Number(sfHeight.value) >= 20) shape.h = Number(sfHeight.value);
+
+  renderAllShapes();
+  selectShapeById(shape.id);
+  scheduleAutoSave();
+}
+
+function resetShapeTextColorToAuto() {
+  if (!activeSelectedShapeId) return;
+  const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
+  if (!shape) return;
+  delete shape.textColor;
+  renderAllShapes();
+  selectShapeById(shape.id);
+  scheduleAutoSave();
+}
+
+function resetSelectedShapeSize() {
+  if (!activeSelectedShapeId) return;
+  const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
+  if (!shape) return;
+  if (shape.type === 'picture') {
+    const canvas = document.getElementById('nbCanvas');
+    const canvasW = canvas ? canvas.offsetWidth : 800;
+    const natW = shape.naturalW || 320;
+    const natH = shape.naturalH || 220;
+    const maxW = Math.min(340, Math.max(180, canvasW - 90));
+    const scale = natW > maxW ? (maxW / natW) : 1;
+    shape.w = Math.max(80, Math.round(natW * scale));
+    shape.h = Math.max(60, Math.round(natH * scale));
+  } else if (shape.type === 'textbox') {
+    shape.w = 220; shape.h = 110;
+  } else {
+    shape.w = 160; shape.h = 90;
+  }
+  renderAllShapes();
+  selectShapeById(shape.id);
+  scheduleAutoSave();
+}
+
+function deleteActiveSelectedShape() {
+  const selIds = getSelectedShapeIdsList();
+  if (!selIds.length) return;
+  if (selIds.length === 1) {
+    const id = selIds[0];
+    deselectAllShapes();
+    deleteShape(id);
+    return;
+  }
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  const idSet = new Set(selIds);
+  currentShapes = currentShapes.filter(s => !idSet.has(s.id));
+  currentShapes.forEach(s => {
+    if (s.startConn && idSet.has(s.startConn.shapeId)) s.startConn = null;
+    if (s.endConn && idSet.has(s.endConn.shapeId)) s.endConn = null;
+  });
+  deselectAllShapes();
+  renderAllShapes();
+  updateMobileObjectPill();
+  scheduleAutoSave();
+  showToast('Removed ' + selIds.length + ' elements from canvas.', 'info');
+}
+
+function deleteShape(id) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  currentShapes = currentShapes.filter(s => s.id !== id);
+  currentShapes.forEach(s => {
+    if (s.startConn && s.startConn.shapeId === id) s.startConn = null;
+    if (s.endConn && s.endConn.shapeId === id) s.endConn = null;
+  });
+  selectedShapeIds.delete(id);
+  if (activeSelectedShapeId === id) activeSelectedShapeId = null;
+  renderAllShapes();
+  updateMobileObjectPill();
+  scheduleAutoSave();
+  showToast('Element removed from canvas.', 'info');
+}
+
+function handleCanvasContainerClick(event) {
+  if (window._nbSuppressNextCanvasClickUntil && Date.now() < window._nbSuppressNextCanvasClickUntil) return;
+  if (event.target.closest('#nbMobileObjectPill, #nbDesktopNudgePill, #nbCanvasQuickInsertMenu')) return;
+  const editor = document.getElementById('nbPageContent');
+  if (!event.target.closest('.nb-table-wrap, .nb-toc-wrap')) {
+    deselectMobileTable();
+  }
+  if (
+    !event.target.closest('.interactive-shape') &&
+    !event.target.closest('.nb-connector-hit') &&
+    !event.target.closest('.nb-connector-handle') &&
+    !event.target.closest('.nb-connector-delete-btn')
+  ) {
+    // Allow re-selecting a "Behind Text" picture/shape via Alt+Click or clicking blank canvas area
+    if (event.altKey || event.target === editor) {
+      const stack = document.elementsFromPoint ? document.elementsFromPoint(event.clientX, event.clientY) : [];
+      const behindShapeEl = stack.find(n => n && n.classList && n.classList.contains('interactive-shape'));
+      if (behindShapeEl && behindShapeEl.id) {
+        selectShapeById(behindShapeEl.id);
+        return;
+      }
+    }
+    deselectAllShapes();
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+    e.preventDefault();
+    openFindReplacePrompt();
+    return;
+  }
+  if (e.key === 'Escape' && document.getElementById('nbFindReplaceCard')?.classList.contains('visible')) {
+    e.preventDefault();
+    closeFindReplaceCard();
+    return;
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && activeSelectedShapeId) {
+    const t = e.target;
+    const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if (!typing) {
+      e.preventDefault();
+      deleteActiveSelectedShape();
+      return;
+    }
+  }
+  if (!activeCroppingPictureId) return;
+  if (e.key === 'Escape' || e.key === 'Enter') {
+    e.preventDefault();
+    togglePictureCropMode(false);
+  }
+});
+
+/* ── 7. DOCUMENT IMPORT & EXPORT SYSTEM ── */
+function triggerImportDocument(folderId = null) {
+  pendingImportFolderId = folderId || currentFolderId || null;
+  const input = document.getElementById('nbFileInput');
+  if (input) input.click();
+}
+
+async function parseUploadedDocument(file) {
+  if (!file) throw new Error('No file provided.');
+  const nameParts = file.name.split('.');
+  const ext = (nameParts.length > 1 ? nameParts.pop() : '').toLowerCase();
+
+  // Helper to dynamically load script if missing
+  async function ensureScript(globalVar, cdnUrl) {
+    if (typeof window[globalVar] !== 'undefined') return true;
+    try {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = cdnUrl;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+      return typeof window[globalVar] !== 'undefined';
+    } catch (e) {
+      console.warn('[DocImport] Could not load ' + globalVar + ' from CDN:', e);
+      return false;
+    }
+  }
+
+  // 1. Microsoft Word Document (.docx / .doc)
+  if (ext === 'docx' || ext === 'doc') {
+    await ensureScript('mammoth', 'https://unpkg.com/mammoth/mammoth.browser.min.js') ||
+      await ensureScript('mammoth', 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js');
+    if (typeof mammoth !== 'undefined' && mammoth.convertToHtml) {
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const result = await mammoth.convertToHtml({ arrayBuffer });
+        if (result && result.value && result.value.trim()) {
+          return {
+            html: result.value,
+            messages: result.messages || []
+          };
+        }
+      } catch (mammothErr) {
+        console.warn('[DocImport] Mammoth parsing error, trying binary/text fallback:', mammothErr);
+      }
+    }
+
+    // Fallback: Extract clean printable text if Mammoth fails or file is legacy .doc
+    try {
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      let text = '';
+      let chunk = '';
+      for (let i = 0; i < bytes.length; i++) {
+        const b = bytes[i];
+        if ((b >= 32 && b <= 126) || b === 10 || b === 13) {
+          chunk += String.fromCharCode(b);
+          if (chunk.length > 400) {
+            text += chunk;
+            chunk = '';
+          }
+        } else if (chunk.length > 3) {
+          text += chunk + '\n';
+          chunk = '';
+        } else {
+          chunk = '';
+        }
+      }
+      text += chunk;
+      const lines = text.split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(l => l.length > 8 && !/[^\x20-\x7E\t]/.test(l));
+      if (lines.length > 0) {
+        return {
+          html: lines.map(l => '<p>' + escapeHtml(l) + '</p>').join(''),
+          rawText: lines.join('\n')
+        };
+      }
+    } catch (fallbackErr) {
+      console.warn('[DocImport] Word fallback error:', fallbackErr);
+    }
+    throw new Error('Could not parse Word document. Please ensure it is a valid .docx file.');
+  }
+
+  // 2. Adobe PDF Document (.pdf) — Render pages as <canvas> elements via pdf.js (3.11.174)
+  if (ext === 'pdf') {
+    await ensureScript('pdfjsLib', 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    if (typeof pdfjsLib === 'undefined' || !pdfjsLib.getDocument) {
+      throw new Error('Could not load pdf.js to render PDF pages.');
+    }
+    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const arrayBuffer = await file.arrayBuffer();
+    const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0), isEvalSupported: false }).promise;
+    const pdfPageCount = pdfDoc.numPages;
+    if (pdfDoc.destroy) pdfDoc.destroy();
+
+    // Only embed the raw PDF when small (Vercel request bodies cap near 4.5MB; base64 adds ~33%)
+    let pdfDataUrl = '';
+    if (file.size <= 3 * 1024 * 1024) {
+      try {
+        pdfDataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      } catch (readErr) {
+        console.warn('[DocImport] Could not encode PDF DataURL for persistence:', readErr);
+      }
+    }
+
+    const canvasesHtml = Array.from({ length: pdfPageCount }, (_, idx) =>
+      `<canvas class="nb-pdf-page-canvas" data-pdf-page="${idx + 1}"></canvas>`
+    ).join('');
+
+    return {
+      html: `
+        <div class="pdf-preview-wrapper" contenteditable="false" data-pdf-name="${escapeHtml(file.name)}"${pdfDataUrl ? ` data-pdf-src="${pdfDataUrl}"` : ''}>
+          <p style="font-size: 13px; color: #64748b; margin-bottom: 8px;">
+            PDF Preview (${pdfPageCount} page${pdfPageCount === 1 ? '' : 's'}): <strong>${escapeHtml(file.name)}</strong>
+          </p>
+          <div class="pdf-canvas-stack">
+            ${canvasesHtml}
+          </div>
+        </div><p><br></p>
+      `,
+      pdfArrayBuffer: arrayBuffer
+    };
+  }
+
+  // 3. Plain Text (.txt) — Preserve line-by-line paragraph spacing
+  if (ext === 'txt') {
+    const text = typeof file.text === 'function'
+      ? await file.text()
+      : await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => resolve(String(e.target.result || ''));
+          reader.onerror = reject;
+          reader.readAsText(file);
+        });
+    const html = text
+      .split(/\r?\n/)
+      .map(line => `<p>${line ? escapeHtml(line) : '&nbsp;'}</p>`)
+      .join('');
+    return { html, rawText: text };
+  }
+
+  // 4. Markdown (.md, .markdown)
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const raw = String(e.target.result || '');
+      const paragraphs = raw.split(/\r?\n\r?\n/).map(para => {
+        const trimmed = para.trim();
+        if (!trimmed) return '';
+        if (trimmed.startsWith('### ')) return '<h3>' + escapeHtml(trimmed.slice(4)) + '</h3>';
+        if (trimmed.startsWith('## ')) return '<h2>' + escapeHtml(trimmed.slice(3)) + '</h2>';
+        if (trimmed.startsWith('# ')) return '<h1>' + escapeHtml(trimmed.slice(2)) + '</h1>';
+        return '<p>' + escapeHtml(trimmed).replace(/\r?\n/g, '<br>') + '</p>';
+      }).filter(Boolean).join('');
+      resolve({
+        html: paragraphs || '<p>' + escapeHtml(raw) + '</p>',
+        rawText: raw
+      });
+    };
+    reader.onerror = reject;
+    reader.readAsText(file);
+  });
+}
+
+async function hydratePdfCanvases(editor, directArrayBuffer = null) {
+  if (!editor) return;
+  const wrappers = editor.querySelectorAll('.pdf-preview-wrapper');
+  if (!wrappers.length) return;
+
+  if (typeof pdfjsLib === 'undefined' || !pdfjsLib.getDocument) {
+    await new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    }).catch(() => {});
+  }
+  if (typeof pdfjsLib === 'undefined' || !pdfjsLib.getDocument) return;
+  if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  for (const wrapper of wrappers) {
+    const src = wrapper.getAttribute('data-pdf-src');
+    const docParams = directArrayBuffer
+      ? { data: directArrayBuffer.slice(0), isEvalSupported: false }
+      : (src ? { url: src, isEvalSupported: false } : null);
+    if (!docParams) continue;
+
+    try {
+      const pdfDoc = await pdfjsLib.getDocument(docParams).promise;
+      const canvases = wrapper.querySelectorAll('canvas.nb-pdf-page-canvas');
+      for (let i = 0; i < canvases.length && i < pdfDoc.numPages; i++) {
+        const canvas = canvases[i];
+        const pageNum = Number(canvas.getAttribute('data-pdf-page')) || (i + 1);
+        const page = await pdfDoc.getPage(pageNum);
+        // Memory-safe render: cap total canvas pixels per page (phones have tight canvas limits)
+        const baseViewport = page.getViewport({ scale: 1 });
+        const isMobile = window.innerWidth <= 768;
+        const maxPixels = (isMobile ? 1.6 : 4) * 1000 * 1000;
+        const maxScale = isMobile ? 1.25 : 1.5;
+        const fitScale = Math.sqrt(maxPixels / (baseViewport.width * baseViewport.height));
+        const viewport = page.getViewport({ scale: Math.max(0.5, Math.min(maxScale, fitScale)) });
+        const ctx = canvas.getContext('2d');
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        page.cleanup();
+      }
+      if (pdfDoc.destroy) pdfDoc.destroy();
+    } catch (err) {
+      console.warn('[PdfCanvasHydrate] Error rendering PDF pages:', err);
+      showToast('Some PDF pages could not be rendered (device ran low on memory). Try a smaller PDF.', 'error');
+    }
+  }
+}
+
+async function handleImportFile(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  try {
+    showToast('Importing "' + file.name + '"... (parsing)', 'info');
+    const parsed = await parseUploadedDocument(file);
+    const editor = document.getElementById('nbPageContent');
+    if (!editor) return;
+
+    const baseTitle = file.name.replace(/\.[^/.]+$/, '').trim() || 'Imported Document';
+
+    // Prepare a brand new page in the target folder
+    clearEditor(pendingImportFolderId);
+    pendingImportFolderId = null;
+
+    // Explicitly set the title input so saveCurrentPage uses the imported file's name
+    const titleEl = manualTitleInput || document.getElementById('nbPageTitle');
+    if (titleEl) {
+      titleEl.value = baseTitle;
+    }
+    const hdrTitle = document.getElementById('notebookName');
+    if (hdrTitle) hdrTitle.textContent = baseTitle;
+
+    editor.innerHTML = parsed.html || '<p>(Empty Document)</p>';
+    if (parsed.pdfArrayBuffer) {
+      await hydratePdfCanvases(editor, parsed.pdfArrayBuffer);
+    }
+    currentShapes = [];
+    renderAllShapes();
+    updateWordCount();
+
+    // Ensure we have a valid notebook ID or fallback to personal
+    if (!isPersonalMode && !currentNotebookId && currentGroupId) {
+      try {
+        const nbRes = await apiFetch('/api/notebooks/' + currentGroupId);
+        const notebooks = nbRes.data || [];
+        if (notebooks.length > 0) {
+          currentNotebookId = notebooks[0].id;
+        } else {
+          const created = await apiFetch('/api/notebooks', {
+            method: 'POST',
+            body: JSON.stringify({ groupId: currentGroupId, title: 'Workspace Notebook', visibility: 'shared' })
+          });
+          if (created && created.data) {
+            currentNotebookId = created.data.id;
+          }
+        }
+      } catch (nbErr) {
+        console.warn('[NotebookImport] Error resolving notebook:', nbErr);
+      }
+    } else if (!isPersonalMode && !currentNotebookId && !currentGroupId) {
+      const activeG = localStorage.getItem('groupspace_active_group_id');
+      if (activeG && activeG !== 'personal') {
+        currentGroupId = activeG;
+      } else {
+        isPersonalMode = true;
+      }
+    }
+
+    showToast('Imported "' + file.name + '" as a new document!', 'success');
+    await saveCurrentPage();
+  } catch (err) {
+    console.error('[ImportFile] Error importing document:', err);
+    showToast(err.message || 'Failed to import document.', 'error');
+  } finally {
+    event.target.value = '';
+  }
+}
+
+async function exportPage(format) {
+  const title = resolvePageTitle();
+  const editor = document.getElementById('nbPageContent');
+  const textContent = editor ? (editor.innerText || editor.textContent || '') : '';
+  const htmlContent = editor ? editor.innerHTML : '';
+  const safeName = title.replace(/[^a-z0-9_-]/gi, '_').slice(0, 80) || 'Notebook_Page';
+  const font = document.getElementById('nbFontFamily')?.value || 'Inter, sans-serif';
+  const lh = document.getElementById('nbLineHeight')?.value || '1.7';
+
+  if (format === 'txt') {
+    const textboxTexts = currentShapes
+      .filter(s => (s.type === 'textbox' || s.type === 'callout') && s.text)
+      .map(s => {
+        const d = document.createElement('div');
+        d.innerHTML = s.text;
+        return d.innerText || d.textContent || '';
+      })
+      .filter(Boolean)
+      .join('\n\n');
+
+    const fullText = [
+      title,
+      '='.repeat(Math.max(title.length, 12)),
+      '',
+      textContent,
+      textboxTexts ? '\n--- Text Boxes ---\n' + textboxTexts : ''
+    ].join('\n');
+
+    const blob = new Blob([fullText], { type: 'text/plain;charset=utf-8' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: safeName + '.txt' });
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast('Downloaded .txt', 'success');
+  } else if (format === 'pdf') {
+    if (typeof html2pdf === 'undefined') {
+      showToast('Loading PDF engine...', 'info');
+      const script = document.createElement('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+      script.onload = () => exportPage('pdf');
+      script.onerror = () => showToast('Failed to load PDF engine.', 'error');
+      document.head.appendChild(script);
+      return;
+    }
+
+    deselectAllShapes();
+    deselectMobileTable();
+    hideAllMarginGuides();
+    showToast('Generating PDF document...', 'info');
+
+    const canvasEl = document.getElementById('nbCanvas');
+    const paperPx = nbGetEffectivePaperPx(currentPageSetup);
+    const marginsPx = nbGetEffectiveMarginsPx(currentPageSetup, paperPx);
+    const maxShapeRight = currentShapes.reduce((maxR, s) => {
+      const right = isLineType(s.type)
+        ? Math.max(Number(s.x1) || 0, Number(s.x2) || 0) + 12
+        : (Number(s.x) || 0) + (Number(s.w) || 0) + 12;
+      return Math.max(maxR, right);
+    }, 0);
+    const maxShapeBottom = currentShapes.reduce((maxB, s) => {
+      const bottom = isLineType(s.type)
+        ? Math.max(Number(s.y1) || 0, Number(s.y2) || 0) + 12
+        : (Number(s.y) || 0) + (Number(s.h) || 0) + 12;
+      return Math.max(maxB, bottom);
+    }, 0);
+
+    const exportW = Math.max(paperPx.wPx, Math.ceil(maxShapeRight));
+    const exportBaseH = Math.max(paperPx.hPx, Math.ceil(maxShapeBottom));
+    const isLandscape = currentPageSetup.orientation === 'landscape' || exportW > exportBaseH;
+    const pdfWMm = Number(((exportW / 96) * 25.4).toFixed(2));
+    const pdfHMm = Number(((paperPx.hPx / 96) * 25.4).toFixed(2));
+    const pdfFormat = [Math.min(pdfWMm, pdfHMm), Math.max(pdfWMm, pdfHMm)];
+
+    const stage = document.createElement('div');
+    stage.style.cssText = [
+      'position:fixed',
+      'left:0',
+      'top:0',
+      `width:${exportW}px`,
+      'background:#ffffff',
+      'color:#0f172a',
+      '--nb-canvas-bg:#ffffff',
+      '--nb-canvas-text:#0f172a',
+      '--nb-border:#cbd5e1',
+      'z-index:-1',
+      'opacity:1',
+      'pointer-events:none',
+      'padding:0',
+      'margin:0',
+      'box-sizing:border-box',
+      `font-family:${font}`,
+      `line-height:${lh}`,
+      'overflow:visible'
+    ].join(';');
+
+    try {
+      const sheets = [canvasEl, ...Array.from(document.querySelectorAll('#nbCanvasContainer .nb-extra-sheet'))].filter(Boolean);
+      sheets.forEach((sheet, idx) => {
+        const clone = sheet.cloneNode(true);
+        clone.querySelectorAll('.nb-margin-guide, .shape-handle, .shape-delete-btn, .shape-rotate-handle, .shape-action-btn, .shape-resize-handle, .shape-rot-handle, .textbox-drag-bar, .shape-port, .nb-crop-handle, .nb-connector-handle, .nb-connector-delete-btn, .nb-block-toolbar, .nb-table-move-handle, .nb-table-resize-handle, .nb-table-resize-e, .nb-table-resize-s').forEach(el => el.remove());
+
+        // Copy drawn ink canvas pixels onto the cloned canvas element
+        const liveInk = sheet.querySelector('canvas.nb-ink-canvas');
+        const clonedInk = clone.querySelector('canvas.nb-ink-canvas');
+        if (liveInk && clonedInk && liveInk.width > 0 && liveInk.height > 0) {
+          clonedInk.width = liveInk.width;
+          clonedInk.height = liveInk.height;
+          const ctx = clonedInk.getContext('2d');
+          if (ctx) ctx.drawImage(liveInk, 0, 0);
+        }
+
+        // Format tables cleanly in PDF output
+        clone.querySelectorAll('table').forEach(tbl => {
+          const borderless = tbl.classList.contains('table-preset-borderless') || tbl.classList.contains('nb-table-no-border');
+          tbl.style.borderCollapse = 'collapse';
+          tbl.style.width = tbl.style.width || '100%';
+          tbl.querySelectorAll('th').forEach(th => {
+            if (!th.style.backgroundColor) th.style.backgroundColor = '#f1f5f9';
+            th.style.color = '#0f172a';
+            th.style.fontWeight = '700';
+            if (!borderless && !th.style.border) th.style.border = '1px solid #cbd5e1';
+            if (!th.style.padding) th.style.padding = '7px 10px';
+          });
+          tbl.querySelectorAll('td').forEach(td => {
+            td.style.color = '#0f172a';
+            if (!borderless && !td.style.border) td.style.border = '1px solid #cbd5e1';
+            if (!td.style.padding) td.style.padding = '7px 10px';
+          });
+        });
+
+        // Prepend document title inside the printable area of the first sheet without shifting absolute shape coords
+        if (idx === 0 && title) {
+          const clonedEditor = clone.querySelector('.nb-canvas-editor');
+          if (clonedEditor) {
+            const titleHeading = document.createElement('h1');
+            titleHeading.textContent = title;
+            titleHeading.style.cssText = 'margin:0 0 14px 0; padding-bottom:8px; border-bottom:2px solid #cbd5e1; font-size:22px; font-weight:800; color:#0f172a;';
+            clonedEditor.insertBefore(titleHeading, clonedEditor.firstChild);
+          }
+        }
+
+        const sheetMinH = idx === 0
+          ? Math.max(exportBaseH, sheet.scrollHeight || sheet.offsetHeight || paperPx.hPx)
+          : Math.max(paperPx.hPx, sheet.scrollHeight || sheet.offsetHeight || paperPx.hPx);
+
+        clone.style.cssText = [
+          'position:relative',
+          `width:${exportW}px`,
+          `max-width:${exportW}px`,
+          `min-width:${exportW}px`,
+          `min-height:${sheetMinH}px`,
+          `padding:${marginsPx.top}px ${marginsPx.right}px ${marginsPx.bottom}px ${marginsPx.left}px`,
+          'margin:0',
+          'box-sizing:border-box',
+          'border:none',
+          'border-radius:0',
+          'box-shadow:none',
+          'transform:none',
+          'background:#ffffff',
+          'color:#0f172a',
+          `font-family:${font}`,
+          `line-height:${lh}`,
+          'overflow:visible',
+          idx > 0 ? 'page-break-before:always; break-before:page;' : ''
+        ].join(';');
+        stage.appendChild(clone);
+      });
+
+      document.body.appendChild(stage);
+      await html2pdf().set({
+        margin: 0,
+        filename: safeName + '.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff', width: exportW, windowWidth: exportW },
+        jsPDF: { unit: 'mm', format: pdfFormat, orientation: isLandscape ? 'landscape' : 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'] }
+      }).from(stage).save();
+      showToast('Downloaded .pdf', 'success');
+    } catch (err) {
+      console.error('Notebook PDF export failed:', err);
+      showToast('Failed to generate PDF: ' + (err && err.message ? err.message : 'Unknown error'), 'error');
+    } finally {
+      if (stage.parentNode) stage.parentNode.removeChild(stage);
+    }
+  } else if (format === 'docx') {
+    try {
+      showToast('Generating Word (.docx)...', 'info');
+      const token = localStorage.getItem('groupspace_token');
+      const baseUrl = (typeof getApiBaseUrl === 'function') ? getApiBaseUrl() : '';
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+
+      let finalHtml = '<div>' + htmlContent + '</div>';
+      if (typeof currentShapes !== 'undefined' && currentShapes.length > 0) {
+        const textboxItems = currentShapes
+          .filter(s => (s.type === 'textbox' || s.type === 'callout') && s.text)
+          .map(s => '<div style="border:1px solid #cbd5e1; border-radius:6px; padding:10px; margin:12px 0; background:#f8fafc;">' + s.text + '</div>')
+          .join('');
+        if (textboxItems) {
+          finalHtml += '<div style="margin-top:24px; padding-top:12px; border-top:1px dashed #cbd5e1;"><p><strong>Text Boxes &amp; Callouts:</strong></p>' + textboxItems + '</div>';
+        }
+      }
+
+      let r;
+      try {
+        r = await fetch(baseUrl + '/api/notebooks/export/docx', {
+          method: 'POST',
+          headers,
+          credentials: 'include',
+          body: JSON.stringify({
+            groupId: currentGroupId,
+            notebookId: currentNotebookId || 0,
+            pageId: currentPageId || 0,
+            title,
+            htmlContent: finalHtml,
+            font: font.split(',')[0].replace(/'/g, '').trim(),
+            lineHeight: parseFloat(lh)
+          })
+        });
+      } catch (fetchErr) {
+        console.warn('[DocxExport] Backend export network error, falling back to client-side doc download:', fetchErr);
+      }
+
+      if (r && r.ok) {
+        const blob = await r.blob();
+        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: safeName + '.docx' });
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('Downloaded .docx', 'success');
+      } else {
+        // Fallback: Client-side Word-compatible HTML Document download
+        const wordHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+'<head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title>' +
+'<style>body{font-family:' + font + '; line-height:' + lh + '; color:#0f172a; margin:20mm 20mm;} h1{font-size:24pt;} p{margin:1em 0;}</style>' +
+'</head><body><h1>' + escapeHtml(title) + '</h1>' + finalHtml + '</body></html>';
+        const blob = new Blob(['\ufeff' + wordHtml], { type: 'application/msword' });
+        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: safeName + '.doc' });
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('Downloaded Word document (.doc)', 'success');
+      }
+    } catch (err) {
+      showToast(err.message || 'DOCX download failed', 'error');
+    }
+  }
+}
+
+function escapeHtml(s) {
+  return s ? String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') : '';
+}
+
+function showToast(msg, type) {
+  const c = document.getElementById('toastContainer');
+  if (!c) return;
+  const t = document.createElement('div');
+  t.className = 'toast ' + (type || 'success');
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+</script>
+</body>
+</html>
