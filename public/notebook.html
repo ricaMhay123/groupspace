@@ -270,6 +270,35 @@
       border-color: var(--nb-primary);
       color: var(--nb-primary);
     }
+    .nb-sidebar-filter {
+      display: flex;
+      gap: 4px;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--nb-border);
+      background: var(--nb-sidebar-bg);
+    }
+    .nb-sidebar-filter-btn {
+      flex: 1;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid var(--nb-border);
+      background: var(--nb-surface);
+      color: var(--nb-text-muted);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+    }
+    .nb-sidebar-filter-btn:hover {
+      color: var(--nb-text);
+      border-color: var(--nb-primary);
+    }
+    .nb-sidebar-filter-btn.active {
+      background: var(--nb-primary, #2563eb);
+      border-color: var(--nb-primary, #2563eb);
+      color: #ffffff;
+    }
 
     .nb-pages-list {
       flex: 1;
@@ -3081,6 +3110,10 @@
         <button type="button" class="mobile-hamburger-btn" style="min-width:36px; min-height:36px; padding:4px 8px; font-size:13px;" aria-label="Close folders drawer" onclick="toggleNbMobileSidebar(false)">✕</button>
       </div>
     </div>
+    <div id="nbSidebarFilter" class="nb-sidebar-filter" role="tablist" aria-label="Filter workspace documents" style="display:none;">
+      <button type="button" class="nb-sidebar-filter-btn active" data-nb-filter="all" onclick="setNotebookSidebarFilter('all')">All Workspace</button>
+      <button type="button" class="nb-sidebar-filter-btn" data-nb-filter="mine" onclick="setNotebookSidebarFilter('mine')">My Files</button>
+    </div>
     <div class="nb-pages-list" id="nbPagesList"><div class="nb-empty-pages">Loading documents...</div></div>
     <div class="nb-sidebar-footer">
       <button class="btn-nb btn-nb-outline" onclick="newPage()">+ New Blank Document</button>
@@ -4224,6 +4257,8 @@ let isPersonalMode = false;
 let currentGroupRole = 'member';
 let currentGroupMembers = [];
 let currentNotebookId = null;
+let workspaceNotebooks = [];
+let sidebarOwnerFilter = 'all';
 let currentPageId = null;
 let currentFolderId = null;
 let pendingImportFolderId = null;
@@ -4285,6 +4320,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const inboundNoteId = params.get('noteId') || null;
 
   if (isPersonalMode) {
+    const filterBar = document.getElementById('nbSidebarFilter');
+    if (filterBar) filterBar.style.display = 'none';
     const brandBackLink = document.getElementById('nbBrandBackLink');
     if (brandBackLink) {
       brandBackLink.href = currentGroupId ? ('dashboard.html?groupId=' + currentGroupId + '&tab=personal') : 'dashboard.html?tab=personal';
@@ -4301,6 +4338,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const shareBtn = document.getElementById('sharePageBtn');
     if (shareBtn) shareBtn.style.display = 'none';
   } else if (currentGroupId) {
+    const filterBar = document.getElementById('nbSidebarFilter');
+    if (filterBar) filterBar.style.display = 'flex';
     const brandBackLink = document.getElementById('nbBrandBackLink');
     if (brandBackLink) {
       brandBackLink.href = 'dashboard.html?groupId=' + currentGroupId + '&tab=notebook';
@@ -4353,24 +4392,34 @@ async function loadNotebook() {
     return;
   }
   try {
-    if (!currentNotebookId) {
+    if (currentGroupId) {
       const nbRes = await apiFetch('/api/notebooks/' + currentGroupId);
-      const notebooks = nbRes.data || [];
+      const notebooks = Array.isArray(nbRes.data) ? nbRes.data : [];
+      workspaceNotebooks = notebooks;
       if (Array.isArray(nbRes.folders)) {
         folders = nbRes.folders;
       }
-      if (notebooks.length > 0) {
-        currentNotebookId = notebooks[0].id;
-        const hdr = document.getElementById('notebookName');
-        if (hdr) hdr.textContent = (notebooks[0].title || 'Workspace Notebook');
+      if (!currentNotebookId) {
+        if (notebooks.length > 0) {
+          currentNotebookId = notebooks[0].id;
+          const hdr = document.getElementById('notebookName');
+          if (hdr) hdr.textContent = (notebooks[0].title || 'Workspace Notebook');
+        } else {
+          const created = await apiFetch('/api/notebooks', {
+            method: 'POST',
+            body: JSON.stringify({ groupId: currentGroupId, title: 'Workspace Notebook', visibility: 'shared' })
+          });
+          currentNotebookId = created.data.id;
+          workspaceNotebooks = [created.data];
+          const hdr = document.getElementById('notebookName');
+          if (hdr) hdr.textContent = 'Workspace Notebook';
+        }
       } else {
-        const created = await apiFetch('/api/notebooks', {
-          method: 'POST',
-          body: JSON.stringify({ groupId: currentGroupId, title: 'Workspace Notebook', visibility: 'shared' })
-        });
-        currentNotebookId = created.data.id;
-        const hdr = document.getElementById('notebookName');
-        if (hdr) hdr.textContent = 'Workspace Notebook';
+        const matchedNb = notebooks.find(n => Number(n.id) === Number(currentNotebookId));
+        if (matchedNb) {
+          const hdr = document.getElementById('notebookName');
+          if (hdr) hdr.textContent = (matchedNb.title || 'Workspace Notebook');
+        }
       }
     }
     await loadPages();
@@ -4439,16 +4488,33 @@ async function loadPages() {
 
     let combinedPages = [];
 
-    // 1. Collaborative notebook pages
-    if (currentNotebookId) {
-      try {
-        const res = await apiFetch('/api/notebooks/' + currentNotebookId + '/pages');
-        const pagesData = res.data;
-        const nbPages = (pagesData && Array.isArray(pagesData.pages)) ? pagesData.pages : [];
-        combinedPages.push(...nbPages);
-      } catch (e) {
-        console.warn('[Notebook] pages fetch failed:', e.message);
-      }
+    // 1. Collaborative notebook pages across all visible notebooks in this workspace
+    const notebookIdsToFetch = [...new Set(
+      [
+        ...(Array.isArray(workspaceNotebooks) ? workspaceNotebooks.map(n => Number(n.id)) : []),
+        currentNotebookId ? Number(currentNotebookId) : null
+      ].filter(id => id && !Number.isNaN(id))
+    )];
+    if (notebookIdsToFetch.length > 0) {
+      const nbResults = await Promise.all(
+        notebookIdsToFetch.map(async (nbId) => {
+          try {
+            const res = await apiFetch('/api/notebooks/' + nbId + '/pages');
+            const pagesData = res.data;
+            return (pagesData && Array.isArray(pagesData.pages))
+              ? pagesData.pages.map(p => ({ ...p, notebook_id: Number(p.notebook_id || nbId) }))
+              : [];
+          } catch (e) {
+            console.warn('[Notebook] pages fetch failed for notebook', nbId, e.message);
+            return [];
+          }
+        })
+      );
+      nbResults.flat().forEach(p => {
+        if (!combinedPages.some(existing => Number(existing.id) === Number(p.id))) {
+          combinedPages.push(p);
+        }
+      });
     }
 
     // 2. Also check flat notes from /api/groups/:groupId/notes
@@ -4506,16 +4572,41 @@ function populateFolderSelectDropdown() {
     folders.map(f => `<option value="${f.id}" ${String(f.id) === currentVal ? 'selected' : ''}>${escapeHtml(f.name)}</option>`).join('');
 }
 
+function setNotebookSidebarFilter(mode) {
+  sidebarOwnerFilter = (mode === 'mine') ? 'mine' : 'all';
+  document.querySelectorAll('#nbSidebarFilter [data-nb-filter]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-nb-filter') === sidebarOwnerFilter);
+  });
+  renderPagesList();
+}
+
+function isOwnedByCurrentUser(item) {
+  if (!item || !currentUser || !currentUser.id) return false;
+  const ownerId = item.created_by ?? item.author_user_id ?? item.created_by_user_id;
+  return ownerId !== undefined && ownerId !== null && Number(ownerId) === Number(currentUser.id);
+}
+
 function renderPagesList() {
   const list = document.getElementById('nbPagesList');
   if (!list) return;
 
+  const isMineOnly = !isPersonalMode && sidebarOwnerFilter === 'mine';
+  const visiblePages = isMineOnly ? pages.filter(isOwnedByCurrentUser) : pages;
+  const visibleFolders = isMineOnly
+    ? folders.filter(f => isOwnedByCurrentUser(f) || visiblePages.some(p => Number(p.folder_id) === Number(f.id)))
+    : folders;
+
+  if (isMineOnly && visibleFolders.length === 0 && visiblePages.length === 0) {
+    list.innerHTML = '<div class="nb-empty-pages">No folders or documents created by you yet.<br>Switch to <strong>All Workspace</strong> to see team files, or click <strong>+ Folder</strong> / <strong>+ New Document</strong>.</div>';
+    return;
+  }
+
   let html = '';
 
   // Render Folder Tree
-  if (folders.length > 0) {
-    html += folders.map(folder => {
-      const folderPages = pages.filter(p => Number(p.folder_id) === Number(folder.id));
+  if (visibleFolders.length > 0) {
+    html += visibleFolders.map(folder => {
+      const folderPages = visiblePages.filter(p => Number(p.folder_id) === Number(folder.id));
       const isCollapsed = collapsedFolders.has(Number(folder.id));
       return `
         <div class="nb-folder-block" data-folder-id="${folder.id}">
@@ -4549,8 +4640,8 @@ function renderPagesList() {
   }
 
   // Render Root / Uncategorized Pages
-  const rootPages = pages.filter(p => !p.folder_id || !folders.some(f => Number(f.id) === Number(p.folder_id)));
-  if (folders.length > 0 && rootPages.length > 0) {
+  const rootPages = visiblePages.filter(p => !p.folder_id || !folders.some(f => Number(f.id) === Number(p.folder_id)));
+  if (visibleFolders.length > 0 && rootPages.length > 0) {
     html += `<div class="nb-section-label">Uncategorized Documents</div>`;
   }
   html += rootPages.map(p => renderSidebarPageItem(p)).join('');
@@ -5168,7 +5259,8 @@ async function saveCurrentPage() {
           body: JSON.stringify({ title, content: serializedContent, folderId: currentFolderId })
         });
       } else {
-        await apiFetch('/api/notebooks/' + currentNotebookId + '/pages/' + currentPageId, {
+        const targetNotebookId = (currentPageObj && currentPageObj.notebook_id) ? currentPageObj.notebook_id : currentNotebookId;
+        await apiFetch('/api/notebooks/' + targetNotebookId + '/pages/' + currentPageId, {
           method: 'PATCH',
           body: JSON.stringify({ title, content: serializedContent, folderId: currentFolderId })
         });

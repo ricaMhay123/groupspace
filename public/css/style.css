@@ -5144,6 +5144,8 @@ html.dark .card-highlight-pulse,
 }
 
 /* Suppress browser native writing assistant bubbles, autocomplete popups & ms clear/reveal */
+input[type="password"]::-ms-clear,
+input[type="password"]::-ms-reveal,
 #newCommentInput::-ms-clear,
 #newCommentInput::-ms-reveal,
 #topicTitle::-ms-clear,

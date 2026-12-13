@@ -29,11 +29,18 @@ async function loadNotebookPages(groupId = null) {
   if (!container || !activeGroupId) return;
 
   try {
+    const fetchNotebookJson = async (url) => {
+      if (typeof apiFetch === 'function') {
+        return await apiFetch(url);
+      }
+      const token = localStorage.getItem('groupspace_token');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const r = await fetch(url, { credentials: 'include', headers });
+      return await r.json();
+    };
+
     // 1. Fetch from /api/notebooks/:groupId
-    const res = await fetch(`/api/notebooks/${activeGroupId}`, {
-      credentials: 'same-origin'
-    });
-    const result = await res.json();
+    const result = await fetchNotebookJson(`/api/notebooks/${activeGroupId}`);
 
     let items = [];
 
@@ -49,8 +56,7 @@ async function loadNotebookPages(groupId = null) {
     // 2. If no items yet, check if there's a notebookId to query /api/notebooks/pages/:notebookId
     if (items.length === 0 && result && Array.isArray(result.data) && result.data.length > 0 && result.data[0].id) {
       const primaryNotebookId = result.data[0].id;
-      const pagesRes = await fetch(`/api/notebooks/pages/${primaryNotebookId}`, { credentials: 'same-origin' });
-      const pagesData = await pagesRes.json();
+      const pagesData = await fetchNotebookJson(`/api/notebooks/pages/${primaryNotebookId}`);
       if (pagesData && pagesData.data && Array.isArray(pagesData.data.pages)) {
         items = pagesData.data.pages;
       }

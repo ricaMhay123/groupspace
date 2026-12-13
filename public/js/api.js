@@ -105,6 +105,27 @@ async function logoutUser() {
   window.location.href = 'login.html';
 }
 
+// Keep tabs in sync if another tab logs out or switches to a different account
+if (!window.__gsStorageSessionSyncBound) {
+  window.__gsStorageSessionSyncBound = true;
+  window.addEventListener('storage', (e) => {
+    if (!e || (e.key !== 'groupspace_token' && e.key !== 'groupspace_user')) return;
+    const path = window.location.pathname || '';
+    if (path.endsWith('login.html') || path.endsWith('register.html') || path.endsWith('index.html')) {
+      return;
+    }
+    const nextToken = localStorage.getItem('groupspace_token');
+    if (!nextToken) {
+      window.location.href = 'login.html';
+      return;
+    }
+    if (e.key === 'groupspace_token' && e.oldValue && e.newValue && e.oldValue !== e.newValue) {
+      localStorage.removeItem('groupspace_active_group_id');
+      window.location.href = 'workspaces.html';
+    }
+  });
+}
+
 function showToast(message, type = 'success') {
   const container = document.getElementById('toastContainer');
   if (!container) return;

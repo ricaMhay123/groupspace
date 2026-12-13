@@ -285,6 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const res = await fetch(`${getApiBaseUrl()}/api/auth/login`, {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password })
         });
@@ -620,6 +621,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const res = await fetch(`${getApiBaseUrl()}/api/auth/register`, {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             username: pendingRegistrationData.username || pendingRegistrationData.fullName,
