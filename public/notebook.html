@@ -1425,7 +1425,9 @@
     }
     .shape-port.snap-active {
       background: #10b981;
-      transform: scale(1.45);
+      border-color: #ffffff;
+      transform: scale(1.55);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35), 0 2px 6px rgba(16, 185, 129, 0.45);
     }
 
     /* ── Floating Draggable & Rotatable TextBox ── */
@@ -9310,17 +9312,36 @@ function ensureConnectorProps(c) {
   return c;
 }
 
+function getShapePortNormalized(type, port) {
+  if (type === 'diamond') {
+    return ({
+      top: { x: 0.5, y: 0.03 },
+      right: { x: 0.97, y: 0.5 },
+      bottom: { x: 0.5, y: 0.97 },
+      left: { x: 0.03, y: 0.5 }
+    })[port] || { x: 0.5, y: 0.5 };
+  }
+  if (window.FlowchartSymbols && typeof window.FlowchartSymbols.getPortAnchor === 'function' && window.FlowchartSymbols.hasDef(type)) {
+    return window.FlowchartSymbols.getPortAnchor(type, port);
+  }
+  return ({
+    top: { x: 0.5, y: 0 },
+    right: { x: 1, y: 0.5 },
+    bottom: { x: 0.5, y: 1 },
+    left: { x: 0, y: 0.5 }
+  })[port] || { x: 0.5, y: 0.5 };
+}
+
 function getShapePortCoords(shape, port) {
   const x = Number(shape.x) || 0;
   const y = Number(shape.y) || 0;
   const w = Number(shape.w) || 160;
   const h = Number(shape.h) || 95;
-  let px = x + w / 2;
-  let py = y + h / 2;
-  if (port === 'top') { px = x + w / 2; py = y; }
-  else if (port === 'right') { px = x + w; py = y + h / 2; }
-  else if (port === 'bottom') { px = x + w / 2; py = y + h; }
-  else if (port === 'left') { px = x; py = y + h / 2; }
+  const anchor = getShapePortNormalized(shape && shape.type, port);
+  const nx = (shape && shape.flipped) ? (1 - anchor.x) : anchor.x;
+  const ny = anchor.y;
+  let px = x + w * nx;
+  let py = y + h * ny;
 
   const rot = Number(shape.rot) || 0;
   if (rot !== 0) {
@@ -9335,28 +9356,29 @@ function getShapePortCoords(shape, port) {
   return { x: Math.round(px), y: Math.round(py) };
 }
 
-function findNearestShapePort(px, py, maxDist = 22) {
+function findNearestShapePort(px, py, maxDist = 30, exclude = null) {
   let best = null;
   let bestDist = maxDist;
   const ports = ['top', 'right', 'bottom', 'left'];
   currentShapes.forEach(s => {
-    if (isLineType(s.type) || s.type === 'picture') return;
+    if (isLineType(s.type) || s.type === 'picture' || s.type === 'textbox') return;
     ports.forEach(port => {
+      if (exclude && s.id === exclude.shapeId && (!exclude.port || exclude.port === port)) return;
       const coords = getShapePortCoords(s, port);
       const d = Math.hypot(coords.x - px, coords.y - py);
       if (d <= bestDist) {
         bestDist = d;
-        best = { shapeId: s.id, port, x: coords.x, y: coords.y };
+        best = { shapeId: s.id, port, x: coords.x, y: coords.y, dist: d };
       }
     });
   });
   return best;
 }
 
-function findNearestFreeConnectorForShape(shapeData, candX, candY, elW, elH, maxDist = 22) {
-  if (!shapeData || shapeData.type === 'picture' || isLineType(shapeData.type)) return null;
+function findNearestFreeConnectorForShape(shapeData, candX, candY, elW, elH, maxDist = 30) {
+  if (!shapeData || shapeData.type === 'picture' || shapeData.type === 'textbox' || isLineType(shapeData.type)) return null;
   const ports = ['top', 'right', 'bottom', 'left'];
-  const tempShape = { x: candX, y: candY, w: elW, h: elH, rot: shapeData.rot || 0 };
+  const tempShape = { type: shapeData.type, x: candX, y: candY, w: elW, h: elH, rot: shapeData.rot || 0, flipped: !!shapeData.flipped };
   const portPoints = ports.map(port => ({ port, pt: getShapePortCoords(tempShape, port) }));
 
   let best = null;
@@ -9423,12 +9445,19 @@ function attachAlignedFreeConnectorsToShape(shapeData, primarySnap) {
   updateAllConnectedConnectorsLive();
 }
 
-function highlightActiveSnapPort(match) {
+function highlightActiveSnapPorts(matches) {
   document.querySelectorAll('.shape-port.snap-active').forEach(p => p.classList.remove('snap-active'));
-  if (!match) return;
-  const shapeEl = document.getElementById(match.shapeId);
-  const portEl = shapeEl ? shapeEl.querySelector(`.shape-port.${match.port}`) : null;
-  if (portEl) portEl.classList.add('snap-active');
+  if (!Array.isArray(matches)) return;
+  matches.forEach(match => {
+    if (!match || !match.shapeId || !match.port) return;
+    const shapeEl = document.getElementById(match.shapeId);
+    const portEl = shapeEl ? shapeEl.querySelector(`.shape-port.${match.port}`) : null;
+    if (portEl) portEl.classList.add('snap-active');
+  });
+}
+
+function highlightActiveSnapPort(match) {
+  highlightActiveSnapPorts(match ? [match] : []);
 }
 
 function syncConnectedConnectors() {
@@ -9906,6 +9935,8 @@ function bindConnectorBodyInteraction(hitEl, connData) {
     const initY2 = connData.y2;
     const pointerId = e.pointerId;
     const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+    const snapRadius = touchMode ? 38 : 30;
+    const layer = document.getElementById('nbShapesLayer');
     let moved = false;
 
     if (hitEl.setPointerCapture) {
@@ -9919,15 +9950,79 @@ function bindConnectorBodyInteraction(hitEl, connData) {
         moved = true;
         connData.startConn = null;
         connData.endConn = null;
+        if (layer) layer.classList.add('show-all-ports');
       }
       if (!moved) return;
       const sheet = document.getElementById('nbCanvas');
       const maxX = sheet ? sheet.clientWidth : 900;
       const maxY = sheet ? sheet.clientHeight : 900;
-      connData.x1 = Math.round(Math.max(0, Math.min(maxX, initX1 + dx)));
-      connData.y1 = Math.round(Math.max(0, Math.min(maxY, initY1 + dy)));
-      connData.x2 = Math.round(Math.max(0, Math.min(maxX, initX2 + dx)));
-      connData.y2 = Math.round(Math.max(0, Math.min(maxY, initY2 + dy)));
+      const rawX1 = Math.max(0, Math.min(maxX, initX1 + dx));
+      const rawY1 = Math.max(0, Math.min(maxY, initY1 + dy));
+      const rawX2 = Math.max(0, Math.min(maxX, initX2 + dx));
+      const rawY2 = Math.max(0, Math.min(maxY, initY2 + dy));
+
+      let startMatch = findNearestShapePort(rawX1, rawY1, snapRadius);
+      let endMatch = findNearestShapePort(rawX2, rawY2, snapRadius);
+      if (startMatch && endMatch && startMatch.shapeId === endMatch.shapeId) {
+        if (startMatch.dist <= endMatch.dist) endMatch = null;
+        else startMatch = null;
+      }
+
+      const activeMatches = [];
+      if (startMatch && endMatch) {
+        connData.x1 = startMatch.x;
+        connData.y1 = startMatch.y;
+        connData.x2 = endMatch.x;
+        connData.y2 = endMatch.y;
+        connData.startConn = { shapeId: startMatch.shapeId, port: startMatch.port };
+        connData.endConn = { shapeId: endMatch.shapeId, port: endMatch.port };
+        activeMatches.push(startMatch, endMatch);
+      } else if (startMatch) {
+        const sx = startMatch.x - rawX1;
+        const sy = startMatch.y - rawY1;
+        connData.x1 = startMatch.x;
+        connData.y1 = startMatch.y;
+        connData.x2 = Math.round(Math.max(0, Math.min(maxX, rawX2 + sx)));
+        connData.y2 = Math.round(Math.max(0, Math.min(maxY, rawY2 + sy)));
+        connData.startConn = { shapeId: startMatch.shapeId, port: startMatch.port };
+        activeMatches.push(startMatch);
+        const secondaryEnd = findNearestShapePort(connData.x2, connData.y2, snapRadius, { shapeId: startMatch.shapeId });
+        if (secondaryEnd) {
+          connData.x2 = secondaryEnd.x;
+          connData.y2 = secondaryEnd.y;
+          connData.endConn = { shapeId: secondaryEnd.shapeId, port: secondaryEnd.port };
+          activeMatches.push(secondaryEnd);
+        } else {
+          connData.endConn = null;
+        }
+      } else if (endMatch) {
+        const sx = endMatch.x - rawX2;
+        const sy = endMatch.y - rawY2;
+        connData.x2 = endMatch.x;
+        connData.y2 = endMatch.y;
+        connData.x1 = Math.round(Math.max(0, Math.min(maxX, rawX1 + sx)));
+        connData.y1 = Math.round(Math.max(0, Math.min(maxY, rawY1 + sy)));
+        connData.endConn = { shapeId: endMatch.shapeId, port: endMatch.port };
+        activeMatches.push(endMatch);
+        const secondaryStart = findNearestShapePort(connData.x1, connData.y1, snapRadius, { shapeId: endMatch.shapeId });
+        if (secondaryStart) {
+          connData.x1 = secondaryStart.x;
+          connData.y1 = secondaryStart.y;
+          connData.startConn = { shapeId: secondaryStart.shapeId, port: secondaryStart.port };
+          activeMatches.push(secondaryStart);
+        } else {
+          connData.startConn = null;
+        }
+      } else {
+        connData.x1 = Math.round(rawX1);
+        connData.y1 = Math.round(rawY1);
+        connData.x2 = Math.round(rawX2);
+        connData.y2 = Math.round(rawY2);
+        connData.startConn = null;
+        connData.endConn = null;
+      }
+
+      highlightActiveSnapPorts(activeMatches);
       updateLiveConnectorDOM(connData);
     }
 
@@ -9938,7 +10033,13 @@ function bindConnectorBodyInteraction(hitEl, connData) {
       if (hitEl.releasePointerCapture) {
         try { hitEl.releasePointerCapture(pointerId); } catch (_) {}
       }
-      if (moved) scheduleAutoSave();
+      if (layer) layer.classList.remove('show-all-ports');
+      highlightActiveSnapPorts([]);
+      if (moved) {
+        renderAllShapes();
+        selectShapeById(connData.id);
+        scheduleAutoSave();
+      }
     }
 
     window.addEventListener('pointermove', onMove, true);
@@ -9964,7 +10065,9 @@ function startConnectorEndpointDrag(connData, whichEnd, e) {
   if (layer) layer.classList.add('show-all-ports');
 
   const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
-  const snapRadius = isTouchMobile(e) ? 30 : 22;
+  const snapRadius = isTouchMobile(e) ? 38 : 30;
+  const otherConn = whichEnd === 'start' ? connData.endConn : connData.startConn;
+  const exclude = (otherConn && otherConn.shapeId) ? { shapeId: otherConn.shapeId, port: otherConn.port } : null;
 
   function onMove(ev) {
     const sheet = document.getElementById('nbCanvas');
@@ -9972,7 +10075,7 @@ function startConnectorEndpointDrag(connData, whichEnd, e) {
     const px = Math.max(0, Math.min(sheet ? sheet.clientWidth : 900, (ev.clientX - rect.left) / zoomFactor));
     const py = Math.max(0, Math.min(sheet ? sheet.clientHeight : 900, (ev.clientY - rect.top) / zoomFactor));
 
-    const match = findNearestShapePort(px, py, snapRadius);
+    const match = findNearestShapePort(px, py, snapRadius, exclude);
     highlightActiveSnapPort(match);
 
     const finalX = match ? match.x : Math.round(px);
@@ -10483,10 +10586,10 @@ function createShapeElement(shapeData) {
 
   const portsHtml = (t === 'picture' || t === 'textbox')
     ? ''
-    : `<div class="shape-port top" data-port="top" title="Drag to connect arrow"></div>
-       <div class="shape-port right" data-port="right" title="Drag to connect arrow"></div>
-       <div class="shape-port bottom" data-port="bottom" title="Drag to connect arrow"></div>
-       <div class="shape-port left" data-port="left" title="Drag to connect arrow"></div>`;
+    : ['top', 'right', 'bottom', 'left'].map(portName => {
+        const a = getShapePortNormalized(t, portName);
+        return `<div class="shape-port ${portName}" data-port="${portName}" style="left:${(a.x * 100).toFixed(2)}%; top:${(a.y * 100).toFixed(2)}%;" title="Drag to connect arrow"></div>`;
+      }).join('\n       ');
 
   el.innerHTML = `
     ${innerVisual}
@@ -10615,7 +10718,7 @@ function bindShapeInteractions(shapeEl, shapeData) {
         const elH = shapeEl.offsetHeight || Number(shapeData.h) || 60;
         const snapped = snapAndShowMarginGuides(sheet, initialX + dx, initialY + dy, elW, elH, 10);
 
-        const connSnapRadius = touchMode ? 28 : 22;
+        const connSnapRadius = touchMode ? 38 : 30;
         const connSnap = findNearestFreeConnectorForShape(shapeData, snapped.x, snapped.y, elW, elH, connSnapRadius);
         if (connSnap) {
           pendingConnectorSnap = connSnap;

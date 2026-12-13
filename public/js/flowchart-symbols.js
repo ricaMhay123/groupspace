@@ -57,6 +57,7 @@
       defaultText: 'Input / Output',
       hasText: true,
       textPad: '8px 20%',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.88, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.12, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<polygon points="20,6 96,6 80,94 4,94" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -68,6 +69,7 @@
       defaultText: 'Document',
       hasText: true,
       textPad: '8px 12px 22%',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.96, y: 0.50 }, bottom: { x: 0.50, y: 0.79 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<path d="M 4,6 H 96 V 76 C 70,60 30,98 4,82 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -79,6 +81,7 @@
       defaultText: 'Documents',
       hasText: true,
       textPad: '16% 18% 22% 10px',
+      ports: { top: { x: 0.50, y: 0.05 }, right: { x: 0.96, y: 0.50 }, bottom: { x: 0.50, y: 0.80 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `
           <path d="M 16,14 V 5 H 96 V 68 C 80,62 66,70 50,74" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
@@ -94,6 +97,7 @@
       defaultText: 'Subprocess',
       hasText: true,
       textPad: '8px 18%',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.96, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `
           <rect x="4" y="6" width="92" height="88" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke" />
@@ -109,6 +113,7 @@
       defaultText: 'Alt Process',
       hasText: true,
       textPad: '8px 12px',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.96, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<rect x="4" y="6" width="92" height="88" rx="18" ry="18" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke" />`;
       }
@@ -120,6 +125,7 @@
       defaultText: 'Preparation',
       hasText: true,
       textPad: '8px 18%',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.97, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.03, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<polygon points="18,6 82,6 97,50 82,94 18,94 3,50" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -131,6 +137,7 @@
       defaultText: 'Manual Input',
       hasText: true,
       textPad: '24% 10px 8px',
+      ports: { top: { x: 0.50, y: 0.15 }, right: { x: 0.96, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<polygon points="4,24 96,6 96,94 4,94" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -142,6 +149,7 @@
       defaultText: 'Manual Loop',
       hasText: true,
       textPad: '8px 20%',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.88, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.12, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<polygon points="4,6 96,6 80,94 20,94" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -153,6 +161,7 @@
       defaultText: 'Loop Limit',
       hasText: true,
       textPad: '14% 12px 8px',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.96, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<polygon points="20,6 80,6 96,26 96,94 4,94 4,26" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -164,6 +173,7 @@
       defaultText: 'Delay',
       hasText: true,
       textPad: '8px 20% 8px 10px',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.96, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<path d="M 4,6 H 60 C 86,6 96,24 96,50 C 96,76 86,94 60,94 H 4 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -175,6 +185,7 @@
       defaultText: 'Database',
       hasText: true,
       textPad: '32% 10px 10px',
+      ports: { top: { x: 0.50, y: 0.07 }, right: { x: 0.94, y: 0.50 }, bottom: { x: 0.50, y: 0.96 }, left: { x: 0.06, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `
           <path d="M 6,20 V 80 C 6,90 26,96 50,96 C 74,96 94,90 94,80 V 20 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
@@ -189,6 +200,7 @@
       defaultText: 'Stored Data',
       hasText: true,
       textPad: '8px 18%',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.835, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.10, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<path d="M 22,6 H 94 C 80,30 80,70 94,94 H 22 C 6,70 6,30 22,6 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -200,6 +212,7 @@
       defaultText: 'Memory',
       hasText: true,
       textPad: '26% 10px 8px 22%',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.96, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `
           <rect x="4" y="6" width="92" height="88" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke" />
@@ -215,6 +228,7 @@
       defaultText: 'Direct Data',
       hasText: true,
       textPad: '8px 24% 8px 16%',
+      ports: { top: { x: 0.50, y: 0.08 }, right: { x: 0.94, y: 0.50 }, bottom: { x: 0.50, y: 0.92 }, left: { x: 0.10, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `
           <path d="M 22,8 H 82 C 94,8 96,92 82,92 H 22 C 6,92 6,8 22,8 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
@@ -229,6 +243,7 @@
       defaultText: 'Tape',
       hasText: true,
       textPad: '14% 16%',
+      ports: { top: { x: 0.48, y: 0.06 }, right: { x: 0.90, y: 0.48 }, bottom: { x: 0.48, y: 0.90 }, left: { x: 0.06, y: 0.48 } },
       svg(fill, stroke, sw) {
         return `
           <circle cx="48" cy="48" r="42" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke" />
@@ -243,6 +258,7 @@
       defaultText: 'Card',
       hasText: true,
       textPad: '18% 10px 8px',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.96, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<polygon points="24,6 96,6 96,94 4,94 4,28" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -254,6 +270,7 @@
       defaultText: 'Paper Tape',
       hasText: true,
       textPad: '22% 10px',
+      ports: { top: { x: 0.50, y: 0.15 }, right: { x: 0.96, y: 0.50 }, bottom: { x: 0.50, y: 0.85 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<path d="M 4,16 C 28,30 72,0 96,16 V 84 C 72,70 28,100 4,84 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -265,6 +282,7 @@
       defaultText: 'Display',
       hasText: true,
       textPad: '10px 18% 10px 24%',
+      ports: { top: { x: 0.50, y: 0.08 }, right: { x: 0.91, y: 0.50 }, bottom: { x: 0.50, y: 0.92 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<path d="M 26,8 H 76 C 95,8 96,92 76,92 H 26 L 4,50 Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -276,6 +294,7 @@
       defaultText: 'A',
       hasText: true,
       textPad: '8px',
+      ports: { top: { x: 0.50, y: 0.05 }, right: { x: 0.95, y: 0.50 }, bottom: { x: 0.50, y: 0.95 }, left: { x: 0.05, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<circle cx="50" cy="50" r="45" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke" />`;
       }
@@ -287,6 +306,7 @@
       defaultText: '1',
       hasText: true,
       textPad: '10% 10px 26%',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.94, y: 0.50 }, bottom: { x: 0.50, y: 0.95 }, left: { x: 0.06, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<polygon points="6,6 94,6 94,64 50,95 6,64" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -298,6 +318,7 @@
       defaultText: 'Merge',
       hasText: true,
       textPad: '10% 22% 36%',
+      ports: { top: { x: 0.50, y: 0.08 }, right: { x: 0.735, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.265, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<polygon points="4,8 96,8 50,94" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -309,6 +330,7 @@
       defaultText: 'Extract',
       hasText: true,
       textPad: '36% 22% 10%',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.735, y: 0.50 }, bottom: { x: 0.50, y: 0.92 }, left: { x: 0.265, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<polygon points="50,6 96,92 4,92" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -320,6 +342,7 @@
       defaultText: '',
       hasText: false,
       textPad: '8px',
+      ports: { top: { x: 0.50, y: 0.06 }, right: { x: 0.54, y: 0.50 }, bottom: { x: 0.50, y: 0.94 }, left: { x: 0.46, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `<polygon points="8,6 92,6 8,94 92,94" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />`;
       }
@@ -331,6 +354,7 @@
       defaultText: '',
       hasText: false,
       textPad: '8px',
+      ports: { top: { x: 0.50, y: 0.04 }, right: { x: 0.96, y: 0.50 }, bottom: { x: 0.50, y: 0.96 }, left: { x: 0.04, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `
           <polygon points="50,4 96,50 50,96 4,50" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
@@ -345,6 +369,7 @@
       defaultText: '',
       hasText: false,
       textPad: '8px',
+      ports: { top: { x: 0.50, y: 0.05 }, right: { x: 0.95, y: 0.50 }, bottom: { x: 0.50, y: 0.95 }, left: { x: 0.05, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `
           <circle cx="50" cy="50" r="45" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke" />
@@ -360,6 +385,7 @@
       defaultText: '',
       hasText: false,
       textPad: '8px',
+      ports: { top: { x: 0.50, y: 0.05 }, right: { x: 0.95, y: 0.50 }, bottom: { x: 0.50, y: 0.95 }, left: { x: 0.05, y: 0.50 } },
       svg(fill, stroke, sw) {
         return `
           <circle cx="50" cy="50" r="45" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke" />
@@ -370,12 +396,27 @@
     }
   };
 
+  const DEFAULT_PORTS = {
+    top: { x: 0.5, y: 0 },
+    right: { x: 1, y: 0.5 },
+    bottom: { x: 0.5, y: 1 },
+    left: { x: 0, y: 0.5 }
+  };
+
   function hasDef(type) {
     return Boolean(type && Object.prototype.hasOwnProperty.call(SYMBOL_DEFS, type));
   }
 
   function getDef(type) {
     return hasDef(type) ? SYMBOL_DEFS[type] : null;
+  }
+
+  function getPortAnchor(type, port) {
+    const def = getDef(type);
+    if (def && def.ports && def.ports[port]) {
+      return def.ports[port];
+    }
+    return DEFAULT_PORTS[port] || { x: 0.5, y: 0.5 };
   }
 
   function isTextEditable(type) {
@@ -449,6 +490,7 @@
     SYMBOL_DEFS,
     hasDef,
     getDef,
+    getPortAnchor,
     isTextEditable,
     buildInnerHtml,
     buildEmbeddedHtml,
