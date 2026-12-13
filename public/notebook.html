@@ -1331,7 +1331,7 @@
       transition: filter 0.12s ease;
     }
     .nb-connector-group.selected .nb-connector-path {
-      filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.55));
+      filter: drop-shadow(0 0 5px rgba(37, 99, 235, 0.85));
     }
     .nb-connector-handle {
       position: absolute;
@@ -1406,10 +1406,13 @@
       border: 1px solid transparent;
       transition: border-color 0.12s ease, box-shadow 0.12s ease;
     }
-    .nb-connector-label:hover,
-    .nb-connector-label.is-selected {
+    .nb-connector-label:hover {
       border-color: rgba(37, 99, 235, 0.55);
       box-shadow: 0 2px 6px rgba(37, 99, 235, 0.14);
+    }
+    .nb-connector-label.is-selected {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.28);
     }
     .nb-connector-label.is-editing {
       cursor: text;
@@ -6175,6 +6178,15 @@ function setupEditorListeners() {
         e.preventDefault();
         handleClipboardCopy(key === 'x');
       }
+    } else if (isMod && key === 'a' && !inTextInput) {
+      const activeEl = document.activeElement;
+      const isEditingEditable = !!(activeEl && activeEl.isContentEditable);
+      if ((activeSelectedShapeId || selectedShapeIds.size > 0) && !isEditingEditable && currentShapes.length > 0) {
+        e.preventDefault();
+        setSelectedShapeIds(currentShapes.map(s => s.id), { preserveTab: true });
+        showToast('Selected all ' + currentShapes.length + ' items on canvas', 'info');
+        return;
+      }
     } else if ((activeSelectedShapeId || selectedShapeIds.size > 0) && !isMod && !e.altKey && ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'].includes(e.key)) {
       const activeEl = document.activeElement;
       const isTyping = !!(inTextInput || (activeEl && activeEl.isContentEditable));
@@ -6329,8 +6341,14 @@ function serializeSelectionRichHtml() {
 function encodeShapeClipboardHtml(shape) {
   const json = JSON.stringify(shape);
   const encoded = btoa(unescape(encodeURIComponent(json)));
-  const previewText = shape.text ? String(shape.text).replace(/<[^>]*>/g, ' ').trim() : ('[' + shape.type + ']');
+  const previewText = shape.text ? String(shape.text).replace(/<[^>]*>/g, ' ').trim() : (shape.label || ('[' + shape.type + ']'));
   return `<div data-gs-shape-b64="${encoded}" style="display:inline-block;">${previewText ? escapeHtml(previewText) : '&nbsp;'}</div>`;
+}
+
+function encodeShapeGroupClipboardHtml(shapes) {
+  const json = JSON.stringify(shapes);
+  const encoded = btoa(unescape(encodeURIComponent(json)));
+  return `<div data-gs-shapes-b64="${encoded}" style="display:inline-block;">[GroupSpace ${shapes.length} elements]</div>`;
 }
 
 function extractGsShapeFromHtml(htmlStr) {
@@ -6349,19 +6367,56 @@ function extractGsShapeFromHtml(htmlStr) {
   }
 }
 
+function extractGsShapeGroupFromHtml(htmlStr) {
+  if (!htmlStr || !htmlStr.includes('data-gs-shapes-b64')) return null;
+  try {
+    const doc = new DOMParser().parseFromString(htmlStr, 'text/html');
+    const marker = doc.querySelector('[data-gs-shapes-b64]');
+    if (!marker) return null;
+    const encoded = marker.getAttribute('data-gs-shapes-b64');
+    if (!encoded) return null;
+    const json = decodeURIComponent(escape(atob(encoded)));
+    const parsed = JSON.parse(json);
+    return (Array.isArray(parsed) && parsed.length > 0 && parsed.every(s => s && s.type)) ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function captureSelectedShapePayload() {
-  if (!activeSelectedShapeId) return null;
-  const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
-  if (!shape) return null;
-  const clone = JSON.parse(JSON.stringify(shape));
-  const plain = clone.text
-    ? String(clone.text).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() || `[GroupSpace ${clone.type}]`
-    : `[GroupSpace ${clone.type}]`;
+  const selIds = getSelectedShapeIdsList();
+  if (!selIds.length) return null;
+
+  if (selIds.length === 1) {
+    const shape = currentShapes.find(s => s.id === selIds[0]);
+    if (!shape) return null;
+    const clone = JSON.parse(JSON.stringify(shape));
+    const plain = clone.text
+      ? String(clone.text).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() || `[GroupSpace ${clone.type}]`
+      : (clone.label ? `${clone.label} [GroupSpace ${clone.type}]` : `[GroupSpace ${clone.type}]`);
+    return {
+      kind: 'shape',
+      shape: clone,
+      html: encodeShapeClipboardHtml(clone),
+      text: plain,
+      ts: Date.now()
+    };
+  }
+
+  const selSet = new Set(selIds);
+  const shapes = currentShapes
+    .filter(s => selSet.has(s.id))
+    .map(s => JSON.parse(JSON.stringify(s)));
+  if (!shapes.length) return null;
+  const plainSummary = shapes
+    .map(s => (s.text ? String(s.text).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : (s.label || s.type)))
+    .filter(Boolean)
+    .join(' | ');
   return {
-    kind: 'shape',
-    shape: clone,
-    html: encodeShapeClipboardHtml(clone),
-    text: plain,
+    kind: 'shape_group',
+    shapes,
+    html: encodeShapeGroupClipboardHtml(shapes),
+    text: plainSummary || `[GroupSpace ${shapes.length} elements]`,
     ts: Date.now()
   };
 }
@@ -6550,6 +6605,103 @@ function pasteShapeFromClipboard(shapeTemplate, dropPos = null) {
   return true;
 }
 
+function pasteShapeGroupFromClipboard(shapeTemplates, dropPos = null) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return false;
+  if (!Array.isArray(shapeTemplates) || shapeTemplates.length === 0) return false;
+
+  const clones = shapeTemplates
+    .filter(s => s && s.type)
+    .map(s => JSON.parse(JSON.stringify(s)));
+  if (!clones.length) return false;
+
+  const canvas = document.getElementById('nbCanvas');
+  const canvasW = canvas ? canvas.offsetWidth : 800;
+  const canvasH = canvas ? (canvas.clientHeight || canvas.offsetHeight || 900) : 900;
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  clones.forEach(item => {
+    if (isLineType(item.type)) {
+      ensureConnectorProps(item);
+      minX = Math.min(minX, Number(item.x1) || 0, Number(item.x2) || 0);
+      maxX = Math.max(maxX, Number(item.x1) || 0, Number(item.x2) || 0);
+      minY = Math.min(minY, Number(item.y1) || 0, Number(item.y2) || 0);
+      maxY = Math.max(maxY, Number(item.y1) || 0, Number(item.y2) || 0);
+    } else {
+      const ix = Number(item.x) || 0;
+      const iy = Number(item.y) || 0;
+      const iw = Number(item.w) || 160;
+      const ih = Number(item.h) || 95;
+      minX = Math.min(minX, ix);
+      maxX = Math.max(maxX, ix + iw);
+      minY = Math.min(minY, iy);
+      maxY = Math.max(maxY, iy + ih);
+    }
+  });
+  if (!Number.isFinite(minX)) { minX = 0; maxX = 160; minY = 0; maxY = 95; }
+
+  const hasDropPos = Boolean(dropPos && Number.isFinite(dropPos.x) && Number.isFinite(dropPos.y));
+  const boxW = maxX - minX;
+  const boxH = maxY - minY;
+  const rawDx = hasDropPos ? Math.round(dropPos.x - (minX + boxW / 2)) : 24;
+  const rawDy = hasDropPos ? Math.round(dropPos.y - (minY + boxH / 2)) : 24;
+  const minDx = minX < 12 ? 0 : (12 - minX);
+  const maxDx = maxX > canvasW - 12 ? 0 : (canvasW - 12 - maxX);
+  const minDy = minY < 12 ? 0 : (12 - minY);
+  const maxDy = maxY > canvasH - 12 ? 0 : (canvasH - 12 - maxY);
+  const offsetX = Math.round(Math.max(minDx, Math.min(maxDx, rawDx)));
+  const offsetY = Math.round(Math.max(minDy, Math.min(maxDy, rawDy)));
+
+  const idMap = new Map();
+  const baseTs = Date.now();
+  clones.forEach((clone, idx) => {
+    const oldId = clone.id;
+    const prefix = clone.type === 'textbox' ? 'textbox'
+      : (clone.type === 'picture' ? 'pic'
+        : (isLineType(clone.type) ? 'conn' : 'shape'));
+    clone.id = `${prefix}_${baseTs}_${idx}_${Math.floor(Math.random() * 1000)}`;
+    if (oldId) idMap.set(oldId, clone.id);
+  });
+
+  const newIds = [];
+  clones.forEach(clone => {
+    newIds.push(clone.id);
+    if (isLineType(clone.type)) {
+      ensureConnectorProps(clone);
+      clone.x1 = Math.round((Number(clone.x1) || 0) + offsetX);
+      clone.y1 = Math.round((Number(clone.y1) || 0) + offsetY);
+      clone.x2 = Math.round((Number(clone.x2) || 0) + offsetX);
+      clone.y2 = Math.round((Number(clone.y2) || 0) + offsetY);
+      if (clone.x != null) clone.x = Math.round(Number(clone.x) + offsetX);
+      if (clone.y != null) clone.y = Math.round(Number(clone.y) + offsetY);
+      clone.startConn = (clone.startConn && clone.startConn.shapeId && idMap.has(clone.startConn.shapeId))
+        ? { shapeId: idMap.get(clone.startConn.shapeId), port: clone.startConn.port }
+        : null;
+      clone.endConn = (clone.endConn && clone.endConn.shapeId && idMap.has(clone.endConn.shapeId))
+        ? { shapeId: idMap.get(clone.endConn.shapeId), port: clone.endConn.port }
+        : null;
+    } else {
+      clone.x = Math.round((Number(clone.x) || 0) + offsetX);
+      clone.y = Math.round((Number(clone.y) || 0) + offsetY);
+    }
+    currentShapes.push(clone);
+  });
+
+  renderAllShapes();
+  setSelectedShapeIds(newIds, { preserveTab: true });
+  scheduleAutoSave();
+
+  setNbInAppClipboard({
+    kind: 'shape_group',
+    shapes: clones.map(c => JSON.parse(JSON.stringify(c))),
+    html: encodeShapeGroupClipboardHtml(clones),
+    text: getNbInAppClipboard()?.text || `[GroupSpace ${clones.length} elements]`,
+    ts: Date.now()
+  });
+  showToast(`Pasted ${clones.length} elements`, 'success');
+  return true;
+}
+
 function insertRichHtmlAtSelection(cleanHtml) {
   if (!cleanHtml) return false;
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
@@ -6659,11 +6811,12 @@ async function handleClipboardCopy(isCut = false) {
   if (shapePayload) {
     setNbInAppClipboard(shapePayload);
     await writeClipboardPayloadToOS(shapePayload);
+    const count = shapePayload.kind === 'shape_group' ? shapePayload.shapes.length : 1;
     if (isCut) {
       deleteActiveSelectedShape();
-      showToast('Cut shape', 'info');
+      showToast(count > 1 ? `Cut ${count} elements` : 'Cut shape', 'info');
     } else {
-      showToast('Copied shape & formatting', 'success');
+      showToast(count > 1 ? `Copied ${count} elements` : 'Copied shape & formatting', 'success');
     }
     return;
   }
@@ -6704,11 +6857,12 @@ function handleNativeClipboardCopyEvent(e, isCut) {
       e.clipboardData.setData('text/plain', shapePayload.text);
       e.preventDefault();
     }
+    const count = shapePayload.kind === 'shape_group' ? shapePayload.shapes.length : 1;
     if (isCut) {
       deleteActiveSelectedShape();
-      showToast('Cut shape', 'info');
+      showToast(count > 1 ? `Cut ${count} elements` : 'Cut shape', 'info');
     } else {
-      showToast('Copied shape & formatting', 'success');
+      showToast(count > 1 ? `Copied ${count} elements` : 'Copied shape & formatting', 'success');
     }
   }
 }
@@ -6716,7 +6870,9 @@ function handleNativeClipboardCopyEvent(e, isCut) {
 function handleNativeClipboardPasteEvent(e) {
   if (e.target && e.target.closest && e.target.closest('input, textarea, #nbPageTitle')) return;
   const inCanvas = !!(e.target && e.target.closest && e.target.closest('#nbCanvasContainer'));
-  if (!inCanvas && !activeSelectedShapeId && document.activeElement !== document.body) return;
+  const inAppClip = getNbInAppClipboard();
+  const hasGroupOrShapeClip = Boolean(inAppClip && (inAppClip.kind === 'shape' || inAppClip.kind === 'shape_group'));
+  if (!inCanvas && !activeSelectedShapeId && selectedShapeIds.size === 0 && !hasGroupOrShapeClip && document.activeElement !== document.body) return;
 
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
@@ -6740,13 +6896,24 @@ function handleNativeClipboardPasteEvent(e) {
 
   const html = cd.getData('text/html');
   const plain = cd.getData('text/plain');
-  const inApp = getNbInAppClipboard();
+  const inApp = inAppClip;
 
-  // 2. Copied GroupSpace Shape / Textbox / Connector / Picture
+  // 2. Copied GroupSpace Shape Group / Shape / Textbox / Connector / Picture
+  const htmlGroup = extractGsShapeGroupFromHtml(html);
+  if (htmlGroup) {
+    e.preventDefault();
+    pasteShapeGroupFromClipboard(htmlGroup);
+    return;
+  }
   const htmlShape = extractGsShapeFromHtml(html);
   if (htmlShape) {
     e.preventDefault();
     pasteShapeFromClipboard(htmlShape);
+    return;
+  }
+  if (inApp && inApp.kind === 'shape_group' && (!plain || plain === inApp.text)) {
+    e.preventDefault();
+    pasteShapeGroupFromClipboard(inApp.shapes);
     return;
   }
   if (inApp && inApp.kind === 'shape' && (!plain || plain === inApp.text)) {
@@ -6808,9 +6975,18 @@ async function handleClipboardPaste() {
         }
       }
 
+      const htmlGroup = extractGsShapeGroupFromHtml(osHtml);
+      if (htmlGroup) {
+        pasteShapeGroupFromClipboard(htmlGroup);
+        return;
+      }
       const htmlShape = extractGsShapeFromHtml(osHtml);
       if (htmlShape) {
         pasteShapeFromClipboard(htmlShape);
+        return;
+      }
+      if (inApp && inApp.kind === 'shape_group' && (!osPlain || osPlain === inApp.text)) {
+        pasteShapeGroupFromClipboard(inApp.shapes);
         return;
       }
       if (inApp && inApp.kind === 'shape' && (!osPlain || osPlain === inApp.text)) {
@@ -6843,6 +7019,10 @@ async function handleClipboardPaste() {
   try {
     if (navigator.clipboard && navigator.clipboard.readText) {
       const text = await navigator.clipboard.readText();
+      if (inApp && inApp.kind === 'shape_group' && (!text || text === inApp.text)) {
+        pasteShapeGroupFromClipboard(inApp.shapes);
+        return;
+      }
       if (inApp && inApp.kind === 'shape' && (!text || text === inApp.text)) {
         pasteShapeFromClipboard(inApp.shape);
         return;
@@ -10215,12 +10395,29 @@ function collectShapesInMarqueeRect(rect) {
   currentShapes.forEach(item => {
     if (isLineType(item.type)) {
       const pts = getConnectorPolylinePoints(item);
+      let matched = false;
       for (let i = 0; i < pts.length - 1; i++) {
         if (segmentIntersectsRect(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, left, top, right, bottom)) {
-          hitIds.push(item.id);
+          matched = true;
           break;
         }
       }
+      if (!matched && item.label && item.label.trim()) {
+        const pt = getPointAlongConnector(item, item.labelT);
+        const labelEl = typeof document !== 'undefined'
+          ? document.querySelector(`.nb-connector-label[data-conn-label-for="${item.id}"]`)
+          : null;
+        const lw = (labelEl && labelEl.offsetWidth) || 34;
+        const lh = (labelEl && labelEl.offsetHeight) || 20;
+        const lLeft = pt.x - lw / 2;
+        const lRight = pt.x + lw / 2;
+        const lTop = pt.y - lh / 2;
+        const lBottom = pt.y + lh / 2;
+        if (!(lRight < left || lLeft > right || lBottom < top || lTop > bottom)) {
+          matched = true;
+        }
+      }
+      if (matched) hitIds.push(item.id);
     } else {
       const el = document.getElementById(item.id);
       const x = Number(item.x) || 0;
@@ -10328,15 +10525,62 @@ function beginMarqueeDrag(startEvent, exitLassoOnFinish = false) {
   window.addEventListener('pointercancel', onMarqueeUp, true);
 }
 
+function isPointerOverEditableText(e) {
+  if (!e || !e.target || !e.target.closest) return false;
+  const editor = e.target.closest('.nb-canvas-editor');
+  if (!editor) return false;
+
+  const pad = 6;
+  const cx = e.clientX;
+  const cy = e.clientY;
+  let range = null;
+
+  if (document.caretRangeFromPoint) {
+    try { range = document.caretRangeFromPoint(cx, cy); } catch (_) {}
+  } else if (document.caretPositionFromPoint) {
+    try {
+      const pos = document.caretPositionFromPoint(cx, cy);
+      if (pos && pos.offsetNode) {
+        range = document.createRange();
+        range.setStart(pos.offsetNode, pos.offset);
+        range.setEnd(pos.offsetNode, pos.offset);
+      }
+    } catch (_) {}
+  }
+
+  if (!range || !range.startContainer || range.startContainer.nodeType !== 3) return false;
+  if (!editor.contains(range.startContainer)) return false;
+  if (!(range.startContainer.nodeValue || '').trim()) return false;
+
+  const testRange = document.createRange();
+  testRange.selectNodeContents(range.startContainer);
+  const rects = Array.from(testRange.getClientRects ? testRange.getClientRects() : []);
+  return rects.some(r => cx >= r.left - pad && cx <= r.right + pad && cy >= r.top - pad && cy <= r.bottom + pad);
+}
+
 function bindCanvasAltMarquee() {
   const canvas = document.getElementById('nbCanvas');
   if (!canvas || canvas._nbAltMarqueeBound) return;
   canvas._nbAltMarqueeBound = true;
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !e.altKey || currentInkMode) return;
+    if (e.button !== 0 || currentInkMode) return;
     const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
     if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
     if (e.target && e.target.closest && e.target.closest('.shape-rot-handle, .shape-resize-handle, .nb-crop-handle, .shape-port, .nb-connector-handle')) return;
+
+    if (e.altKey) {
+      beginMarqueeDrag(e, false);
+      return;
+    }
+
+    if (isTouchMobile(e)) return;
+    if (e.target && e.target.closest && e.target.closest(
+      '.interactive-shape, .nb-connector-hit, .nb-connector-label, .nb-connector-delete-btn, .nb-table-wrap, .nb-toc-wrap, #nbCanvasQuickInsertMenu, #nbConnectorContextMenu, #nbDesktopNudgePill, #nbMobileObjectPill'
+    )) {
+      return;
+    }
+    if (isPointerOverEditableText(e)) return;
+
     beginMarqueeDrag(e, false);
   }, true);
 }
@@ -11316,7 +11560,9 @@ function createConnectorLabelElement(connData) {
       selectShapeById(connData.id, { toggle: true });
       return;
     }
-    if (!isShapeSelected(connData.id) || getSelectedShapeIdsList().length <= 1) {
+    const isGroupDrag = isShapeSelected(connData.id) && getSelectedShapeIdsList().length > 1;
+    let groupDragState = null;
+    if (!isGroupDrag && (!isShapeSelected(connData.id) || getSelectedShapeIdsList().length <= 1)) {
       selectShapeById(connData.id);
     }
 
@@ -11327,12 +11573,21 @@ function createConnectorLabelElement(connData) {
     function onMove(ev) {
       if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 3) {
         moved = true;
+        if (isGroupDrag) {
+          groupDragState = captureGroupMoveState();
+        }
       }
       if (!moved) return;
+      const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+      if (groupDragState) {
+        const dx = (ev.clientX - startX) / zoomFactor;
+        const dy = (ev.clientY - startY) / zoomFactor;
+        applyGroupMoveDelta(groupDragState, dx, dy);
+        return;
+      }
       const layer = document.getElementById('nbShapesLayer');
       if (!layer) return;
       const layerRect = layer.getBoundingClientRect();
-      const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
       const canvasX = (ev.clientX - layerRect.left) / zoomFactor;
       const canvasY = (ev.clientY - layerRect.top) / zoomFactor;
       connData.labelT = projectClientPointToConnectorT(connData, canvasX, canvasY);
@@ -12042,7 +12297,7 @@ function initCanvasQuickInsertMenu() {
       const pasteBtn = document.getElementById('nbQuickInsertPasteBtn');
       if (pasteBtn) {
         const clip = typeof getNbInAppClipboard === 'function' ? getNbInAppClipboard() : null;
-        const hasShapeClip = Boolean(clip && clip.kind === 'shape' && clip.shape);
+        const hasShapeClip = Boolean(clip && ((clip.kind === 'shape' && clip.shape) || (clip.kind === 'shape_group' && Array.isArray(clip.shapes) && clip.shapes.length > 0)));
         pasteBtn.style.display = hasShapeClip ? 'inline-flex' : 'none';
       }
 
@@ -12111,7 +12366,9 @@ function quickPasteAtCursor() {
   const pos = _nbQuickInsertPos ? { x: _nbQuickInsertPos.x, y: _nbQuickInsertPos.y } : null;
   closeCanvasQuickInsertMenu();
   const clip = typeof getNbInAppClipboard === 'function' ? getNbInAppClipboard() : null;
-  if (clip && clip.kind === 'shape' && clip.shape) {
+  if (clip && clip.kind === 'shape_group' && Array.isArray(clip.shapes) && clip.shapes.length > 0) {
+    pasteShapeGroupFromClipboard(clip.shapes, pos);
+  } else if (clip && clip.kind === 'shape' && clip.shape) {
     pasteShapeFromClipboard(clip.shape, pos);
   }
 }
@@ -13267,6 +13524,10 @@ function setSelectedShapeIds(ids, opts = {}) {
     if (selectedShapeIds.has(g.id)) g.classList.add('selected');
     else g.classList.remove('selected');
   });
+  document.querySelectorAll('.nb-connector-label').forEach(lbl => {
+    const connId = lbl.getAttribute('data-conn-label-for');
+    lbl.classList.toggle('is-selected', Boolean(connId && selectedShapeIds.has(connId)));
+  });
 
   const primaryShape = currentShapes.find(s => s.id === primaryId);
   const selectedIsSingleLine = validIds.length === 1 && isLineType((primaryShape || {}).type);
@@ -13330,6 +13591,7 @@ function deselectAllShapes(skipPillUpdate) {
   if (wasCropping) renderAllShapes();
   document.querySelectorAll('.interactive-shape').forEach(el => el.classList.remove('selected', 'nb-text-editing'));
   document.querySelectorAll('.nb-connector-group').forEach(g => g.classList.remove('selected'));
+  document.querySelectorAll('.nb-connector-label').forEach(lbl => lbl.classList.remove('is-selected'));
   const hStart = document.getElementById('nbConnHandleStart');
   const hEnd = document.getElementById('nbConnHandleEnd');
   const delBtn = document.getElementById('nbConnDeleteBtn');
