@@ -5469,6 +5469,8 @@ let originalProfileUsername = '';
 let profileUsernameCheckTimer = null;
 let profileUsernameCheckSeq = 0;
 let profileUsernameResendTimer = null;
+let profileUsernameAvailable = true;
+let pendingProfileSavePayload = null;
 
 function setProfileUsernameStatus(type, msg) {
   const el = document.getElementById('profileUsernameStatus');
@@ -5495,50 +5497,92 @@ function setProfileUsernameStatus(type, msg) {
 
 function handleProfileUsernameInput(val) {
   const clean = (val || '').trim();
-  const otpBox = document.getElementById('profileUsernameOtpBox');
   clearTimeout(profileUsernameCheckTimer);
   const mySeq = ++profileUsernameCheckSeq;
 
   if (!clean || clean.toLowerCase() === (originalProfileUsername || '').toLowerCase()) {
+    profileUsernameAvailable = true;
     setProfileUsernameStatus('hidden');
-    if (otpBox) otpBox.style.display = 'none';
     return;
   }
   if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(clean)) {
+    profileUsernameAvailable = false;
     setProfileUsernameStatus('error', 'Username must be 3-30 chars (letters, numbers, _, -, . and no spaces).');
-    if (otpBox) otpBox.style.display = 'none';
     return;
   }
 
+  profileUsernameAvailable = false;
   setProfileUsernameStatus('checking');
-  if (otpBox) otpBox.style.display = 'none';
   profileUsernameCheckTimer = setTimeout(async () => {
     try {
       const res = await apiFetch('/api/auth/check-username?username=' + encodeURIComponent(clean));
       if (mySeq !== profileUsernameCheckSeq) return;
       if (res && res.available) {
+        profileUsernameAvailable = true;
         setProfileUsernameStatus('available', res.message || 'Username is available.');
-        if (otpBox) otpBox.style.display = 'block';
       } else {
+        profileUsernameAvailable = false;
         setProfileUsernameStatus('error', (res && res.message) || 'This username is already taken.');
-        if (otpBox) otpBox.style.display = 'none';
       }
     } catch (err) {
       if (mySeq !== profileUsernameCheckSeq) return;
+      profileUsernameAvailable = false;
       setProfileUsernameStatus('error', err.message || 'Could not check username.');
-      if (otpBox) otpBox.style.display = 'none';
     }
   }, 320);
 }
 
-async function requestUsernameChangeCode() {
-  const newUsername = document.getElementById('profileDisplayNameInput')?.value.trim();
-  const sendBtn = document.getElementById('sendUsernameCodeBtn');
-  const otpInput = document.getElementById('profileUsernameOtpInput');
-  if (!newUsername || !/^[a-zA-Z0-9_.-]{3,30}$/.test(newUsername)) {
-    showToast('Enter a valid new username first.', 'warning');
-    return;
+function stopUsernameCodeResendTimer() {
+  if (profileUsernameResendTimer) {
+    clearInterval(profileUsernameResendTimer);
+    profileUsernameResendTimer = null;
   }
+  const resendBtn = document.getElementById('ucmResendBtn');
+  if (resendBtn) {
+    resendBtn.disabled = false;
+    resendBtn.textContent = 'Resend Code';
+  }
+}
+
+function startUsernameCodeResendTimer() {
+  stopUsernameCodeResendTimer();
+  const resendBtn = document.getElementById('ucmResendBtn');
+  let secs = 30;
+  if (resendBtn) {
+    resendBtn.disabled = true;
+    resendBtn.textContent = `Resend (${secs}s)`;
+  }
+  profileUsernameResendTimer = setInterval(() => {
+    secs--;
+    if (secs <= 0) {
+      stopUsernameCodeResendTimer();
+    } else if (resendBtn) {
+      resendBtn.textContent = `Resend (${secs}s)`;
+    }
+  }, 1000);
+}
+
+function closeUsernameChangeModal() {
+  const modal = document.getElementById('usernameChangeVerifyModal');
+  if (modal) modal.classList.remove('active');
+  stopUsernameCodeResendTimer();
+  pendingProfileSavePayload = null;
+}
+
+function backToUsernameConfirmStep() {
+  const s1 = document.getElementById('ucmStepConfirm');
+  const s2 = document.getElementById('ucmStepCode');
+  const errBox = document.getElementById('ucmErrorBox');
+  if (errBox) errBox.style.display = 'none';
+  if (s1) s1.style.display = 'block';
+  if (s2) s2.style.display = 'none';
+}
+
+async function confirmAndSendUsernameCode() {
+  if (!pendingProfileSavePayload) return;
+  const sendBtn = document.getElementById('ucmSendCodeBtn');
+  const confirmErr = document.getElementById('ucmConfirmErrorBox');
+  if (confirmErr) { confirmErr.style.display = 'none'; confirmErr.textContent = ''; }
   try {
     if (sendBtn) {
       sendBtn.disabled = true;
@@ -5546,32 +5590,108 @@ async function requestUsernameChangeCode() {
     }
     const res = await apiFetch('/api/auth/username-change-code', {
       method: 'POST',
-      body: JSON.stringify({ newUsername })
+      body: JSON.stringify({ newUsername: pendingProfileSavePayload.username })
     });
+    const s1 = document.getElementById('ucmStepConfirm');
+    const s2 = document.getElementById('ucmStepCode');
+    const otpInput = document.getElementById('ucmOtpInput');
+    const errBox = document.getElementById('ucmErrorBox');
+    if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+    if (otpInput) otpInput.value = '';
+    if (s1) s1.style.display = 'none';
+    if (s2) s2.style.display = 'block';
+    startUsernameCodeResendTimer();
+    if (otpInput) setTimeout(() => otpInput.focus(), 60);
     showToast((res && res.message) || 'Verification code sent to your Gmail.', 'success');
-    if (otpInput) otpInput.focus();
-
-    if (profileUsernameResendTimer) clearInterval(profileUsernameResendTimer);
-    let secs = 30;
-    if (sendBtn) sendBtn.textContent = `Resend (${secs}s)`;
-    profileUsernameResendTimer = setInterval(() => {
-      secs--;
-      if (secs <= 0) {
-        clearInterval(profileUsernameResendTimer);
-        profileUsernameResendTimer = null;
-        if (sendBtn) {
-          sendBtn.disabled = false;
-          sendBtn.textContent = 'Send Code';
-        }
-      } else if (sendBtn) {
-        sendBtn.textContent = `Resend (${secs}s)`;
-      }
-    }, 1000);
   } catch (err) {
-    showToast(err.message || 'Failed to send verification code.', 'error');
+    if (confirmErr) {
+      confirmErr.textContent = err.message || 'Failed to send verification code.';
+      confirmErr.style.display = 'block';
+    } else {
+      showToast(err.message || 'Failed to send verification code.', 'error');
+    }
+  } finally {
     if (sendBtn) {
       sendBtn.disabled = false;
-      sendBtn.textContent = 'Send Code';
+      sendBtn.textContent = 'Confirm & Send Code';
+    }
+  }
+}
+
+async function resendUsernameChangeCode() {
+  if (!pendingProfileSavePayload) return;
+  const resendBtn = document.getElementById('ucmResendBtn');
+  const errBox = document.getElementById('ucmErrorBox');
+  if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+  try {
+    if (resendBtn) {
+      resendBtn.disabled = true;
+      resendBtn.textContent = 'Sending...';
+    }
+    const res = await apiFetch('/api/auth/username-change-code', {
+      method: 'POST',
+      body: JSON.stringify({ newUsername: pendingProfileSavePayload.username })
+    });
+    startUsernameCodeResendTimer();
+    showToast((res && res.message) || 'New verification code sent.', 'success');
+  } catch (err) {
+    if (errBox) {
+      errBox.textContent = err.message || 'Failed to resend code.';
+      errBox.style.display = 'block';
+    }
+    stopUsernameCodeResendTimer();
+  }
+}
+
+async function verifyAndSaveUsernameChange() {
+  if (!pendingProfileSavePayload) return;
+  const otpInput = document.getElementById('ucmOtpInput');
+  const errBox = document.getElementById('ucmErrorBox');
+  const verifyBtn = document.getElementById('ucmVerifySaveBtn');
+  const verificationCode = (otpInput ? otpInput.value : '').replace(/\s+/g, '').trim();
+
+  if (!/^\d{6}$/.test(verificationCode)) {
+    if (errBox) {
+      errBox.textContent = 'Please enter the 6-digit verification code.';
+      errBox.style.display = 'block';
+    }
+    if (otpInput) otpInput.focus();
+    return;
+  }
+
+  if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+  try {
+    if (verifyBtn) {
+      verifyBtn.disabled = true;
+      verifyBtn.textContent = 'Verifying...';
+    }
+    const res = await apiFetch('/api/auth/me', {
+      method: 'PUT',
+      body: JSON.stringify({ ...pendingProfileSavePayload, verificationCode })
+    });
+    if (res && res.data) {
+      currentUser = { ...currentUser, ...res.data };
+      originalProfileUsername = (res.data.username || res.data.fullName || '').trim();
+      localStorage.setItem('groupspace_user', JSON.stringify(currentUser));
+      updateSidebarProfileCard();
+      if (typeof loadOverview === 'function' && currentTab === 'overview') {
+        loadOverview();
+      }
+    }
+    showToast('Username and profile updated!', 'success');
+    closeUsernameChangeModal();
+    closeModal('userProfileModal');
+  } catch (err) {
+    if (errBox) {
+      errBox.textContent = err.message || 'Invalid verification code.';
+      errBox.style.display = 'block';
+    } else {
+      showToast(err.message || 'Invalid verification code.', 'error');
+    }
+  } finally {
+    if (verifyBtn) {
+      verifyBtn.disabled = false;
+      verifyBtn.textContent = 'Verify & Save';
     }
   }
 }
@@ -5590,20 +5710,9 @@ function openUserProfileModal() {
   if (statusInput) statusInput.value = currentUser.statusMessage || '';
   if (emailDisplay) emailDisplay.textContent = currentUser.email || '';
 
+  profileUsernameAvailable = true;
   setProfileUsernameStatus('hidden');
-  const otpBox = document.getElementById('profileUsernameOtpBox');
-  const otpInput = document.getElementById('profileUsernameOtpInput');
-  if (otpBox) otpBox.style.display = 'none';
-  if (otpInput) otpInput.value = '';
-  if (profileUsernameResendTimer) {
-    clearInterval(profileUsernameResendTimer);
-    profileUsernameResendTimer = null;
-  }
-  const sendBtn = document.getElementById('sendUsernameCodeBtn');
-  if (sendBtn) {
-    sendBtn.disabled = false;
-    sendBtn.textContent = 'Send Code';
-  }
+  closeUsernameChangeModal();
 
   selectedProfileAvatarColor = currentUser.avatarColor || '#4f46e5';
   selectedProfileAvatarUrl = currentUser.avatarUrl || '';
@@ -5649,11 +5758,18 @@ async function handleSaveUserProfile(e) {
   e.preventDefault();
   const username = document.getElementById('profileDisplayNameInput')?.value.trim();
   const statusMessage = document.getElementById('profileStatusMessageInput')?.value.trim();
-  const verificationCode = document.getElementById('profileUsernameOtpInput')?.value.trim() || '';
   if (!username) {
     showToast('Please enter your username.', 'warning');
     return;
   }
+
+  const payload = {
+    username,
+    fullName: username,
+    avatarColor: selectedProfileAvatarColor,
+    statusMessage,
+    avatarUrl: selectedProfileAvatarUrl
+  };
 
   const isChangingUsername = username.toLowerCase() !== (originalProfileUsername || '').toLowerCase();
   if (isChangingUsername) {
@@ -5661,12 +5777,43 @@ async function handleSaveUserProfile(e) {
       showToast('Username must be 3-30 chars (letters, numbers, _, -, . and no spaces).', 'warning');
       return;
     }
-    if (!verificationCode) {
-      const otpBox = document.getElementById('profileUsernameOtpBox');
-      if (otpBox) otpBox.style.display = 'block';
-      showToast('Please click "Send Code" and enter the 6-digit code sent to your Gmail.', 'warning');
+    const saveBtn = document.getElementById('saveProfileBtn');
+    try {
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Checking...';
+      }
+      const checkRes = await apiFetch('/api/auth/check-username?username=' + encodeURIComponent(username));
+      if (!checkRes || !checkRes.available) {
+        profileUsernameAvailable = false;
+        setProfileUsernameStatus('error', (checkRes && checkRes.message) || 'This username is already taken.');
+        showToast((checkRes && checkRes.message) || 'Please choose an available username.', 'warning');
+        return;
+      }
+      profileUsernameAvailable = true;
+      setProfileUsernameStatus('available', checkRes.message || 'Username is available.');
+    } catch (err) {
+      showToast(err.message || 'Could not verify username availability.', 'error');
       return;
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Profile';
+      }
     }
+
+    pendingProfileSavePayload = payload;
+    document.getElementById('ucmOldUsername').textContent = originalProfileUsername || '';
+    document.getElementById('ucmNewUsername').textContent = username;
+    const email = (currentUser && currentUser.email) || '';
+    document.getElementById('ucmEmailTarget').textContent = email;
+    document.getElementById('ucmCodeEmailTarget').textContent = email;
+    const confirmErr = document.getElementById('ucmConfirmErrorBox');
+    if (confirmErr) { confirmErr.style.display = 'none'; confirmErr.textContent = ''; }
+    backToUsernameConfirmStep();
+    const verifyModal = document.getElementById('usernameChangeVerifyModal');
+    if (verifyModal) verifyModal.classList.add('active');
+    return;
   }
 
   const saveBtn = document.getElementById('saveProfileBtn');
@@ -5674,17 +5821,6 @@ async function handleSaveUserProfile(e) {
     if (saveBtn) {
       saveBtn.disabled = true;
       saveBtn.textContent = 'Saving...';
-    }
-
-    const payload = {
-      username,
-      fullName: username,
-      avatarColor: selectedProfileAvatarColor,
-      statusMessage,
-      avatarUrl: selectedProfileAvatarUrl
-    };
-    if (isChangingUsername) {
-      payload.verificationCode = verificationCode;
     }
 
     const res = await apiFetch('/api/auth/me', {
