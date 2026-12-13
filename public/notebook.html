@@ -1648,6 +1648,97 @@
       cursor: pointer;
       max-width: 132px;
     }
+    .nb-fs-combo {
+      display: inline-flex;
+      align-items: center;
+      height: 26px !important;
+      min-height: 26px !important;
+      border-radius: 5px;
+      border: 1px solid var(--nb-border, #cbd5e1);
+      background: var(--nb-tb-surface, #ffffff);
+      overflow: hidden;
+      flex-shrink: 0;
+      transition: border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .nb-fs-combo:focus-within {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+    }
+    .nb-fs-input {
+      width: 34px;
+      flex: 1 1 auto;
+      min-width: 28px;
+      height: 100% !important;
+      min-height: 0 !important;
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      color: var(--nb-text, #0f172a);
+      font-size: 12px !important;
+      font-weight: 500;
+      text-align: center;
+      padding: 0 2px !important;
+    }
+    .nb-fs-toggle {
+      width: 18px;
+      flex: 0 0 18px;
+      height: 100% !important;
+      min-height: 0 !important;
+      border: none !important;
+      border-left: 1px solid var(--nb-border, #e2e8f0) !important;
+      background: transparent;
+      color: var(--nb-text-muted, #475569);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .nb-fs-toggle:hover {
+      background: rgba(37, 99, 235, 0.08);
+      color: #2563eb;
+    }
+    .nb-fs-dropdown {
+      position: fixed;
+      z-index: 2200;
+      width: 64px;
+      max-height: 230px;
+      overflow-y: auto;
+      padding: 4px;
+      border-radius: 8px;
+      background: var(--nb-tb-surface, #ffffff);
+      border: 1px solid var(--nb-border, #cbd5e1);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      user-select: none;
+    }
+    .nb-fs-dropdown.open {
+      display: flex;
+    }
+    .nb-fs-option {
+      width: 100%;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--nb-text, #0f172a);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 8px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .nb-fs-option:hover {
+      background: rgba(37, 99, 235, 0.1);
+      color: #1d4ed8;
+    }
+    .nb-fs-option.active {
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 600;
+    }
     .nb-mini-color-wrap {
       position: relative;
       display: inline-flex;
@@ -1796,6 +1887,37 @@
       background: #1e293b;
       border-color: #334155;
       color: #f8fafc;
+    }
+    html.dark .nb-fs-combo {
+      background: #1e293b;
+      border-color: #334155;
+    }
+    html.dark .nb-fs-input {
+      color: #f8fafc;
+    }
+    html.dark .nb-fs-toggle {
+      border-left-color: #334155 !important;
+      color: #94a3b8;
+    }
+    html.dark .nb-fs-toggle:hover {
+      background: rgba(59, 130, 246, 0.2);
+      color: #93c5fd;
+    }
+    html.dark .nb-fs-dropdown {
+      background: #0f172a;
+      border-color: #334155;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+    html.dark .nb-fs-option {
+      color: #f8fafc;
+    }
+    html.dark .nb-fs-option:hover {
+      background: rgba(59, 130, 246, 0.2);
+      color: #93c5fd;
+    }
+    html.dark .nb-fs-option.active {
+      background: #2563eb;
+      color: #ffffff;
     }
     html.dark .nb-mini-popover {
       background: #0f172a;
@@ -3768,21 +3890,15 @@
                 <option value="Georgia, serif">Georgia</option>
                 <option value="'Courier New', monospace">Courier New</option>
               </select>
-              <select id="nbFontSize" class="nb-edit-ctrl" onmousedown="captureFloatingSelectionRange()" onchange="applyFontSize(this.value)" title="Font Size" style="width:66px;">
-                <option value="8px">8px</option>
-                <option value="9px">9px</option>
-                <option value="10px">10px</option>
-                <option value="11px">11px</option>
-                <option value="12px">12px</option>
-                <option value="14px">14px</option>
-                <option value="16px" selected>16px</option>
-                <option value="18px">18px</option>
-                <option value="20px">20px</option>
-                <option value="24px">24px</option>
-                <option value="28px">28px</option>
-                <option value="32px">32px</option>
-                <option value="36px">36px</option>
-              </select>
+              <div class="nb-fs-combo nb-edit-ctrl" title="Font Size (type any size or pick from list)" style="width:58px;">
+                <input type="text" id="nbFontSize" class="nb-fs-input nb-edit-ctrl" value="16" inputmode="decimal" autocomplete="off" aria-label="Font Size"
+                       onmousedown="captureFloatingSelectionRange()" onfocus="handleFontSizeInputFocus(this, false)"
+                       onkeydown="handleFontSizeInputKeydown(event, this, false)" onchange="commitFontSizeInput(this, false)">
+                <button type="button" class="nb-fs-toggle nb-edit-ctrl" tabindex="-1" aria-label="Font size presets"
+                        onmousedown="event.preventDefault(); captureFloatingSelectionRange();" onclick="toggleFontSizeDropdown(this.parentElement, false)">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+              </div>
               <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Increase Font Size" onmousedown="event.preventDefault()" onclick="stepFontSize(1)">A<sup style="font-size:8px;">&#9650;</sup></button>
               <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Decrease Font Size" onmousedown="event.preventDefault()" onclick="stepFontSize(-1)">A<sub style="font-size:8px;">&#9660;</sup></button>
               <button type="button" class="btn-toolbar-fmt nb-edit-ctrl" title="Clear All Formatting" onmousedown="event.preventDefault()" onclick="execFmt('removeFormat')">Tx</button>
@@ -4486,21 +4602,15 @@
             <option value="Georgia, serif">Georgia</option>
             <option value="'Courier New', monospace">Courier New</option>
           </select>
-          <select id="nbMiniFontSize" class="nb-mini-fmt-select" title="Font Size" aria-label="Selected text font size" style="width:54px;" onmousedown="captureFloatingSelectionRange()" onchange="applyFloatingFontSize(this.value)">
-            <option value="8px">8</option>
-            <option value="9px">9</option>
-            <option value="10px">10</option>
-            <option value="11px">11</option>
-            <option value="12px">12</option>
-            <option value="14px" selected>14</option>
-            <option value="16px">16</option>
-            <option value="18px">18</option>
-            <option value="20px">20</option>
-            <option value="24px">24</option>
-            <option value="28px">28</option>
-            <option value="32px">32</option>
-            <option value="36px">36</option>
-          </select>
+          <div class="nb-fs-combo" title="Font Size (type any size or pick from list)" style="width:54px;">
+            <input type="text" id="nbMiniFontSize" class="nb-fs-input" value="14" inputmode="decimal" autocomplete="off" aria-label="Selected text font size"
+                   onmousedown="captureFloatingSelectionRange()" onfocus="handleFontSizeInputFocus(this, true)"
+                   onkeydown="handleFontSizeInputKeydown(event, this, true)" onchange="commitFontSizeInput(this, true)">
+            <button type="button" class="nb-fs-toggle" tabindex="-1" aria-label="Font size presets"
+                    onmousedown="event.preventDefault(); captureFloatingSelectionRange();" onclick="toggleFontSizeDropdown(this.parentElement, true)">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </button>
+          </div>
           <button type="button" class="nb-mini-fmt-btn" title="Increase Font Size" onmousedown="event.preventDefault()" onclick="stepFloatingFontSize(1)">A<sup style="font-size:8px;">&#9650;</sup></button>
           <button type="button" class="nb-mini-fmt-btn" title="Decrease Font Size" onmousedown="event.preventDefault()" onclick="stepFloatingFontSize(-1)">A<sub style="font-size:8px;">&#9660;</sub></button>
           <span class="nb-mini-fmt-divider"></span>
@@ -4606,6 +4716,8 @@
         </div>
       </div>
     </div>
+
+    <div id="nbFontSizeDropdown" class="nb-fs-dropdown" role="listbox" aria-label="Font size options"></div>
 
     <!-- Desktop Floating Fine-Nudge Pill -->
     <div id="nbDesktopNudgePill" class="nb-nudge-pill" role="toolbar" aria-label="Nudge Selected Shape">
@@ -7146,35 +7258,54 @@ function selectStyleCard(styleVal, cardEl) {
   }
 }
 
-const NB_FONT_SIZES = ['8px', '9px', '10px', '11px', '12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px', '36px'];
+const NB_FONT_SIZES = ['6px', '7px', '8px', '9px', '10px', '11px', '12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px', '36px', '48px', '72px'];
+
+function normalizeFontSizePx(raw) {
+  if (raw == null) return null;
+  const cleaned = String(raw).trim().toLowerCase().replace(/px$/, '');
+  if (!cleaned) return null;
+  const num = parseFloat(cleaned);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  const clamped = Math.max(4, Math.min(200, num));
+  const rounded = Math.round(clamped * 10) / 10;
+  return rounded + 'px';
+}
+
+function setFontSizeInputsDisplay(pixelSize, force = false) {
+  const norm = normalizeFontSizePx(pixelSize);
+  const label = norm ? norm.replace(/px$/i, '') : '16';
+  const ribSel = document.getElementById('nbFontSize');
+  const miniSel = document.getElementById('nbMiniFontSize');
+  if (ribSel && (force || document.activeElement !== ribSel)) ribSel.value = label;
+  if (miniSel && (force || document.activeElement !== miniSel)) miniSel.value = label;
+}
+
 function getCurrentSelectionFontSizePx() {
   const sel = window.getSelection();
   const container = document.getElementById('nbCanvasContainer');
   if (sel && sel.rangeCount > 0 && container && container.contains(sel.anchorNode)) {
     const anchorEl = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode;
     if (anchorEl) {
-      const px = Math.round(parseFloat(getComputedStyle(anchorEl).fontSize) || 14);
-      const nearest = NB_FONT_SIZES.reduce((best, item) => {
-        const v = parseInt(item, 10);
-        return Math.abs(v - px) < Math.abs(parseInt(best, 10) - px) ? item : best;
-      }, '14px');
-      return nearest;
+      const px = parseFloat(getComputedStyle(anchorEl).fontSize) || 14;
+      const rounded = Math.round(px * 10) / 10;
+      return rounded + 'px';
     }
   }
   const ribSel = document.getElementById('nbFontSize');
-  return ribSel ? ribSel.value : '16px';
+  return (ribSel && normalizeFontSizePx(ribSel.value)) || '16px';
 }
 
 function stepFontSize(dir) {
-  const cur = getCurrentSelectionFontSizePx();
-  let idx = NB_FONT_SIZES.indexOf(cur);
-  if (idx === -1) idx = 1;
-  idx = Math.max(0, Math.min(NB_FONT_SIZES.length - 1, idx + dir));
-  const next = NB_FONT_SIZES[idx];
-  const ribSel = document.getElementById('nbFontSize');
-  const miniSel = document.getElementById('nbMiniFontSize');
-  if (ribSel) ribSel.value = next;
-  if (miniSel) miniSel.value = next;
+  const curPx = parseFloat(getCurrentSelectionFontSizePx()) || 14;
+  let next = NB_FONT_SIZES[0];
+  if (dir > 0) {
+    const higher = NB_FONT_SIZES.find(sz => parseFloat(sz) > curPx + 0.05);
+    next = higher || NB_FONT_SIZES[NB_FONT_SIZES.length - 1];
+  } else {
+    const lowerList = NB_FONT_SIZES.filter(sz => parseFloat(sz) < curPx - 0.05);
+    next = lowerList.length ? lowerList[lowerList.length - 1] : NB_FONT_SIZES[0];
+  }
+  setFontSizeInputsDisplay(next, true);
   applyFontSize(next);
 }
 
@@ -7881,10 +8012,7 @@ function syncFormattingToolbarStates() {
     if (anchorEl) {
       const cs = getComputedStyle(anchorEl);
       const nearestPx = getCurrentSelectionFontSizePx();
-      const ribSize = document.getElementById('nbFontSize');
-      const miniSize = document.getElementById('nbMiniFontSize');
-      if (ribSize) ribSize.value = nearestPx;
-      if (miniSize) miniSize.value = nearestPx;
+      setFontSizeInputsDisplay(nearestPx);
 
       const ribFont = document.getElementById('nbFontFamily');
       const miniFont = document.getElementById('nbMiniFontFamily');
@@ -8011,7 +8139,32 @@ function applyFontSize(pixelSize) {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
 
-  if (_nbFloatingPickerActive) restoreFloatingSelectionRange();
+  const normPx = normalizeFontSizePx(pixelSize);
+  if (!normPx) return;
+
+  const clearDescendantFontSizes = (rootEl) => {
+    if (!rootEl || !rootEl.querySelectorAll) return;
+    rootEl.querySelectorAll('*').forEach(child => {
+      if (child.style && child.style.fontSize) {
+        child.style.fontSize = '';
+      }
+      if (child.tagName === 'FONT' && child.hasAttribute('size')) {
+        child.removeAttribute('size');
+      }
+    });
+    rootEl.querySelectorAll('font').forEach(fontEl => {
+      if (!fontEl.attributes || fontEl.attributes.length === 0) {
+        const frag = document.createDocumentFragment();
+        while (fontEl.firstChild) frag.appendChild(fontEl.firstChild);
+        if (fontEl.parentNode) fontEl.parentNode.replaceChild(frag, fontEl);
+      }
+    });
+  };
+
+  const preSel = window.getSelection();
+  if (_nbFloatingPickerActive || !preSel || preSel.rangeCount === 0 || preSel.isCollapsed) {
+    restoreFloatingSelectionRange();
+  }
   const targetRoot = getActiveSelectionEditableRoot();
   const sel = window.getSelection();
 
@@ -8021,24 +8174,35 @@ function applyFontSize(pixelSize) {
       targetRoot.focus();
       setSelectionOffsetsInRoot(targetRoot, offsets);
     }
+    try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
     document.execCommand('fontSize', false, '7');
-    const fontElements = targetRoot.querySelectorAll('font[size="7"]');
-    fontElements.forEach(fontEl => {
+    let markedNodes = Array.from(targetRoot.querySelectorAll('font[size="7"]'));
+    if (!markedNodes.length) {
+      markedNodes = Array.from(targetRoot.querySelectorAll('span')).filter(s => (s.style.fontSize || '').includes('xxx-large'));
+    }
+    markedNodes.forEach(fontEl => {
       const span = document.createElement('span');
-      span.style.fontSize = pixelSize;
+      span.style.fontSize = normPx;
       span.innerHTML = fontEl.innerHTML;
+      clearDescendantFontSizes(span);
       fontEl.parentNode.replaceChild(span, fontEl);
     });
     if (offsets) setSelectionOffsetsInRoot(targetRoot, offsets);
     syncEditableShapeTextAfterFormat(targetRoot);
-  } else if (targetRoot && !targetRoot.classList.contains('textbox-editable')) {
-    targetRoot.style.fontSize = pixelSize;
+  } else {
+    const selectedEditable = (targetRoot && targetRoot.classList.contains('textbox-editable'))
+      ? targetRoot
+      : (activeSelectedShapeId ? document.getElementById(activeSelectedShapeId)?.querySelector('.textbox-editable') : null);
+    if (selectedEditable) {
+      selectedEditable.style.fontSize = normPx;
+      clearDescendantFontSizes(selectedEditable);
+      syncEditableShapeTextAfterFormat(selectedEditable);
+    } else if (targetRoot) {
+      targetRoot.style.fontSize = normPx;
+    }
   }
 
-  const ribSel = document.getElementById('nbFontSize');
-  const miniSel = document.getElementById('nbMiniFontSize');
-  if (ribSel) ribSel.value = pixelSize;
-  if (miniSel) miniSel.value = pixelSize;
+  setFontSizeInputsDisplay(normPx, true);
   _nbFloatingPickerActive = false;
   scheduleAutoSave();
 }
@@ -8091,6 +8255,7 @@ function restoreFloatingSelectionRange() {
 
 function hideFloatingTextSelectionToolbar() {
   closeFloatingMiniMenus();
+  if (typeof closeFontSizeDropdown === 'function') closeFontSizeDropdown();
   const bar = document.getElementById('nbTextSelectionToolbar');
   if (bar) bar.classList.remove('visible');
 }
@@ -8242,6 +8407,115 @@ function applyFloatingFontFamily(fontFamily) {
   captureFloatingSelectionRange();
   _nbFloatingPickerActive = false;
   setTimeout(refreshFloatingTextSelectionToolbar, 20);
+}
+
+function closeFontSizeDropdown() {
+  const dd = document.getElementById('nbFontSizeDropdown');
+  if (dd) dd.classList.remove('open');
+}
+
+function handleFontSizeInputFocus(inputEl, isFloating) {
+  captureFloatingSelectionRange();
+  _nbFloatingPickerActive = true;
+  setTimeout(() => {
+    try { inputEl.select(); } catch (_) {}
+  }, 0);
+}
+
+function handleFontSizeInputKeydown(event, inputEl, isFloating) {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    event.stopPropagation();
+    commitFontSizeInput(inputEl, isFloating);
+    inputEl.blur();
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    closeFontSizeDropdown();
+    setFontSizeInputsDisplay(getCurrentSelectionFontSizePx(), true);
+    inputEl.blur();
+  } else if (event.key === 'ArrowDown') {
+    const dd = document.getElementById('nbFontSizeDropdown');
+    if (dd && !dd.classList.contains('open') && inputEl.parentElement) {
+      event.preventDefault();
+      toggleFontSizeDropdown(inputEl.parentElement, isFloating);
+    }
+  }
+}
+
+function commitFontSizeInput(inputEl, isFloating) {
+  if (!inputEl) return;
+  const normPx = normalizeFontSizePx(inputEl.value);
+  closeFontSizeDropdown();
+  if (!normPx) {
+    setFontSizeInputsDisplay(getCurrentSelectionFontSizePx(), true);
+    return;
+  }
+  if (isFloating) {
+    applyFloatingFontSize(normPx);
+  } else {
+    restoreFloatingSelectionRange();
+    applyFontSize(normPx);
+  }
+}
+
+function toggleFontSizeDropdown(comboEl, isFloating) {
+  const dd = document.getElementById('nbFontSizeDropdown');
+  if (!dd || !comboEl) return;
+
+  const targetFlag = isFloating ? 'floating' : 'ribbon';
+  const willOpen = !dd.classList.contains('open') || dd.dataset.owner !== targetFlag;
+  closeFloatingMiniMenus();
+  if (!willOpen) {
+    closeFontSizeDropdown();
+    return;
+  }
+
+  captureFloatingSelectionRange();
+  _nbFloatingPickerActive = true;
+  const curPx = normalizeFontSizePx(getCurrentSelectionFontSizePx()) || '16px';
+  dd.dataset.owner = targetFlag;
+  dd.innerHTML = '';
+  NB_FONT_SIZES.forEach(sz => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nb-fs-option' + (sz === curPx ? ' active' : '');
+    btn.textContent = sz.replace(/px$/i, '');
+    btn.addEventListener('mousedown', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+    });
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeFontSizeDropdown();
+      if (isFloating) {
+        applyFloatingFontSize(sz);
+      } else {
+        restoreFloatingSelectionRange();
+        applyFontSize(sz);
+      }
+    });
+    dd.appendChild(btn);
+  });
+
+  dd.classList.add('open');
+  const comboRect = comboEl.getBoundingClientRect();
+  const ddH = dd.offsetHeight || 220;
+  const ddW = Math.max(62, Math.round(comboRect.width));
+  dd.style.width = ddW + 'px';
+  let top = comboRect.bottom + 4;
+  if (top + ddH > window.innerHeight - 10) {
+    top = Math.max(8, comboRect.top - ddH - 4);
+  }
+  const left = Math.max(8, Math.min(window.innerWidth - ddW - 8, comboRect.left));
+  dd.style.left = Math.round(left) + 'px';
+  dd.style.top = Math.round(top) + 'px';
+
+  const activeOpt = dd.querySelector('.nb-fs-option.active');
+  if (activeOpt && activeOpt.scrollIntoView) {
+    activeOpt.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 function applyFloatingFontSize(pixelSize) {
@@ -8406,6 +8680,7 @@ function initFloatingTextSelectionToolbar() {
     container.addEventListener('dblclick', () => { _nbFloatingPickerActive = false; scheduleRefresh(20); });
     container.addEventListener('touchend', () => { _nbFloatingPickerActive = false; scheduleRefresh(60); }, { passive: true });
     container.addEventListener('scroll', () => {
+      closeFontSizeDropdown();
       if (!_nbFloatingPickerActive) hideFloatingTextSelectionToolbar();
     }, { passive: true });
   }
@@ -8424,7 +8699,10 @@ function initFloatingTextSelectionToolbar() {
     if (!e.target.closest('#nbTextSelectionToolbar .nb-mini-menu-wrap')) {
       closeFloatingMiniMenus();
     }
-    if (e.target.closest('#nbTextSelectionToolbar')) return;
+    if (!e.target.closest('#nbFontSizeDropdown, .nb-fs-combo')) {
+      closeFontSizeDropdown();
+    }
+    if (e.target.closest('#nbTextSelectionToolbar, #nbFontSizeDropdown')) return;
     _nbFloatingPickerActive = false;
     if (!e.target.closest('#nbCanvasContainer')) {
       hideFloatingTextSelectionToolbar();
