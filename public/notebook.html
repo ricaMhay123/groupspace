@@ -2692,7 +2692,7 @@
     .nb-toolbar-group.ribbon-highlight {
       background: transparent !important;
     }
-    /* ── Desktop Floating Fine-Nudge Pill ── */
+    /* ── Desktop Floating Fine-Nudge + Shape Format Pill ── */
     .nb-nudge-pill {
       display: none;
       position: fixed;
@@ -2701,6 +2701,9 @@
       transform: translateX(-50%);
       z-index: 1045;
       align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      max-width: calc(100vw - 24px);
       gap: 6px;
       padding: 5px 8px;
       border-radius: 12px;
@@ -2750,6 +2753,89 @@
       border-color: #2563eb;
       color: #1e40af;
       transform: scale(0.95);
+    }
+    .nb-nudge-btn.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+    .nb-nudge-btn.danger {
+      color: #dc2626;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .nb-nudge-btn.danger:hover {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: #ef4444;
+      color: #b91c1c;
+    }
+    .nb-fsf-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .nb-fsf-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .nb-fsf-color {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 26px;
+      padding: 0 5px;
+      border-radius: 7px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      font-size: 11px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+    .nb-fsf-color input[type="color"] {
+      width: 16px;
+      height: 16px;
+      padding: 0;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .nb-fsf-select {
+      height: 26px;
+      min-height: 26px !important;
+      padding: 0 5px;
+      border-radius: 7px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nb-fsf-text-btn {
+      height: 26px;
+      min-height: 26px !important;
+      padding: 0 6px;
+      border-radius: 7px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    .nb-fsf-text-btn:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+    .nb-fsf-text-btn.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
     }
     .nb-nudge-divider {
       width: 1px;
@@ -2824,6 +2910,40 @@
     }
     html.dark .nb-nudge-step-btn.active {
       background: #2563eb;
+      color: #ffffff;
+    }
+    html.dark .nb-nudge-btn.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+    html.dark .nb-nudge-btn.danger {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+    html.dark .nb-nudge-btn.danger:hover {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: #ef4444;
+      color: #fca5a5;
+    }
+    html.dark .nb-fsf-color,
+    html.dark .nb-fsf-select,
+    html.dark .nb-fsf-text-btn {
+      background: #1e293b;
+      border-color: #334155;
+      color: #f8fafc;
+    }
+    html.dark .nb-fsf-color input[type="color"] {
+      border-color: rgba(248, 250, 252, 0.25);
+    }
+    html.dark .nb-fsf-text-btn:hover {
+      background: rgba(37, 99, 235, 0.25);
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+    html.dark .nb-fsf-text-btn.active {
+      background: #2563eb;
+      border-color: #3b82f6;
       color: #ffffff;
     }
     @media (max-width: 768px) {
@@ -4741,6 +4861,67 @@
         <button type="button" class="nb-nudge-step-btn active" data-nudge-step="1" title="Fine 1px nudge">1px</button>
         <button type="button" class="nb-nudge-step-btn" data-nudge-step="5" title="Medium 5px nudge">5px</button>
         <button type="button" class="nb-nudge-step-btn" data-nudge-step="10" title="Fast 10px nudge">10px</button>
+      </div>
+      <span class="nb-nudge-divider" aria-hidden="true"></span>
+      <div id="nbFloatSfGroup" class="nb-fsf-group" aria-label="Shape Format Controls">
+        <div id="nbFloatSfFillWrap" class="nb-fsf-item">
+          <label class="nb-fsf-color" title="Shape Fill Color">
+            <span>Fill</span>
+            <input type="color" id="nbFloatSfFill" value="#dbeafe" oninput="applyFloatingShapeFormat('fillColor', this.value)" onchange="applyFloatingShapeFormat('fillColor', this.value)">
+          </label>
+          <button type="button" id="nbFloatSfNoFillBtn" class="nb-nudge-btn" title="No Fill (Transparent)" aria-label="No Fill" onclick="applyFloatingShapeFormat('toggleNoFill')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2.5"></rect><line x1="4" y1="20" x2="20" y2="4" stroke="#ef4444" stroke-width="2.2"></line></svg>
+          </button>
+        </div>
+        <div id="nbFloatSfOutlineWrap" class="nb-fsf-item">
+          <label class="nb-fsf-color" title="Outline / Line Color">
+            <span>Line</span>
+            <input type="color" id="nbFloatSfStroke" value="#2563eb" oninput="applyFloatingShapeFormat('strokeColor', this.value)" onchange="applyFloatingShapeFormat('strokeColor', this.value)">
+          </label>
+          <button type="button" id="nbFloatSfNoOutlineBtn" class="nb-nudge-btn" title="No Outline" aria-label="No Outline" onclick="applyFloatingShapeFormat('toggleNoOutline')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2.5" stroke-dasharray="3 2"></rect><line x1="4" y1="20" x2="20" y2="4" stroke="#ef4444" stroke-width="2.2"></line></svg>
+          </button>
+        </div>
+        <div id="nbFloatSfTextWrap" class="nb-fsf-item">
+          <label class="nb-fsf-color" title="Shape Text Color">
+            <span>Text</span>
+            <input type="color" id="nbFloatSfText" value="#0f172a" oninput="applyFloatingShapeFormat('textColor', this.value)" onchange="applyFloatingShapeFormat('textColor', this.value)">
+          </label>
+          <button type="button" id="nbFloatSfAutoTextBtn" class="nb-fsf-text-btn" title="Automatic readable text contrast" onclick="applyFloatingShapeFormat('autoTextColor')">Auto</button>
+        </div>
+        <div id="nbFloatSfStrokeMetaWrap" class="nb-fsf-item">
+          <select id="nbFloatSfWeight" class="nb-fsf-select" title="Stroke Weight" aria-label="Stroke Weight" onchange="applyFloatingShapeFormat('strokeWidth', this.value)">
+            <option value="0">0px</option>
+            <option value="1">1px</option>
+            <option value="2" selected>2px</option>
+            <option value="3">3px</option>
+            <option value="4">4px</option>
+            <option value="6">6px</option>
+          </select>
+          <select id="nbFloatSfStyle" class="nb-fsf-select" title="Border / Line Style" aria-label="Line Style" onchange="applyFloatingShapeFormat('borderStyle', this.value)">
+            <option value="solid" selected>Solid</option>
+            <option value="dashed">Dashed</option>
+            <option value="dotted">Dotted</option>
+          </select>
+        </div>
+        <span class="nb-nudge-divider" aria-hidden="true"></span>
+        <div class="nb-fsf-item" aria-label="Arrange and Manage">
+          <button type="button" class="nb-nudge-btn" title="Bring Forward" aria-label="Bring Forward" onclick="bringSelectedShapeForward()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="13" height="13" rx="2"></rect><path d="M5 10H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-1"></path></svg>
+          </button>
+          <button type="button" class="nb-nudge-btn" title="Send Backward" aria-label="Send Backward" onclick="sendSelectedShapeBackward()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="13" height="13" rx="2"></rect><path d="M10 4V3a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-1"></path></svg>
+          </button>
+          <button type="button" id="nbFloatSfRotateBtn" class="nb-nudge-btn" title="Rotate 90 deg" aria-label="Rotate 90 degrees" onclick="rotateSelectedShape90()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+          </button>
+          <button type="button" id="nbFloatSfFlipBtn" class="nb-nudge-btn" title="Flip Horizontal" aria-label="Flip Horizontal" onclick="flipSelectedShapeH()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"></path><polyline points="7 8 2 12 7 16"></polyline><polyline points="17 8 22 12 17 16"></polyline></svg>
+          </button>
+          <button type="button" class="nb-nudge-btn danger" title="Delete Selected" aria-label="Delete Selected" onclick="deleteActiveSelectedShape()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -9503,62 +9684,84 @@ function applyParaSpacingDropdown(val) {
 }
 
 function bringSelectedShapeForward() {
-  if (!activeSelectedShapeId) {
+  const selIds = getSelectedShapeIdsList();
+  if (!selIds.length) {
     showToast('Select a shape first', 'info');
     return;
   }
-  const el = document.getElementById(activeSelectedShapeId);
-  const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
-  if (!el || !shape) return;
-  const currentZ = parseInt(window.getComputedStyle(el).zIndex, 10) || 10;
-  const newZ = currentZ + 2;
-  el.style.zIndex = newZ;
-  shape.zIndex = newZ;
+  selIds.forEach(id => {
+    const el = document.getElementById(id);
+    const shape = currentShapes.find(s => s.id === id);
+    if (!shape) return;
+    const currentZ = el ? (parseInt(window.getComputedStyle(el).zIndex, 10) || 10) : (Number(shape.zIndex) || 10);
+    const newZ = currentZ + 2;
+    if (el) el.style.zIndex = newZ;
+    shape.zIndex = newZ;
+  });
   scheduleAutoSave();
-  showToast('Brought shape forward', 'info');
+  showToast(selIds.length > 1 ? `Brought ${selIds.length} shapes forward` : 'Brought shape forward', 'info');
 }
 
 function sendSelectedShapeBackward() {
-  if (!activeSelectedShapeId) {
+  const selIds = getSelectedShapeIdsList();
+  if (!selIds.length) {
     showToast('Select a shape first', 'info');
     return;
   }
-  const el = document.getElementById(activeSelectedShapeId);
-  const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
-  if (!el || !shape) return;
-  const currentZ = parseInt(window.getComputedStyle(el).zIndex, 10) || 10;
-  const newZ = Math.max(1, currentZ - 2);
-  el.style.zIndex = newZ;
-  shape.zIndex = newZ;
+  selIds.forEach(id => {
+    const el = document.getElementById(id);
+    const shape = currentShapes.find(s => s.id === id);
+    if (!shape) return;
+    const currentZ = el ? (parseInt(window.getComputedStyle(el).zIndex, 10) || 10) : (Number(shape.zIndex) || 10);
+    const newZ = Math.max(1, currentZ - 2);
+    if (el) el.style.zIndex = newZ;
+    shape.zIndex = newZ;
+  });
   scheduleAutoSave();
-  showToast('Sent shape backward', 'info');
+  showToast(selIds.length > 1 ? `Sent ${selIds.length} shapes backward` : 'Sent shape backward', 'info');
 }
 
 function rotateSelectedShape90() {
-  if (!activeSelectedShapeId) {
+  const selIds = getSelectedShapeIdsList();
+  if (!selIds.length) {
     showToast('Select a shape or picture first', 'info');
     return;
   }
-  const el = document.getElementById(activeSelectedShapeId);
-  const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
-  if (!el || !shape) return;
-  shape.rot = ((shape.rot || 0) + 90) % 360;
-  el.style.transform = `rotate(${shape.rot}deg)${shape.flipped ? ' scaleX(-1)' : ''}`;
-  scheduleAutoSave();
+  let rotated = false;
+  selIds.forEach(id => {
+    const el = document.getElementById(id);
+    const shape = currentShapes.find(s => s.id === id);
+    if (!shape || isLineType(shape.type)) return;
+    shape.rot = ((shape.rot || 0) + 90) % 360;
+    if (el) el.style.transform = `rotate(${shape.rot}deg)${shape.flipped ? ' scaleX(-1)' : ''}`;
+    rotated = true;
+  });
+  if (rotated) {
+    updateAllConnectedConnectorsLive();
+    scheduleAutoSave();
+  }
 }
 
 function flipSelectedShapeH() {
-  if (!activeSelectedShapeId) {
+  const selIds = getSelectedShapeIdsList();
+  if (!selIds.length) {
     showToast('Select a shape or picture first', 'info');
     return;
   }
-  const el = document.getElementById(activeSelectedShapeId);
-  const shape = currentShapes.find(s => s.id === activeSelectedShapeId);
-  if (!el || !shape) return;
-  shape.flipped = !shape.flipped;
-  const rot = shape.rot || 0;
-  el.style.transform = `rotate(${rot}deg) scaleX(${shape.flipped ? -1 : 1})`;
-  scheduleAutoSave();
+  let flipped = false;
+  selIds.forEach(id => {
+    const el = document.getElementById(id);
+    const shape = currentShapes.find(s => s.id === id);
+    if (!shape || isLineType(shape.type)) return;
+    shape.flipped = !shape.flipped;
+    const rot = shape.rot || 0;
+    if (el) el.style.transform = `rotate(${rot}deg) scaleX(${shape.flipped ? -1 : 1})`;
+    flipped = true;
+  });
+  if (flipped) {
+    updateAllConnectedConnectorsLive();
+    scheduleAutoSave();
+  }
 }
 
 function alignSelectedShapeCenter() {
@@ -13469,7 +13672,9 @@ function updateMobileObjectPill() {
   if (desktopNudgePill) {
     const curPage = pages.find(p => Number(p.id) === Number(currentPageId));
     const canEdit = !curPage || canCurrentUserEditPage(curPage);
-    desktopNudgePill.classList.toggle('visible', Boolean((shape || isMultiSelect) && canEdit));
+    const showDesktopBar = Boolean((shape || isMultiSelect) && canEdit);
+    desktopNudgePill.classList.toggle('visible', showDesktopBar);
+    if (showDesktopBar) syncFloatingShapeFormatBar();
   }
 
   const upBtn = document.getElementById('nbMopBlockUpBtn');
@@ -13994,6 +14199,120 @@ function syncShapeFormatPanel(shape) {
   const sfFlipBtn = document.getElementById('nbSfFlipElbowBtn');
   if (sfFlipBtn) sfFlipBtn.style.display = (isLineType(shape.type) && (shape.routing || 'straight') === 'elbow') ? 'inline-flex' : 'none';
   if (sfOpacity) sfOpacity.value = String(shape.opacity != null ? shape.opacity : 1);
+  syncFloatingShapeFormatBar();
+}
+
+function syncFloatingShapeFormatBar() {
+  const group = document.getElementById('nbFloatSfGroup');
+  if (!group) return;
+  const selIds = getSelectedShapeIdsList();
+  const shape = currentShapes.find(s => s.id === activeSelectedShapeId)
+    || (selIds.length ? currentShapes.find(s => s.id === selIds[0]) : null);
+  if (!shape) return;
+
+  const selectedItems = currentShapes.filter(s => selIds.includes(s.id));
+  const hasFillableShape = selectedItems.some(s => !isLineType(s.type) && s.type !== 'picture');
+  const hasNonLine = selectedItems.some(s => !isLineType(s.type));
+
+  const fillWrap = document.getElementById('nbFloatSfFillWrap');
+  const textWrap = document.getElementById('nbFloatSfTextWrap');
+  const rotBtn = document.getElementById('nbFloatSfRotateBtn');
+  const flipBtn = document.getElementById('nbFloatSfFlipBtn');
+  if (fillWrap) fillWrap.style.display = hasFillableShape ? 'inline-flex' : 'none';
+  if (textWrap) textWrap.style.display = hasFillableShape ? 'inline-flex' : 'none';
+  if (rotBtn) rotBtn.style.display = hasNonLine ? 'inline-flex' : 'none';
+  if (flipBtn) flipBtn.style.display = hasNonLine ? 'inline-flex' : 'none';
+
+  const fFill = document.getElementById('nbFloatSfFill');
+  const fNoFill = document.getElementById('nbFloatSfNoFillBtn');
+  const fStroke = document.getElementById('nbFloatSfStroke');
+  const fNoOutline = document.getElementById('nbFloatSfNoOutlineBtn');
+  const fText = document.getElementById('nbFloatSfText');
+  const fAutoText = document.getElementById('nbFloatSfAutoTextBtn');
+  const fWeight = document.getElementById('nbFloatSfWeight');
+  const fStyle = document.getElementById('nbFloatSfStyle');
+
+  const isNoFill = (shape.fillColor === 'transparent' || shape.noFill === true);
+  const isNoOutline = (shape.noOutline === true || shape.strokeColor === 'none' || Number(shape.strokeWidth) === 0);
+  if (fFill && shape.fillColor && shape.fillColor.startsWith('#')) fFill.value = shape.fillColor;
+  if (fNoFill) fNoFill.classList.toggle('active', isNoFill);
+  if (fStroke && shape.strokeColor && shape.strokeColor.startsWith('#')) fStroke.value = shape.strokeColor;
+  if (fNoOutline) fNoOutline.classList.toggle('active', isNoOutline);
+  if (fText) {
+    const resolved = resolveShapeTextColor(shape, isNoFill ? 'transparent' : shape.fillColor);
+    if (resolved && resolved.startsWith('#') && resolved.length === 7) fText.value = resolved;
+  }
+  if (fAutoText) fAutoText.classList.toggle('active', !shape.textColor);
+  if (fWeight && shape.strokeWidth != null) fWeight.value = String(shape.strokeWidth);
+  if (fStyle) fStyle.value = shape.borderStyle || 'solid';
+}
+
+function applyFloatingShapeFormat(prop, val) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+
+  const selIds = getSelectedShapeIdsList();
+  if (!selIds.length) return;
+  const selSet = new Set(selIds);
+  const targets = currentShapes.filter(s => selSet.has(s.id));
+  if (!targets.length) return;
+  const primary = currentShapes.find(s => s.id === activeSelectedShapeId) || targets[0];
+
+  const targetNoFill = (prop === 'toggleNoFill') ? !(primary.fillColor === 'transparent' || primary.noFill === true) : null;
+  const targetNoOutline = (prop === 'toggleNoOutline') ? !(primary.noOutline === true || primary.strokeColor === 'none' || Number(primary.strokeWidth) === 0) : null;
+
+  targets.forEach(s => {
+    if (prop === 'fillColor') {
+      if (isLineType(s.type) || s.type === 'picture') return;
+      s.fillColor = val;
+      s.noFill = false;
+    } else if (prop === 'toggleNoFill') {
+      if (isLineType(s.type) || s.type === 'picture') return;
+      if (targetNoFill) {
+        s.fillColor = 'transparent';
+        s.noFill = true;
+      } else {
+        s.noFill = false;
+        const fillInputVal = document.getElementById('nbFloatSfFill')?.value;
+        s.fillColor = (fillInputVal && fillInputVal.startsWith('#')) ? fillInputVal : '#dbeafe';
+      }
+    } else if (prop === 'strokeColor') {
+      s.strokeColor = val;
+      if (s.noOutline === true || Number(s.strokeWidth) === 0) {
+        s.noOutline = false;
+        if (!Number(s.strokeWidth)) s.strokeWidth = 2;
+      }
+    } else if (prop === 'toggleNoOutline') {
+      s.noOutline = targetNoOutline;
+      if (!targetNoOutline && !Number(s.strokeWidth)) {
+        s.strokeWidth = 2;
+      }
+    } else if (prop === 'textColor') {
+      if (isLineType(s.type) || s.type === 'picture') return;
+      s.textColor = val;
+    } else if (prop === 'autoTextColor') {
+      if (isLineType(s.type) || s.type === 'picture') return;
+      delete s.textColor;
+    } else if (prop === 'strokeWidth') {
+      const nextW = Number(val);
+      s.strokeWidth = nextW;
+      s.noOutline = (nextW === 0);
+    } else if (prop === 'borderStyle') {
+      s.borderStyle = val;
+      if (isLineType(s.type)) {
+        const isArrow = (s.arrowMode || (isArrowLineType(s.type) ? 'end' : 'none')) !== 'none';
+        s.type = val === 'dashed'
+          ? (isArrow ? 'dashed_arrow_line' : 'dashed_line')
+          : (isArrow ? 'arrow_line' : 'straight_line');
+      }
+    }
+  });
+
+  renderAllShapes();
+  setSelectedShapeIds(selIds, { preserveTab: true });
+  syncShapeFormatPanel(primary);
+  syncFloatingShapeFormatBar();
+  scheduleAutoSave();
 }
 
 function updateSelectedShapeFromPanel(textColorChanged = false) {
