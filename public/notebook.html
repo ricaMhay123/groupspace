@@ -14605,12 +14605,17 @@ async function parseUploadedDocument(file) {
       `<canvas class="nb-pdf-page-canvas" data-pdf-page="${idx + 1}"></canvas>`
     ).join('');
 
+    const largePdfNote = !pdfDataUrl
+      ? `<p style="font-size: 11.5px; color: #b45309; margin: 0 0 8px;">Note: PDF exceeds 3 MB, so it renders in this session only (split or compress to &le; 3 MB to persist across reloads).</p>`
+      : '';
+
     return {
       html: `
         <div class="pdf-preview-wrapper" contenteditable="false" data-pdf-name="${escapeHtml(file.name)}"${pdfDataUrl ? ` data-pdf-src="${pdfDataUrl}"` : ''}>
           <p style="font-size: 13px; color: #64748b; margin-bottom: 8px;">
             PDF Preview (${pdfPageCount} page${pdfPageCount === 1 ? '' : 's'}): <strong>${escapeHtml(file.name)}</strong>
           </p>
+          ${largePdfNote}
           <div class="pdf-canvas-stack">
             ${canvasesHtml}
           </div>
@@ -14784,6 +14789,41 @@ async function handleImportFile(event) {
   }
 }
 
+async function rasterizeSvgToPngDataUrl(svgEl, widthPx, heightPx) {
+  const w = Math.max(1, Math.round(Number(widthPx) || 0));
+  const h = Math.max(1, Math.round(Number(heightPx) || 0));
+  if (!svgEl || !w || !h) return null;
+  try {
+    const svgClone = svgEl.cloneNode(true);
+    svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    svgClone.setAttribute('width', String(w));
+    svgClone.setAttribute('height', String(h));
+    if (!svgClone.getAttribute('viewBox')) {
+      svgClone.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    }
+    const xml = new XMLSerializer().serializeToString(svgClone);
+    const svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+    const img = await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = svgUrl;
+    });
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.scale(scale, scale);
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL('image/png');
+  } catch (err) {
+    console.warn('[PdfExport] SVG rasterization fallback:', err);
+    return null;
+  }
+}
+
 async function exportPage(format) {
   const title = resolvePageTitle();
   const editor = document.getElementById('nbPageContent');
@@ -14857,20 +14897,28 @@ async function exportPage(format) {
     const pdfHMm = Number(((paperPx.hPx / 96) * 25.4).toFixed(2));
     const pdfFormat = [Math.min(pdfWMm, pdfHMm), Math.max(pdfWMm, pdfHMm)];
 
+    const host = document.createElement('div');
+    host.style.cssText = [
+      'position:fixed',
+      'left:-20000px',
+      'top:0',
+      `width:${exportW}px`,
+      'opacity:1',
+      'pointer-events:none',
+      'overflow:visible',
+      'z-index:0'
+    ].join(';');
+
     const stage = document.createElement('div');
     stage.style.cssText = [
-      'position:fixed',
-      'left:0',
-      'top:0',
+      'position:relative',
+      'display:block',
       `width:${exportW}px`,
       'background:#ffffff',
       'color:#0f172a',
       '--nb-canvas-bg:#ffffff',
       '--nb-canvas-text:#0f172a',
       '--nb-border:#cbd5e1',
-      'z-index:-1',
-      'opacity:1',
-      'pointer-events:none',
       'padding:0',
       'margin:0',
       'box-sizing:border-box',
@@ -14878,22 +14926,56 @@ async function exportPage(format) {
       `line-height:${lh}`,
       'overflow:visible'
     ].join(';');
+    host.appendChild(stage);
 
     try {
       const sheets = [canvasEl, ...Array.from(document.querySelectorAll('#nbCanvasContainer .nb-extra-sheet'))].filter(Boolean);
+      const minShapeTop = currentShapes.length > 0
+        ? currentShapes.reduce((minY, s) => {
+            const topY = isLineType(s.type)
+              ? Math.min(Number(s.y1) || 0, Number(s.y2) || 0)
+              : (Number(s.y) || 0);
+            return Math.min(minY, topY);
+          }, Infinity)
+        : Infinity;
+
+      const sheetHeights = [];
       sheets.forEach((sheet, idx) => {
         const clone = sheet.cloneNode(true);
-        clone.querySelectorAll('.nb-margin-guide, .shape-handle, .shape-delete-btn, .shape-rotate-handle, .shape-action-btn, .shape-resize-handle, .shape-rot-handle, .textbox-drag-bar, .shape-port, .nb-crop-handle, .nb-connector-handle, .nb-connector-delete-btn, .nb-block-toolbar, .nb-table-move-handle, .nb-table-resize-handle, .nb-table-resize-e, .nb-table-resize-s').forEach(el => el.remove());
+        clone.querySelectorAll('.nb-margin-guide, .nb-marquee-box, .nb-conn-snap-indicator, .shape-handle, .shape-delete-btn, .shape-rotate-handle, .shape-action-btn, .shape-resize-handle, .shape-rot-handle, .textbox-drag-bar, .shape-port, .nb-crop-handle, .nb-connector-handle, .nb-connector-delete-btn, .nb-block-toolbar, .nb-table-move-handle, .nb-table-resize-handle, .nb-table-resize-e, .nb-table-resize-s').forEach(el => el.remove());
 
-        // Copy drawn ink canvas pixels onto the cloned canvas element
-        const liveInk = sheet.querySelector('canvas.nb-ink-canvas');
-        const clonedInk = clone.querySelector('canvas.nb-ink-canvas');
-        if (liveInk && clonedInk && liveInk.width > 0 && liveInk.height > 0) {
-          clonedInk.width = liveInk.width;
-          clonedInk.height = liveInk.height;
-          const ctx = clonedInk.getContext('2d');
-          if (ctx) ctx.drawImage(liveInk, 0, 0);
-        }
+        // Copy drawn ink & rendered PDF canvases by index onto cloned canvas elements
+        const liveCanvases = Array.from(sheet.querySelectorAll('canvas'));
+        const clonedCanvases = Array.from(clone.querySelectorAll('canvas'));
+        liveCanvases.forEach((liveCanvas, cIdx) => {
+          const clonedCanvas = clonedCanvases[cIdx];
+          if (liveCanvas && clonedCanvas && liveCanvas.width > 0 && liveCanvas.height > 0) {
+            clonedCanvas.width = liveCanvas.width;
+            clonedCanvas.height = liveCanvas.height;
+            const ctx = clonedCanvas.getContext('2d');
+            if (ctx) ctx.drawImage(liveCanvas, 0, 0);
+          }
+        });
+
+        // Ensure connector labels & dark-mode transparent shape text read crisply on white PDF paper
+        clone.querySelectorAll('.nb-connector-label').forEach(lbl => {
+          lbl.style.setProperty('background', '#ffffff', 'important');
+          lbl.style.setProperty('color', '#0f172a', 'important');
+          lbl.style.setProperty('border-color', 'transparent', 'important');
+          lbl.style.setProperty('box-shadow', 'none', 'important');
+        });
+        clone.querySelectorAll('.interactive-shape').forEach(shapeEl => {
+          const shapeData = currentShapes.find(s => s.id === shapeEl.id);
+          if (shapeData && (shapeData.noFill || shapeData.fillColor === 'transparent' || !shapeData.fillColor) && !shapeData.textColor) {
+            const ed = shapeEl.querySelector('.textbox-editable');
+            if (ed) {
+              const curCol = (ed.style.color || '').replace(/\s+/g, '').toLowerCase();
+              if (!curCol || curCol === '#ffffff' || curCol === '#f4f5f7' || curCol === '#f8fafc' || curCol === 'rgb(255,255,255)' || curCol === 'rgb(244,245,247)' || curCol === 'rgb(248,250,252)') {
+                ed.style.color = '#0f172a';
+              }
+            }
+          }
+        });
 
         // Format tables cleanly in PDF output
         clone.querySelectorAll('table').forEach(tbl => {
@@ -14914,8 +14996,8 @@ async function exportPage(format) {
           });
         });
 
-        // Prepend document title inside the printable area of the first sheet without shifting absolute shape coords
-        if (idx === 0 && title) {
+        // Prepend document title only when it will not overlap flowchart shapes near the top
+        if (idx === 0 && title && (currentShapes.length === 0 || minShapeTop >= marginsPx.top + 48)) {
           const clonedEditor = clone.querySelector('.nb-canvas-editor');
           if (clonedEditor) {
             const titleHeading = document.createElement('h1');
@@ -14928,6 +15010,7 @@ async function exportPage(format) {
         const sheetMinH = idx === 0
           ? Math.max(exportBaseH, sheet.scrollHeight || sheet.offsetHeight || paperPx.hPx)
           : Math.max(paperPx.hPx, sheet.scrollHeight || sheet.offsetHeight || paperPx.hPx);
+        sheetHeights.push(sheetMinH);
 
         clone.style.cssText = [
           'position:relative',
@@ -14952,12 +15035,47 @@ async function exportPage(format) {
         stage.appendChild(clone);
       });
 
-      document.body.appendChild(stage);
+      document.body.appendChild(host);
+
+      // Rasterize all inline SVGs (connectors + flowchart shapes) to 2x PNG <img> so html2canvas never drops or clips them
+      const stageClones = Array.from(stage.children);
+      for (let idx = 0; idx < stageClones.length; idx++) {
+        const cloneEl = stageClones[idx];
+        const sheetH = Math.max(sheetHeights[idx] || exportBaseH, cloneEl.offsetHeight || exportBaseH);
+        const connSvg = cloneEl.querySelector('svg.nb-connector-svg');
+        if (connSvg && connSvg.parentNode) {
+          const png = await rasterizeSvgToPngDataUrl(connSvg, exportW, sheetH);
+          if (png) {
+            const img = document.createElement('img');
+            img.src = png;
+            img.alt = '';
+            img.style.cssText = `position:absolute; left:0; top:0; width:${exportW}px; height:${sheetH}px; display:block; pointer-events:none; z-index:12;`;
+            connSvg.parentNode.replaceChild(img, connSvg);
+          }
+        }
+
+        const shapeSvgs = Array.from(cloneEl.querySelectorAll('.interactive-shape svg'));
+        for (const shapeSvg of shapeSvgs) {
+          const shapeBox = shapeSvg.closest('.interactive-shape');
+          const swPx = (shapeBox && (parseFloat(shapeBox.style.width) || shapeBox.offsetWidth)) || 160;
+          const shPx = (shapeBox && (parseFloat(shapeBox.style.height) || shapeBox.offsetHeight)) || 95;
+          const png = await rasterizeSvgToPngDataUrl(shapeSvg, swPx, shPx);
+          if (png && shapeSvg.parentNode) {
+            const img = document.createElement('img');
+            img.src = png;
+            img.alt = '';
+            img.style.cssText = 'position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none;';
+            shapeSvg.parentNode.replaceChild(img, shapeSvg);
+          }
+        }
+      }
+
+      const totalStageH = Math.max(exportBaseH, stage.scrollHeight || stage.offsetHeight || exportBaseH);
       await html2pdf().set({
         margin: 0,
         filename: safeName + '.pdf',
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff', width: exportW, windowWidth: exportW },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, backgroundColor: '#ffffff', width: exportW, height: totalStageH, windowWidth: exportW, windowHeight: totalStageH },
         jsPDF: { unit: 'mm', format: pdfFormat, orientation: isLandscape ? 'landscape' : 'portrait' },
         pagebreak: { mode: ['css', 'legacy'] }
       }).from(stage).save();
@@ -14966,7 +15084,7 @@ async function exportPage(format) {
       console.error('Notebook PDF export failed:', err);
       showToast('Failed to generate PDF: ' + (err && err.message ? err.message : 'Unknown error'), 'error');
     } finally {
-      if (stage.parentNode) stage.parentNode.removeChild(stage);
+      if (host.parentNode) host.parentNode.removeChild(host);
     }
   } else if (format === 'docx') {
     try {
@@ -14978,12 +15096,23 @@ async function exportPage(format) {
 
       let finalHtml = '<div>' + htmlContent + '</div>';
       if (typeof currentShapes !== 'undefined' && currentShapes.length > 0) {
-        const textboxItems = currentShapes
-          .filter(s => (s.type === 'textbox' || s.type === 'callout') && s.text)
-          .map(s => '<div style="border:1px solid #cbd5e1; border-radius:6px; padding:10px; margin:12px 0; background:#f8fafc;">' + s.text + '</div>')
+        const shapeTextItems = currentShapes
+          .map(s => {
+            if (isLineType(s.type)) {
+              return (s.label && s.label.trim())
+                ? '<div style="border:1px solid #cbd5e1; border-radius:6px; padding:8px 10px; margin:8px 0; background:#f8fafc;"><strong>Connector Label:</strong> ' + escapeHtml(s.label.trim()) + '</div>'
+                : '';
+            }
+            if (s.type === 'picture') return '';
+            const rawText = (s.text || '').trim();
+            return rawText
+              ? '<div style="border:1px solid #cbd5e1; border-radius:6px; padding:10px; margin:10px 0; background:#f8fafc;">' + rawText + '</div>'
+              : '';
+          })
+          .filter(Boolean)
           .join('');
-        if (textboxItems) {
-          finalHtml += '<div style="margin-top:24px; padding-top:12px; border-top:1px dashed #cbd5e1;"><p><strong>Text Boxes &amp; Callouts:</strong></p>' + textboxItems + '</div>';
+        if (shapeTextItems) {
+          finalHtml += '<div style="margin-top:24px; padding-top:12px; border-top:1px dashed #cbd5e1;"><p><strong>Text Boxes &amp; Flowchart Shapes:</strong></p>' + shapeTextItems + '</div>';
         }
       }
 
