@@ -1331,6 +1331,18 @@
     .nb-connector-handle.visible {
       display: block;
     }
+    .nb-conn-snap-indicator {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(16, 185, 129, 0.22);
+      border: 2.5px solid #10b981;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 38;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+    }
     .nb-connector-delete-btn {
       position: absolute;
       width: 20px;
@@ -2391,6 +2403,145 @@
     }
     .nb-toolbar-group.ribbon-highlight {
       background: transparent !important;
+    }
+    /* ── Desktop Floating Fine-Nudge Pill ── */
+    .nb-nudge-pill {
+      display: none;
+      position: fixed;
+      left: 50%;
+      bottom: 44px;
+      transform: translateX(-50%);
+      z-index: 1045;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.08);
+      user-select: none;
+    }
+    .nb-nudge-pill.visible {
+      display: inline-flex;
+    }
+    .nb-nudge-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #334155;
+      padding: 0 2px 0 4px;
+      white-space: nowrap;
+    }
+    .nb-nudge-arrows {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .nb-nudge-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid #e2e8f0;
+      border-radius: 7px;
+      background: #f8fafc;
+      color: #0f172a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+    }
+    .nb-nudge-btn:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+    .nb-nudge-btn:active {
+      background: #dbeafe;
+      border-color: #2563eb;
+      color: #1e40af;
+      transform: scale(0.95);
+    }
+    .nb-nudge-divider {
+      width: 1px;
+      height: 18px;
+      background: #e2e8f0;
+      margin: 0 2px;
+    }
+    .nb-nudge-steps {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+    }
+    .nb-nudge-step-btn {
+      border: none;
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.2;
+      background: transparent;
+      color: #334155;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .nb-nudge-step-btn:hover {
+      color: #0f172a;
+      background: rgba(15, 23, 42, 0.06);
+    }
+    .nb-nudge-step-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    html.dark .nb-nudge-pill {
+      background: rgba(15, 23, 42, 0.94);
+      border-color: #334155;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    html.dark .nb-nudge-label {
+      color: #cbd5e1;
+    }
+    html.dark .nb-nudge-btn {
+      background: #1e293b;
+      border-color: #334155;
+      color: #f8fafc;
+    }
+    html.dark .nb-nudge-btn:hover {
+      background: rgba(37, 99, 235, 0.25);
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+    html.dark .nb-nudge-btn:active {
+      background: rgba(37, 99, 235, 0.4);
+      border-color: #3b82f6;
+    }
+    html.dark .nb-nudge-divider {
+      background: #334155;
+    }
+    html.dark .nb-nudge-steps {
+      background: #1e293b;
+      border-color: #334155;
+    }
+    html.dark .nb-nudge-step-btn {
+      color: #cbd5e1;
+    }
+    html.dark .nb-nudge-step-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    html.dark .nb-nudge-step-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    @media (max-width: 768px) {
+      .nb-nudge-pill {
+        display: none !important;
+      }
     }
     .nb-mobile-object-pill {
       display: none;
@@ -3630,6 +3781,7 @@
                   <option value="dashed_arrow_line">Dashed Arrow Line</option>
                   <option value="straight_arrow_line">Straight Arrow Line</option>
                   <option value="broken_arrow_line">Broken Arrow Line</option>
+                  <option value="elbow_arrow_line">Elbow / L-Arrow (90&deg;)</option>
                 </optgroup>
               </select>
               <select id="nbStrokeWidth" class="nb-edit-ctrl" onchange="updateSelectedShapeStyle()" title="Line Stroke Thickness (1px to 8px)">
@@ -4002,6 +4154,7 @@
                   <option value="straight" selected>Straight</option>
                   <option value="elbow">Elbow (90°)</option>
                 </select>
+                <button type="button" id="nbSfFlipElbowBtn" class="btn-toolbar-fmt nb-edit-ctrl" style="display:none; padding:0 6px; font-size:11px;" onclick="flipSelectedConnectorElbow()" title="Flip L-Corner Direction (&#9488; &#8596; &#9492;)">&#8646; Flip L</button>
               </span>
             </div>
           </div>
@@ -4284,6 +4437,31 @@
       </div>
     </div>
 
+    <!-- Desktop Floating Fine-Nudge Pill -->
+    <div id="nbDesktopNudgePill" class="nb-nudge-pill" role="toolbar" aria-label="Nudge Selected Shape">
+      <span class="nb-nudge-label">Nudge</span>
+      <div class="nb-nudge-arrows" aria-label="Nudge direction">
+        <button type="button" class="nb-nudge-btn" data-nudge-dir="left" title="Nudge Left (Left Arrow · Hold to repeat)" aria-label="Nudge Left">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <button type="button" class="nb-nudge-btn" data-nudge-dir="up" title="Nudge Up (Up Arrow · Hold to repeat)" aria-label="Nudge Up">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
+        </button>
+        <button type="button" class="nb-nudge-btn" data-nudge-dir="down" title="Nudge Down (Down Arrow · Hold to repeat)" aria-label="Nudge Down">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <button type="button" class="nb-nudge-btn" data-nudge-dir="right" title="Nudge Right (Right Arrow · Hold to repeat)" aria-label="Nudge Right">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+      <span class="nb-nudge-divider" aria-hidden="true"></span>
+      <div class="nb-nudge-steps" role="group" aria-label="Nudge step size">
+        <button type="button" class="nb-nudge-step-btn active" data-nudge-step="1" title="Fine 1px nudge">1px</button>
+        <button type="button" class="nb-nudge-step-btn" data-nudge-step="5" title="Medium 5px nudge">5px</button>
+        <button type="button" class="nb-nudge-step-btn" data-nudge-step="10" title="Fast 10px nudge">10px</button>
+      </div>
+    </div>
+
     <!-- Mobile Floating Touch Object Action Pill -->
     <div id="nbMobileObjectPill" class="nb-mobile-object-pill" role="toolbar" aria-label="Object Move and Resize Controls">
       <div class="nb-mop-group" aria-label="Move object">
@@ -4325,6 +4503,7 @@
         <div class="nb-conn-ctx-row">
           <button type="button" class="nb-conn-ctx-btn" data-conn-routing="straight" onclick="applyConnectorCtxProp('routing', 'straight')">Straight</button>
           <button type="button" class="nb-conn-ctx-btn" data-conn-routing="elbow" onclick="applyConnectorCtxProp('routing', 'elbow')">Elbow (90&deg;)</button>
+          <button type="button" class="nb-conn-ctx-btn" onclick="flipConnectorElbowFromCtx()" title="Flip L-corner (&#9488; &#8596; &#9492;)">&#8646; Flip L</button>
         </div>
       </div>
       <div class="nb-conn-ctx-group">
@@ -4537,6 +4716,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.manualTitleInput = manualTitleInput;
   initNotebookSidebarResizer();
   initMobileObjectPillControls();
+  initDesktopNudgePillControls();
   initFloatingTextSelectionToolbar();
   initNotebookPaperZoomObserver();
   applyPageSetup(null);
@@ -5161,6 +5341,7 @@ function openPage(page) {
   activeSelectedShapeId = null;
   applyPageSetup(pageSetup);
   renderAllShapes();
+  updateMobileObjectPill();
 
   if (editor) {
     editor.innerHTML = html || '';
@@ -5205,6 +5386,7 @@ function clearEditor(folderId = null) {
   activeSelectedShapeId = null;
   applyPageSetup(null);
   renderAllShapes();
+  updateMobileObjectPill();
   restoreInkFromDataUrl('');
   resetUndoHistory();
 
@@ -5726,8 +5908,21 @@ function setupEditorListeners() {
         e.preventDefault();
         handleClipboardCopy(key === 'x');
       }
+    } else if (activeSelectedShapeId && !isMod && !e.altKey && ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'].includes(e.key)) {
+      const activeEl = document.activeElement;
+      const isTyping = !!(inTextInput || (activeEl && activeEl.isContentEditable));
+      if (!isTyping) {
+        const arrowDirMap = { ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down', ArrowRight: 'right' };
+        e.preventDefault();
+        nudgeSelectedObject(arrowDirMap[e.key], e.shiftKey ? 10 : nbNudgeStepPx);
+        return;
+      }
     }
     if (e.key === 'Escape') {
+      const activeShapeText = document.activeElement && document.activeElement.closest && document.activeElement.closest('.interactive-shape .textbox-editable');
+      if (activeSelectedShapeId && activeShapeText) {
+        document.activeElement.blur();
+      }
       const newPageModal = document.getElementById('nbNewPageModal');
       if (newPageModal && newPageModal.classList.contains('open')) {
         closeNbNewPageModal();
@@ -7526,10 +7721,14 @@ function refreshFloatingTextSelectionToolbar() {
   const toolbarBottom = document.getElementById('nbMainToolbar')?.getBoundingClientRect().bottom || 56;
   const statusTop = document.querySelector('.nb-status-bar')?.getBoundingClientRect().top || window.innerHeight;
   const mobilePill = document.getElementById('nbMobileObjectPill');
+  const desktopNudgePill = document.getElementById('nbDesktopNudgePill');
   const mobilePillTop = (mobilePill && mobilePill.classList.contains('visible'))
     ? mobilePill.getBoundingClientRect().top
     : statusTop;
-  const safeBottom = Math.min(statusTop, mobilePillTop) - 8;
+  const desktopNudgeTop = (desktopNudgePill && desktopNudgePill.classList.contains('visible'))
+    ? desktopNudgePill.getBoundingClientRect().top
+    : statusTop;
+  const safeBottom = Math.min(statusTop, mobilePillTop, desktopNudgeTop) - 8;
 
   let top = rect.top - barH - 10;
   if (top < toolbarBottom + 6) {
@@ -9782,7 +9981,11 @@ function handleInsertShapeSelect(selectEl) {
 }
 
 function isLineType(type) {
-  return ['line', 'straight_line', 'dashed_line', 'arrow', 'arrow_line', 'straight_arrow_line', 'dashed_arrow_line', 'broken_arrow_line'].includes(type);
+  return ['line', 'straight_line', 'dashed_line', 'arrow', 'arrow_line', 'straight_arrow_line', 'dashed_arrow_line', 'broken_arrow_line', 'elbow_arrow_line'].includes(type);
+}
+
+function isArrowLineType(type) {
+  return ['arrow', 'arrow_line', 'straight_arrow_line', 'dashed_arrow_line', 'broken_arrow_line', 'elbow_arrow_line'].includes(type);
 }
 
 function insertShape(type) {
@@ -9803,6 +10006,7 @@ function insertShape(type) {
   else if (type === 'diamond') { w = 150; h = 110; }
   else if (type === 'oval') { w = 165; h = 75; }
   else if (isLineType(type)) {
+    const isElbow = type === 'elbow_arrow_line';
     const x1 = Math.max(40, Math.min(canvasW - 220, 60 + (currentShapes.length * 22) % 220));
     const y1 = 80 + (currentShapes.length * 28) % 240;
     const newConn = {
@@ -9810,9 +10014,10 @@ function insertShape(type) {
       type,
       x1,
       y1,
-      x2: x1 + 180,
-      y2: y1,
-      routing: 'straight',
+      x2: x1 + (isElbow ? 140 : 180),
+      y2: y1 + (isElbow ? 85 : 0),
+      routing: isElbow ? 'elbow' : 'straight',
+      elbowDir: isElbow ? 'h' : 'auto',
       startConn: null,
       endConn: null,
       strokeWidth,
@@ -9928,12 +10133,13 @@ function ensureConnectorProps(c) {
     c.x2 = Math.round(cx + halfW * Math.cos(rad));
     c.y2 = Math.round(cy + halfW * Math.sin(rad));
   }
-  if (!c.routing) c.routing = 'straight';
+  if (!c.routing) c.routing = (c.type === 'elbow_arrow_line') ? 'elbow' : 'straight';
+  if (!c.elbowDir) c.elbowDir = 'auto';
   if (!c.borderStyle) {
     c.borderStyle = (c.type === 'dashed_line' || c.type === 'dashed_arrow_line' || c.type === 'broken_arrow_line') ? 'dashed' : 'solid';
   }
   if (!c.arrowMode) {
-    c.arrowMode = ['arrow', 'arrow_line', 'straight_arrow_line', 'dashed_arrow_line', 'broken_arrow_line'].includes(c.type) ? 'end' : 'none';
+    c.arrowMode = isArrowLineType(c.type) ? 'end' : 'none';
   }
   if (typeof c.label !== 'string') c.label = '';
   if (c.labelT == null || Number.isNaN(Number(c.labelT))) c.labelT = 0.45;
@@ -10155,6 +10361,15 @@ function autoAttachNearbyFreeConnectors(maxDist = 18) {
   });
 }
 
+function getEffectiveElbowDir(c) {
+  if (c.elbowDir === 'h' || c.elbowDir === 'v') return c.elbowDir;
+  const startPort = c.startConn ? c.startConn.port : null;
+  const endPort = c.endConn ? c.endConn.port : null;
+  if (startPort) return (startPort === 'left' || startPort === 'right') ? 'h' : 'v';
+  if (endPort) return (endPort === 'top' || endPort === 'bottom') ? 'h' : 'v';
+  return 'h';
+}
+
 function getConnectorPolylinePoints(c) {
   const x1 = Number(c.x1) || 0;
   const y1 = Number(c.y1) || 0;
@@ -10165,9 +10380,19 @@ function getConnectorPolylinePoints(c) {
   }
   const startPort = c.startConn ? c.startConn.port : null;
   const endPort = c.endConn ? c.endConn.port : null;
-  const horizStart = startPort ? (startPort === 'left' || startPort === 'right') : Math.abs(x2 - x1) >= Math.abs(y2 - y1);
-  const horizEnd = endPort ? (endPort === 'left' || endPort === 'right') : horizStart;
 
+  // When explicit flip direction is chosen OR at least one end is unattached, draw crisp 2-segment L (e.g. upside-down L ┐ or └)
+  if (c.elbowDir === 'h' || c.elbowDir === 'v' || !startPort || !endPort) {
+    const dir = getEffectiveElbowDir(c);
+    if (dir === 'h') {
+      return [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }];
+    }
+    return [{ x: x1, y: y1 }, { x: x1, y: y2 }, { x: x2, y: y2 }];
+  }
+
+  // Both ends attached to shapes: perpendicular exit & entry
+  const horizStart = (startPort === 'left' || startPort === 'right');
+  const horizEnd = (endPort === 'left' || endPort === 'right');
   if (horizStart && horizEnd) {
     const mx = Math.round((x1 + x2) / 2);
     return [{ x: x1, y: y1 }, { x: mx, y: y1 }, { x: mx, y: y2 }, { x: x2, y: y2 }];
@@ -10321,7 +10546,7 @@ function renderAllShapes() {
     const strokeStyle = c.borderStyle || ((c.type === 'dashed_line' || c.type === 'dashed_arrow_line' || c.type === 'broken_arrow_line') ? 'dashed' : 'solid');
     const isDashed = strokeStyle === 'dashed';
     const isDotted = strokeStyle === 'dotted';
-    const arrowMode = c.arrowMode || (['arrow', 'arrow_line', 'straight_arrow_line', 'dashed_arrow_line', 'broken_arrow_line'].includes(c.type) ? 'end' : 'none');
+    const arrowMode = c.arrowMode || (isArrowLineType(c.type) ? 'end' : 'none');
     const hasEndArrow = arrowMode === 'end' || arrowMode === 'both';
     const hasStartArrow = arrowMode === 'start' || arrowMode === 'both';
 
@@ -10716,6 +10941,69 @@ function bindConnectorBodyInteraction(hitEl, connData) {
   });
 }
 
+function findNearestConnectorSnapPoint(px, py, maxDist = 28, excludeConnId = null) {
+  let bestEndpoint = null;
+  let bestEndDist = maxDist;
+  let bestSegPoint = null;
+  let bestSegDist = Math.min(14, maxDist);
+
+  currentShapes.forEach(c => {
+    if (!isLineType(c.type) || c.id === excludeConnId) return;
+    ensureConnectorProps(c);
+
+    // 1. Snap strongly to other arrows' endpoints (point-to-point magnet)
+    const eps = [
+      { x: Number(c.x1) || 0, y: Number(c.y1) || 0 },
+      { x: Number(c.x2) || 0, y: Number(c.y2) || 0 }
+    ];
+    eps.forEach(ep => {
+      const d = Math.hypot(ep.x - px, ep.y - py);
+      if (d <= bestEndDist) {
+        bestEndDist = d;
+        bestEndpoint = { x: Math.round(ep.x), y: Math.round(ep.y), dist: d, kind: 'endpoint' };
+      }
+    });
+
+    // 2. Fallback: snap cleanly to points along another line/arrow segment
+    const pts = getConnectorPolylinePoints(c);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = pts[i].x, ay = pts[i].y;
+      const bx = pts[i + 1].x, by = pts[i + 1].y;
+      const dx = bx - ax, dy = by - ay;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq <= 0.01) continue;
+      const proj = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+      const sx = ax + dx * proj;
+      const sy = ay + dy * proj;
+      const d = Math.hypot(sx - px, sy - py);
+      if (d <= bestSegDist) {
+        bestSegDist = d;
+        bestSegPoint = { x: Math.round(sx), y: Math.round(sy), dist: d, kind: 'segment' };
+      }
+    }
+  });
+
+  return bestEndpoint || bestSegPoint;
+}
+
+function highlightConnectorSnapPoint(pt) {
+  let ind = document.getElementById('nbConnSnapIndicator');
+  if (!pt) {
+    if (ind) ind.remove();
+    return;
+  }
+  const layer = document.getElementById('nbShapesLayer');
+  if (!layer) return;
+  if (!ind) {
+    ind = document.createElement('div');
+    ind.id = 'nbConnSnapIndicator';
+    ind.className = 'nb-conn-snap-indicator';
+    layer.appendChild(ind);
+  }
+  ind.style.left = pt.x + 'px';
+  ind.style.top = pt.y + 'px';
+}
+
 function startConnectorEndpointDrag(connData, whichEnd, e) {
   const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
   if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
@@ -10743,12 +11031,29 @@ function startConnectorEndpointDrag(connData, whichEnd, e) {
     const px = Math.max(0, Math.min(sheet ? sheet.clientWidth : 900, (ev.clientX - rect.left) / zoomFactor));
     const py = Math.max(0, Math.min(sheet ? sheet.clientHeight : 900, (ev.clientY - rect.top) / zoomFactor));
 
-    const match = findNearestShapePort(px, py, snapRadius, exclude);
-    highlightActiveSnapPort(match);
+    const portMatch = findNearestShapePort(px, py, snapRadius, exclude);
+    const connMatch = findNearestConnectorSnapPoint(px, py, snapRadius, connData.id);
+    const useConnMatch = !!(connMatch && (!portMatch || connMatch.dist < portMatch.dist));
 
-    const finalX = match ? match.x : Math.round(px);
-    const finalY = match ? match.y : Math.round(py);
-    const connObj = match ? { shapeId: match.shapeId, port: match.port } : null;
+    let finalX = Math.round(px);
+    let finalY = Math.round(py);
+    let connObj = null;
+
+    if (useConnMatch) {
+      highlightActiveSnapPort(null);
+      highlightConnectorSnapPoint(connMatch);
+      finalX = connMatch.x;
+      finalY = connMatch.y;
+    } else if (portMatch) {
+      highlightConnectorSnapPoint(null);
+      highlightActiveSnapPort(portMatch);
+      finalX = portMatch.x;
+      finalY = portMatch.y;
+      connObj = { shapeId: portMatch.shapeId, port: portMatch.port };
+    } else {
+      highlightActiveSnapPort(null);
+      highlightConnectorSnapPoint(null);
+    }
 
     if (whichEnd === 'start') {
       connData.x1 = finalX;
@@ -10771,6 +11076,7 @@ function startConnectorEndpointDrag(connData, whichEnd, e) {
     }
     if (layer) layer.classList.remove('show-all-ports');
     highlightActiveSnapPort(null);
+    highlightConnectorSnapPoint(null);
     renderAllShapes();
     selectShapeById(connData.id);
     scheduleAutoSave();
@@ -10977,6 +11283,33 @@ function editConnectorLabelFromCtx() {
   const id = _nbCtxConnectorId;
   closeConnectorContextMenu();
   if (id) startInlineEditConnectorLabel(id);
+}
+
+function flipConnectorElbow(conn) {
+  if (!conn || !isLineType(conn.type)) return;
+  ensureConnectorProps(conn);
+  conn.routing = 'elbow';
+  const current = getEffectiveElbowDir(conn);
+  conn.elbowDir = current === 'h' ? 'v' : 'h';
+  const keepId = conn.id;
+  renderAllShapes();
+  selectShapeById(keepId);
+  scheduleAutoSave();
+}
+
+function flipSelectedConnectorElbow() {
+  if (!activeSelectedShapeId) return;
+  const conn = currentShapes.find(s => s.id === activeSelectedShapeId && isLineType(s.type));
+  if (conn) flipConnectorElbow(conn);
+}
+
+function flipConnectorElbowFromCtx() {
+  if (!_nbCtxConnectorId) return;
+  const conn = currentShapes.find(s => s.id === _nbCtxConnectorId && isLineType(s.type));
+  if (!conn) return;
+  flipConnectorElbow(conn);
+  _nbCtxConnectorId = conn.id;
+  syncConnectorContextMenuUI(conn);
 }
 
 function reverseActiveConnectorFromCtx() {
@@ -11799,6 +12132,13 @@ function updateMobileObjectPill() {
   const hasTarget = !!(shape || activeMobileTableWrap);
   pill.classList.toggle('visible', hasTarget);
 
+  const desktopNudgePill = document.getElementById('nbDesktopNudgePill');
+  if (desktopNudgePill) {
+    const curPage = pages.find(p => Number(p.id) === Number(currentPageId));
+    const canEdit = !curPage || canCurrentUserEditPage(curPage);
+    desktopNudgePill.classList.toggle('visible', Boolean(shape && canEdit));
+  }
+
   const upBtn = document.getElementById('nbMopBlockUpBtn');
   const downBtn = document.getElementById('nbMopBlockDownBtn');
   const showFlowBtns = !!activeMobileTableWrap;
@@ -11988,6 +12328,59 @@ function finishMobileObjectSelection() {
   }
   deselectAllShapes();
   deselectMobileTable();
+}
+
+let nbNudgeStepPx = 1;
+
+function initDesktopNudgePillControls() {
+  const pill = document.getElementById('nbDesktopNudgePill');
+  if (!pill || pill.dataset.bound === '1') return;
+  pill.dataset.bound = '1';
+
+  function bindHoldRepeat(btn, actionFn) {
+    let repeatTimer = null;
+    let repeatInterval = null;
+    function stopRepeat() {
+      clearTimeout(repeatTimer);
+      clearInterval(repeatInterval);
+      repeatTimer = null;
+      repeatInterval = null;
+    }
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.interactive-shape .textbox-editable')) {
+        document.activeElement.blur();
+      }
+      actionFn();
+      stopRepeat();
+      repeatTimer = setTimeout(() => {
+        repeatInterval = setInterval(actionFn, 60);
+      }, 260);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(evt => {
+      btn.addEventListener(evt, stopRepeat);
+    });
+  }
+
+  pill.querySelectorAll('[data-nudge-dir]').forEach(btn => {
+    const dir = btn.getAttribute('data-nudge-dir');
+    bindHoldRepeat(btn, () => nudgeSelectedObject(dir, nbNudgeStepPx));
+  });
+
+  pill.querySelectorAll('[data-nudge-step]').forEach(btn => {
+    const stepVal = Number(btn.getAttribute('data-nudge-step')) || 1;
+    const applyStep = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      nbNudgeStepPx = stepVal;
+      pill.querySelectorAll('[data-nudge-step]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+      });
+    };
+    btn.addEventListener('pointerdown', applyStep);
+    btn.addEventListener('click', applyStep);
+  });
 }
 
 function initMobileObjectPillControls() {
@@ -12217,6 +12610,8 @@ function syncShapeFormatPanel(shape) {
   if (sfBorderStyle) sfBorderStyle.value = shape.borderStyle || 'solid';
   if (sfRoutingWrap) sfRoutingWrap.style.display = isLineType(shape.type) ? 'inline-flex' : 'none';
   if (sfRouting) sfRouting.value = shape.routing || 'straight';
+  const sfFlipBtn = document.getElementById('nbSfFlipElbowBtn');
+  if (sfFlipBtn) sfFlipBtn.style.display = (isLineType(shape.type) && (shape.routing || 'straight') === 'elbow') ? 'inline-flex' : 'none';
   if (sfOpacity) sfOpacity.value = String(shape.opacity != null ? shape.opacity : 1);
 }
 
@@ -12319,7 +12714,7 @@ function deleteShape(id) {
 }
 
 function handleCanvasContainerClick(event) {
-  if (event.target.closest('#nbMobileObjectPill')) return;
+  if (event.target.closest('#nbMobileObjectPill, #nbDesktopNudgePill')) return;
   const editor = document.getElementById('nbPageContent');
   if (!event.target.closest('.nb-table-wrap, .nb-toc-wrap')) {
     deselectMobileTable();
