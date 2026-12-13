@@ -1353,6 +1353,42 @@
     .nb-connector-delete-btn.visible {
       display: flex;
     }
+    .nb-connector-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      z-index: 33;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--nb-canvas-bg, #ffffff);
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: grab;
+      user-select: none;
+      pointer-events: auto;
+      border: 1px solid transparent;
+      transition: border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .nb-connector-label:hover,
+    .nb-connector-label.is-selected {
+      border-color: rgba(37, 99, 235, 0.55);
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.14);
+    }
+    .nb-connector-label.is-editing {
+      cursor: text;
+      user-select: text;
+      border-color: #2563eb;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.22);
+      outline: none;
+      min-width: 18px;
+      z-index: 38;
+    }
+    html.dark .nb-connector-label {
+      background: var(--nb-canvas-bg, #181c24);
+      color: #f8fafc;
+    }
     .shape-port {
       position: absolute;
       width: 11px;
@@ -1440,7 +1476,7 @@
     .textbox-editable {
       flex: 1;
       width: 100%;
-      padding: 8px 10px;
+      padding: 4px 6px;
       outline: none;
       cursor: text;
       user-select: text;
@@ -1457,11 +1493,33 @@
       width: 0;
       height: 0;
     }
-    .textbox-editable:empty::before {
+    .textbox-editable.nb-shape-text {
+      flex: 0 1 auto;
+      width: auto;
+      max-width: 100%;
+      max-height: 100%;
+      padding: 0;
+      margin: 0;
+      text-align: center;
+      line-height: 1.2;
+      font-weight: 600;
+      text-wrap: balance;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    .textbox-editable.nb-shape-text p,
+    .textbox-editable.nb-shape-text div {
+      margin: 0;
+      padding: 0;
+      line-height: inherit;
+    }
+    .interactive-textbox-inner .textbox-editable:empty::before {
       content: "Type text here...";
       color: rgba(15, 23, 42, 0.45);
     }
-    html.dark .textbox-editable:empty::before {
+    html.dark .interactive-textbox-inner .textbox-editable:empty::before {
       color: rgba(148, 163, 184, 0.65);
     }
 
@@ -4108,6 +4166,15 @@
       <div class="nb-conn-ctx-header">
         <span>Arrow Style</span>
         <button type="button" onclick="closeConnectorContextMenu()" title="Close menu" style="background:none; border:none; color:inherit; cursor:pointer; font-size:13px; padding:0 2px;">&times;</button>
+      </div>
+      <div class="nb-conn-ctx-group">
+        <span class="nb-conn-ctx-label">Label</span>
+        <div class="nb-conn-ctx-row">
+          <button type="button" class="nb-conn-ctx-btn" data-conn-label-preset="YES" onclick="setConnectorCtxLabel('YES')">YES</button>
+          <button type="button" class="nb-conn-ctx-btn" data-conn-label-preset="NO" onclick="setConnectorCtxLabel('NO')">NO</button>
+          <button type="button" class="nb-conn-ctx-btn" onclick="editConnectorLabelFromCtx()">Edit</button>
+          <button type="button" class="nb-conn-ctx-btn" onclick="setConnectorCtxLabel('')">Clear</button>
+        </div>
       </div>
       <div class="nb-conn-ctx-group">
         <span class="nb-conn-ctx-label">Routing</span>
@@ -9235,6 +9302,9 @@ function ensureConnectorProps(c) {
   if (!c.arrowMode) {
     c.arrowMode = ['arrow', 'arrow_line', 'straight_arrow_line', 'dashed_arrow_line', 'broken_arrow_line'].includes(c.type) ? 'end' : 'none';
   }
+  if (typeof c.label !== 'string') c.label = '';
+  if (c.labelT == null || Number.isNaN(Number(c.labelT))) c.labelT = 0.45;
+  c.labelT = Math.max(0.12, Math.min(0.88, Number(c.labelT)));
   if (c.startConn === undefined) c.startConn = null;
   if (c.endConn === undefined) c.endConn = null;
   return c;
@@ -9270,7 +9340,7 @@ function findNearestShapePort(px, py, maxDist = 22) {
   let bestDist = maxDist;
   const ports = ['top', 'right', 'bottom', 'left'];
   currentShapes.forEach(s => {
-    if (isLineType(s.type)) return;
+    if (isLineType(s.type) || s.type === 'picture') return;
     ports.forEach(port => {
       const coords = getShapePortCoords(s, port);
       const d = Math.hypot(coords.x - px, coords.y - py);
@@ -9281,6 +9351,76 @@ function findNearestShapePort(px, py, maxDist = 22) {
     });
   });
   return best;
+}
+
+function findNearestFreeConnectorForShape(shapeData, candX, candY, elW, elH, maxDist = 22) {
+  if (!shapeData || shapeData.type === 'picture' || isLineType(shapeData.type)) return null;
+  const ports = ['top', 'right', 'bottom', 'left'];
+  const tempShape = { x: candX, y: candY, w: elW, h: elH, rot: shapeData.rot || 0 };
+  const portPoints = ports.map(port => ({ port, pt: getShapePortCoords(tempShape, port) }));
+
+  let best = null;
+  let bestDist = maxDist;
+
+  currentShapes.forEach(c => {
+    if (!isLineType(c.type)) return;
+    ensureConnectorProps(c);
+    // Do not fold the other end of a connector back onto the same shape
+    if (c.startConn?.shapeId === shapeData.id || c.endConn?.shapeId === shapeData.id) return;
+
+    const endpoints = [];
+    if (!c.startConn || !c.startConn.shapeId) endpoints.push({ whichEnd: 'start', ex: Number(c.x1) || 0, ey: Number(c.y1) || 0 });
+    if (!c.endConn || !c.endConn.shapeId) endpoints.push({ whichEnd: 'end', ex: Number(c.x2) || 0, ey: Number(c.y2) || 0 });
+
+    endpoints.forEach(ep => {
+      portPoints.forEach(({ port, pt }) => {
+        const d = Math.hypot(pt.x - ep.ex, pt.y - ep.ey);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = {
+            conn: c,
+            whichEnd: ep.whichEnd,
+            port,
+            x: Math.round(candX + (ep.ex - pt.x)),
+            y: Math.round(candY + (ep.ey - pt.y))
+          };
+        }
+      });
+    });
+  });
+
+  return best;
+}
+
+function attachAlignedFreeConnectorsToShape(shapeData, primarySnap) {
+  if (!shapeData || !primarySnap) return;
+  const attach = (conn, whichEnd, port) => {
+    const connObj = { shapeId: shapeData.id, port };
+    if (whichEnd === 'start') conn.startConn = connObj;
+    else conn.endConn = connObj;
+  };
+  attach(primarySnap.conn, primarySnap.whichEnd, primarySnap.port);
+
+  // Also attach any other free connector endpoint directly touching another port (within 6px)
+  const ports = ['top', 'right', 'bottom', 'left'];
+  const portCoords = ports.map(port => ({ port, pt: getShapePortCoords(shapeData, port) }));
+  currentShapes.forEach(c => {
+    if (!isLineType(c.type)) return;
+    ensureConnectorProps(c);
+    if (c.startConn?.shapeId === shapeData.id || c.endConn?.shapeId === shapeData.id) return;
+    if (!c.startConn || !c.startConn.shapeId) {
+      const hit = portCoords.find(p => Math.hypot(p.pt.x - (Number(c.x1) || 0), p.pt.y - (Number(c.y1) || 0)) <= 6);
+      if (hit) {
+        attach(c, 'start', hit.port);
+        return;
+      }
+    }
+    if (!c.endConn || !c.endConn.shapeId) {
+      const hit = portCoords.find(p => Math.hypot(p.pt.x - (Number(c.x2) || 0), p.pt.y - (Number(c.y2) || 0)) <= 6);
+      if (hit) attach(c, 'end', hit.port);
+    }
+  });
+  updateAllConnectedConnectorsLive();
 }
 
 function highlightActiveSnapPort(match) {
@@ -9318,13 +9458,13 @@ function syncConnectedConnectors() {
   });
 }
 
-function buildConnectorPath(c) {
+function getConnectorPolylinePoints(c) {
   const x1 = Number(c.x1) || 0;
   const y1 = Number(c.y1) || 0;
   const x2 = Number(c.x2) || 0;
   const y2 = Number(c.y2) || 0;
   if (c.routing !== 'elbow') {
-    return `M ${x1} ${y1} L ${x2} ${y2}`;
+    return [{ x: x1, y: y1 }, { x: x2, y: y2 }];
   }
   const startPort = c.startConn ? c.startConn.port : null;
   const endPort = c.endConn ? c.endConn.port : null;
@@ -9333,16 +9473,80 @@ function buildConnectorPath(c) {
 
   if (horizStart && horizEnd) {
     const mx = Math.round((x1 + x2) / 2);
-    return `M ${x1} ${y1} L ${mx} ${y1} L ${mx} ${y2} L ${x2} ${y2}`;
+    return [{ x: x1, y: y1 }, { x: mx, y: y1 }, { x: mx, y: y2 }, { x: x2, y: y2 }];
   }
   if (!horizStart && !horizEnd) {
     const my = Math.round((y1 + y2) / 2);
-    return `M ${x1} ${y1} L ${x1} ${my} L ${x2} ${my} L ${x2} ${y2}`;
+    return [{ x: x1, y: y1 }, { x: x1, y: my }, { x: x2, y: my }, { x: x2, y: y2 }];
   }
   if (horizStart && !horizEnd) {
-    return `M ${x1} ${y1} L ${x2} ${y1} L ${x2} ${y2}`;
+    return [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }];
   }
-  return `M ${x1} ${y1} L ${x1} ${y2} L ${x2} ${y2}`;
+  return [{ x: x1, y: y1 }, { x: x1, y: y2 }, { x: x2, y: y2 }];
+}
+
+function buildConnectorPath(c) {
+  const pts = getConnectorPolylinePoints(c);
+  return pts.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ');
+}
+
+function getPointAlongConnector(c, t = 0.45) {
+  const pts = getConnectorPolylinePoints(c);
+  const clampedT = Math.max(0.12, Math.min(0.88, Number.isFinite(Number(t)) ? Number(t) : 0.45));
+  let totalLen = 0;
+  const segs = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+    segs.push({ a: pts[i], b: pts[i + 1], len });
+    totalLen += len;
+  }
+  if (totalLen <= 0.01) {
+    return { x: pts[0].x, y: pts[0].y };
+  }
+  let targetDist = clampedT * totalLen;
+  for (const seg of segs) {
+    if (targetDist <= seg.len || seg === segs[segs.length - 1]) {
+      const ratio = seg.len > 0 ? Math.max(0, Math.min(1, targetDist / seg.len)) : 0;
+      return {
+        x: seg.a.x + (seg.b.x - seg.a.x) * ratio,
+        y: seg.a.y + (seg.b.y - seg.a.y) * ratio
+      };
+    }
+    targetDist -= seg.len;
+  }
+  return { x: pts[0].x, y: pts[0].y };
+}
+
+function projectClientPointToConnectorT(c, canvasX, canvasY) {
+  const pts = getConnectorPolylinePoints(c);
+  let totalLen = 0;
+  let cumLen = 0;
+  let bestDistSq = Infinity;
+  let bestAtLen = 0;
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    totalLen += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+  }
+  if (totalLen <= 0.01) return 0.45;
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const ax = pts[i].x, ay = pts[i].y;
+    const bx = pts[i + 1].x, by = pts[i + 1].y;
+    const dx = bx - ax, dy = by - ay;
+    const segLenSq = dx * dx + dy * dy;
+    const segLen = Math.sqrt(segLenSq);
+    let proj = segLenSq > 0 ? (((canvasX - ax) * dx + (canvasY - ay) * dy) / segLenSq) : 0;
+    proj = Math.max(0, Math.min(1, proj));
+    const px = ax + dx * proj;
+    const py = ay + dy * proj;
+    const distSq = (canvasX - px) * (canvasX - px) + (canvasY - py) * (canvasY - py);
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq;
+      bestAtLen = cumLen + segLen * proj;
+    }
+    cumLen += segLen;
+  }
+  return Math.max(0.12, Math.min(0.88, Number((bestAtLen / totalLen).toFixed(4))));
 }
 
 function updateLiveConnectorDOM(c) {
@@ -9353,6 +9557,13 @@ function updateLiveConnectorDOM(c) {
   const vis = group.querySelector('.nb-connector-path');
   if (hit) hit.setAttribute('d', d);
   if (vis) vis.setAttribute('d', d);
+
+  const labelEl = document.querySelector(`.nb-connector-label[data-conn-label-for="${c.id}"]`);
+  const labelPt = getPointAlongConnector(c, c.labelT);
+  if (labelEl) {
+    labelEl.style.left = Math.round(labelPt.x) + 'px';
+    labelEl.style.top = Math.round(labelPt.y) + 'px';
+  }
 
   if (c.id === activeSelectedShapeId) {
     const hStart = document.getElementById('nbConnHandleStart');
@@ -9369,8 +9580,10 @@ function updateLiveConnectorDOM(c) {
       hEnd.classList.toggle('is-connected', !!c.endConn);
     }
     if (delBtn) {
-      delBtn.style.left = Math.round((c.x1 + c.x2) / 2) + 'px';
-      delBtn.style.top = Math.round((c.y1 + c.y2) / 2 - 16) + 'px';
+      const hasLabel = Boolean(c.label && c.label.trim());
+      const anchorPt = hasLabel ? labelPt : { x: (c.x1 + c.x2) / 2, y: (c.y1 + c.y2) / 2 };
+      delBtn.style.left = Math.round(anchorPt.x) + 'px';
+      delBtn.style.top = Math.round(anchorPt.y - (hasLabel ? 22 : 16)) + 'px';
     }
   }
 }
@@ -9484,6 +9697,12 @@ function renderAllShapes() {
 
   layer.appendChild(svg);
 
+  // 2b. Render compact slideable labels centered directly on labeled arrows
+  currentShapes.forEach(c => {
+    if (!isLineType(c.type) || !c.label || !c.label.trim()) return;
+    layer.appendChild(createConnectorLabelElement(c));
+  });
+
   // 3. Render draggable endpoint handles & delete button for the selected connector
   const selectedConn = currentShapes.find(s => s.id === activeSelectedShapeId && isLineType(s.type));
   if (selectedConn) {
@@ -9510,8 +9729,12 @@ function renderAllShapes() {
     delBtn.className = 'nb-connector-delete-btn visible';
     delBtn.title = 'Delete connector';
     delBtn.textContent = '✕';
-    delBtn.style.left = Math.round((selectedConn.x1 + selectedConn.x2) / 2) + 'px';
-    delBtn.style.top = Math.round((selectedConn.y1 + selectedConn.y2) / 2 - 16) + 'px';
+    const hasLabel = Boolean(selectedConn.label && selectedConn.label.trim());
+    const anchorPt = hasLabel
+      ? getPointAlongConnector(selectedConn, selectedConn.labelT)
+      : { x: (selectedConn.x1 + selectedConn.x2) / 2, y: (selectedConn.y1 + selectedConn.y2) / 2 };
+    delBtn.style.left = Math.round(anchorPt.x) + 'px';
+    delBtn.style.top = Math.round(anchorPt.y - (hasLabel ? 22 : 16)) + 'px';
     delBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       deleteShape(selectedConn.id);
@@ -9523,8 +9746,127 @@ function renderAllShapes() {
   }
 }
 
+function createConnectorLabelElement(connData) {
+  const labelEl = document.createElement('div');
+  labelEl.className = 'nb-connector-label' + (connData.id === activeSelectedShapeId ? ' is-selected' : '');
+  labelEl.setAttribute('data-conn-label-for', connData.id);
+  labelEl.title = 'Drag along arrow to reposition · Double-click to edit';
+  labelEl.textContent = connData.label || '';
+  const pt = getPointAlongConnector(connData, connData.labelT);
+  labelEl.style.left = Math.round(pt.x) + 'px';
+  labelEl.style.top = Math.round(pt.y) + 'px';
+
+  labelEl.addEventListener('contextmenu', (e) => openConnectorContextMenu(connData.id, e));
+  labelEl.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    startInlineEditConnectorLabel(connData.id);
+  });
+  labelEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || labelEl.classList.contains('is-editing')) return;
+    const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+    if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+    e.stopPropagation();
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const pointerId = e.pointerId;
+    let moved = false;
+    selectShapeById(connData.id);
+
+    if (labelEl.setPointerCapture) {
+      try { labelEl.setPointerCapture(pointerId); } catch (_) {}
+    }
+
+    function onMove(ev) {
+      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 3) {
+        moved = true;
+      }
+      if (!moved) return;
+      const layer = document.getElementById('nbShapesLayer');
+      if (!layer) return;
+      const layerRect = layer.getBoundingClientRect();
+      const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
+      const canvasX = (ev.clientX - layerRect.left) / zoomFactor;
+      const canvasY = (ev.clientY - layerRect.top) / zoomFactor;
+      connData.labelT = projectClientPointToConnectorT(connData, canvasX, canvasY);
+      updateLiveConnectorDOM(connData);
+    }
+
+    function onUp() {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
+      if (labelEl.releasePointerCapture) {
+        try { labelEl.releasePointerCapture(pointerId); } catch (_) {}
+      }
+      if (moved) scheduleAutoSave();
+    }
+
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
+  });
+
+  return labelEl;
+}
+
+function startInlineEditConnectorLabel(connId) {
+  const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
+  if (currentPageObj && !canCurrentUserEditPage(currentPageObj)) return;
+  const conn = currentShapes.find(s => s.id === connId && isLineType(s.type));
+  const layer = document.getElementById('nbShapesLayer');
+  if (!conn || !layer) return;
+
+  ensureConnectorProps(conn);
+  if (typeof closeConnectorContextMenu === 'function') closeConnectorContextMenu();
+  selectShapeById(conn.id);
+
+  let labelEl = layer.querySelector(`.nb-connector-label[data-conn-label-for="${conn.id}"]`);
+  if (!labelEl) {
+    labelEl = createConnectorLabelElement(conn);
+    layer.appendChild(labelEl);
+  }
+
+  const prevLabel = conn.label || '';
+  let finished = false;
+  labelEl.classList.add('is-editing');
+  labelEl.setAttribute('contenteditable', 'true');
+  labelEl.textContent = prevLabel;
+
+  const commit = (nextText) => {
+    if (finished) return;
+    finished = true;
+    conn.label = (nextText || '').replace(/\s+/g, ' ').trim();
+    renderAllShapes();
+    selectShapeById(conn.id);
+    scheduleAutoSave();
+  };
+
+  labelEl.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && !ev.shiftKey) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      labelEl.blur();
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      commit(prevLabel);
+    }
+  });
+  labelEl.addEventListener('blur', () => commit(labelEl.textContent), { once: true });
+
+  labelEl.focus();
+  try { document.execCommand('selectAll', false, null); } catch (_) {}
+}
+
 function bindConnectorBodyInteraction(hitEl, connData) {
   hitEl.addEventListener('contextmenu', (e) => openConnectorContextMenu(connData.id, e));
+  hitEl.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    startInlineEditConnectorLabel(connData.id);
+  });
   hitEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     const currentPageObj = pages.find(p => Number(p.id) === Number(currentPageId));
@@ -9756,6 +10098,9 @@ function syncConnectorContextMenuUI(conn) {
   const strokeWidth = Number(conn.strokeWidth != null ? conn.strokeWidth : 2);
   const strokeColor = (conn.strokeColor || '#2563eb').toLowerCase();
 
+  menu.querySelectorAll('[data-conn-label-preset]').forEach(btn => {
+    btn.classList.toggle('active', (conn.label || '').trim().toUpperCase() === btn.getAttribute('data-conn-label-preset'));
+  });
   menu.querySelectorAll('[data-conn-routing]').forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-conn-routing') === routing);
   });
@@ -9841,6 +10186,26 @@ function applyConnectorCtxProp(prop, val) {
   _nbCtxConnectorId = keepCtxId;
   syncConnectorContextMenuUI(conn);
   scheduleAutoSave();
+}
+
+function setConnectorCtxLabel(text) {
+  if (!_nbCtxConnectorId) return;
+  const conn = currentShapes.find(s => s.id === _nbCtxConnectorId && isLineType(s.type));
+  if (!conn) return;
+  ensureConnectorProps(conn);
+  conn.label = typeof text === 'string' ? text.trim() : '';
+  const keepCtxId = conn.id;
+  renderAllShapes();
+  selectShapeById(keepCtxId);
+  _nbCtxConnectorId = keepCtxId;
+  syncConnectorContextMenuUI(conn);
+  scheduleAutoSave();
+}
+
+function editConnectorLabelFromCtx() {
+  const id = _nbCtxConnectorId;
+  closeConnectorContextMenu();
+  if (id) startInlineEditConnectorLabel(id);
 }
 
 function reverseActiveConnectorFromCtx() {
@@ -10034,22 +10399,22 @@ function createShapeElement(shapeData) {
       `;
     }
   } else if (t === 'rectangle') {
-    innerVisual = `<div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:6px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:6px;"><div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${textColor}; width:100%;">${shapeData.text || ''}</div></div>`;
+    innerVisual = `<div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:6px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:4px 8px; overflow:hidden;"><div class="textbox-editable nb-shape-text" contenteditable="${canEdit ? 'true' : 'false'}" style="color:${textColor}; width:100%;">${shapeData.text || ''}</div></div>`;
   } else if (t === 'circle') {
-    innerVisual = `<div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:50%; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:10px;"><div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${textColor}; width:100%;">${shapeData.text || ''}</div></div>`;
+    innerVisual = `<div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:50%; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:8%; overflow:hidden;"><div class="textbox-editable nb-shape-text" contenteditable="${canEdit ? 'true' : 'false'}" style="color:${textColor}; width:100%;">${shapeData.text || ''}</div></div>`;
   } else if (t === 'diamond') {
     innerVisual = `
       <div style="width:100%; height:100%; position:relative; display:flex; align-items:center; justify-content:center;">
         <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute; inset:0; display:block; overflow:visible;">
           <polygon points="50,3 97,50 50,97 3,50" fill="${fill}" stroke="${svgStroke}" stroke-width="${svgStrokeWidth}" stroke-linejoin="round" />
         </svg>
-        <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="position:relative; z-index:2; text-align:center; font-weight:600; font-size:12.5px; color:${textColor}; width:66%; max-height:70%; overflow:hidden;">${shapeData.text || 'Decision?'}</div>
+        <div class="textbox-editable nb-shape-text" contenteditable="${canEdit ? 'true' : 'false'}" style="position:relative; z-index:2; font-size:12.5px; color:${textColor}; width:60%; max-width:60%; max-height:56%;">${shapeData.text || 'Decision?'}</div>
       </div>
     `;
   } else if (t === 'oval') {
     innerVisual = `
-      <div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:999px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:6px 14px;">
-        <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${textColor}; width:100%;">${shapeData.text || 'Terminal'}</div>
+      <div style="width:100%; height:100%; border:${borderCss}; background:${fill}; border-radius:999px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; padding:4px 12px; overflow:hidden;">
+        <div class="textbox-editable nb-shape-text" contenteditable="${canEdit ? 'true' : 'false'}" style="color:${textColor}; width:100%;">${shapeData.text || 'Terminal'}</div>
       </div>
     `;
   } else if (t === 'line' || t === 'straight_line') {
@@ -10089,7 +10454,7 @@ function createShapeElement(shapeData) {
   } else if (t === 'callout') {
     innerVisual = `
       <div style="width:100%; height:100%; position:relative; background:${fill}; border:${borderCss}; border-radius:8px; padding:6px 10px; box-sizing:border-box; display:flex; align-items:center; justify-content:center;">
-        <div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="text-align:center; font-weight:600; color:${textColor}; width:100%;">${shapeData.text || 'Callout'}</div>
+        <div class="textbox-editable nb-shape-text" contenteditable="${canEdit ? 'true' : 'false'}" style="color:${textColor}; width:100%;">${shapeData.text || 'Callout'}</div>
         <div style="position:absolute; bottom:-9px; left:20px; width:0; height:0; border-left:7px solid transparent; border-right:7px solid transparent; border-top:9px solid ${isNoOutline ? fill : stroke};"></div>
       </div>
     `;
@@ -10216,6 +10581,7 @@ function bindShapeInteractions(shapeEl, shapeData) {
     const initialX = Number(shapeData.x) || 0;
     const initialY = Number(shapeData.y) || 0;
     let isDragging = false;
+    let pendingConnectorSnap = null;
     const pointerId = e.pointerId;
     const zoomFactor = (typeof currentZoomPct === 'number' && currentZoomPct > 0) ? (currentZoomPct / 100) : 1;
 
@@ -10249,8 +10615,19 @@ function bindShapeInteractions(shapeEl, shapeData) {
         const elH = shapeEl.offsetHeight || Number(shapeData.h) || 60;
         const snapped = snapAndShowMarginGuides(sheet, initialX + dx, initialY + dy, elW, elH, 10);
 
-        shapeData.x = snapped.x;
-        shapeData.y = snapped.y;
+        const connSnapRadius = touchMode ? 28 : 22;
+        const connSnap = findNearestFreeConnectorForShape(shapeData, snapped.x, snapped.y, elW, elH, connSnapRadius);
+        if (connSnap) {
+          pendingConnectorSnap = connSnap;
+          shapeData.x = connSnap.x;
+          shapeData.y = connSnap.y;
+          highlightActiveSnapPort({ shapeId: shapeData.id, port: connSnap.port });
+        } else {
+          pendingConnectorSnap = null;
+          shapeData.x = snapped.x;
+          shapeData.y = snapped.y;
+          highlightActiveSnapPort(null);
+        }
 
         shapeEl.style.left = shapeData.x + 'px';
         shapeEl.style.top = shapeData.y + 'px';
@@ -10265,6 +10642,7 @@ function bindShapeInteractions(shapeEl, shapeData) {
       shapeEl.classList.remove('is-dragging');
       document.body.style.cursor = '';
       hideAllMarginGuides(shapeEl.closest('.nb-canvas') || document.getElementById('nbCanvas'));
+      highlightActiveSnapPort(null);
 
       try {
         shapeEl.releasePointerCapture(pointerId);
@@ -10273,6 +10651,10 @@ function bindShapeInteractions(shapeEl, shapeData) {
       if (isDragging) {
         upEvent.preventDefault();
         upEvent.stopPropagation();
+        if (pendingConnectorSnap) {
+          attachAlignedFreeConnectorsToShape(shapeData, pendingConnectorSnap);
+          pendingConnectorSnap = null;
+        }
         scheduleAutoSave();
       } else if (touchMode && (window.FlowchartSymbols ? window.FlowchartSymbols.isTextEditable(shapeData.type) : (shapeData.type === 'textbox' || shapeData.type === 'callout'))) {
         const now = Date.now();
@@ -10380,30 +10762,33 @@ function bindShapeInteractions(shapeEl, shapeData) {
         let newX = initX;
         let newY = initY;
 
+        const minBoxW = shapeData.type === 'textbox' ? 24 : 40;
+        const minBoxH = shapeData.type === 'textbox' ? 20 : 24;
+
         if (corner === 'mr') {
-          newW = Math.max(40, initW + dx);
+          newW = Math.max(minBoxW, initW + dx);
         } else if (corner === 'ml') {
-          newW = Math.max(40, initW - dx);
+          newW = Math.max(minBoxW, initW - dx);
           newX = initX + (initW - newW);
         } else if (corner === 'tc') {
-          newH = Math.max(24, initH - dy);
+          newH = Math.max(minBoxH, initH - dy);
           newY = initY + (initH - newH);
         } else if (corner === 'bc') {
-          newH = Math.max(24, initH + dy);
+          newH = Math.max(minBoxH, initH + dy);
         } else if (corner === 'br') {
-          newW = Math.max(40, initW + dx);
-          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(24, newW / aspect) : Math.max(24, initH + dy);
+          newW = Math.max(minBoxW, initW + dx);
+          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(minBoxH, newW / aspect) : Math.max(minBoxH, initH + dy);
         } else if (corner === 'bl') {
-          newW = Math.max(40, initW - dx);
-          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(24, newW / aspect) : Math.max(24, initH + dy);
+          newW = Math.max(minBoxW, initW - dx);
+          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(minBoxH, newW / aspect) : Math.max(minBoxH, initH + dy);
           newX = initX + (initW - newW);
         } else if (corner === 'tr') {
-          newW = Math.max(40, initW + dx);
-          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(24, newW / aspect) : Math.max(24, initH - dy);
+          newW = Math.max(minBoxW, initW + dx);
+          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(minBoxH, newW / aspect) : Math.max(minBoxH, initH - dy);
           newY = initY + (initH - newH);
         } else if (corner === 'tl') {
-          newW = Math.max(40, initW - dx);
-          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(24, newW / aspect) : Math.max(24, initH - dy);
+          newW = Math.max(minBoxW, initW - dx);
+          newH = (keepAspect && !moveEvent.shiftKey) ? Math.max(minBoxH, newW / aspect) : Math.max(minBoxH, initH - dy);
           newX = initX + (initW - newW);
           newY = initY + (initH - newH);
         }

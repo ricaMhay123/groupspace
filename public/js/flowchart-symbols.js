@@ -392,7 +392,7 @@
     const svgInner = def.svg(fill, stroke, sw);
     const resolvedTextColor = textColor || '#0f172a';
     const labelHtml = def.hasText
-      ? `<div class="textbox-editable" contenteditable="${canEdit ? 'true' : 'false'}" style="position:relative; z-index:2; text-align:center; font-weight:600; font-size:12.5px; color:${resolvedTextColor}; width:100%; max-height:100%; overflow:hidden; padding:${def.textPad}; box-sizing:border-box;">${textHtml || ''}</div>`
+      ? `<div class="textbox-editable nb-shape-text" contenteditable="${canEdit ? 'true' : 'false'}" style="position:relative; z-index:2; flex:0 1 auto; text-align:center; font-weight:600; font-size:12.5px; line-height:1.2; text-wrap:balance; color:${resolvedTextColor}; width:100%; max-height:100%; overflow:hidden; padding:${def.textPad}; box-sizing:border-box;">${textHtml || ''}</div>`
       : '';
     return `
       <div style="width:100%; height:100%; position:relative; display:flex; align-items:center; justify-content:center;">
@@ -410,7 +410,7 @@
     const svgInner = def.svg(fill, stroke, sw);
     const resolvedTextColor = textColor || '#0f172a';
     const spanHtml = def.hasText
-      ? `<span style="position:relative; z-index:1; padding:${def.textPad}; font-size:12.5px; line-height:1.2; color:${resolvedTextColor};">${def.defaultText}</span>`
+      ? `<span style="position:relative; z-index:1; padding:${def.textPad}; font-size:12.5px; line-height:1.2; text-wrap:balance; color:${resolvedTextColor}; box-sizing:border-box;">${def.defaultText}</span>`
       : '';
     return `<div contenteditable="${def.hasText ? 'true' : 'false'}" data-shape-type="${type}" style="display:inline-flex; align-items:center; justify-content:center; width:${def.w}px; height:${def.h}px; margin:8px 6px; position:relative; font-weight:600; text-align:center; vertical-align:middle;"><svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute; inset:0; overflow:visible; pointer-events:none;">${svgInner}</svg>${spanHtml}</div>`;
   }
